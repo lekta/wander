@@ -86,13 +86,6 @@ public sealed class MainViewModel : ObservableObject {
     private const int StateSaveDelayMs = 500;
 
     /// <summary>
-    /// How long a path Wander renamed is taken for its own when the watcher
-    /// reports it (FollowWatchedPins): the watcher answers within a tick or
-    /// two, the margin is for a slow disk.
-    /// </summary>
-    private const int OwnRenameMemorySeconds = 30;
-
-    /// <summary>
     /// How long an operation runs before its window comes up (2026-09-21).
     /// Most are over long before that - a delete of one file, an undo of a
     /// rename, a refusal that takes no time at all - and a window flashing
@@ -141,6 +134,7 @@ public sealed class MainViewModel : ObservableObject {
     private readonly Dispatcher _dispatcher;
     private readonly ILogger _log;
     private readonly CompanionResolver _companions;
+    private readonly ShortcutMaker _shortcuts;
     private readonly CompanionMetadataService? _companionMetadata;
 
     // The operation windows currently open, minimised ones included: how the
@@ -201,10 +195,11 @@ public sealed class MainViewModel : ObservableObject {
     // one's key.
     private bool _pinVolumesFresh;
 
-    // Paths Wander itself renamed or moved lately, with when: the watcher
-    // reports those renames again, and replaying a swap through scratch
-    // names would undo what FollowPins already did.
-    private readonly Dictionary<string, DateTime> _ownRenamed = new(StringComparer.OrdinalIgnoreCase);
+    // Renames and moves Wander itself made lately: the watcher reports them
+    // again, and following a pin twice along a swap would undo what
+    // FollowPins already did. Only the exact pair is skipped (audit
+    // 2026-11-18, T2).
+    private readonly OwnMoves _ownMoves = new();
 
     // The bookmarks' own names (bookmark-titles.json) changed since the last
     // write: the same debounced save as state.json.
@@ -360,6 +355,7 @@ public sealed class MainViewModel : ObservableObject {
         _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         _log = Log.Current;
         _companions = ServiceLocator.Get<CompanionResolver>();
+        _shortcuts = new ShortcutMaker(ServiceLocator.Get<IShortcutService>(), _fs, ServiceLocator.Get<IRecycleBin>(), _undo, _tracker, _log);
         // Without a system clipboard registered the controller keeps its
         // paths to itself, exactly as it did before the mirroring existed.
         _clipboard = new ClipboardController(
@@ -2158,7 +2154,7 @@ public sealed class MainViewModel : ObservableObject {
         }
 
         if (effect == DropEffect.Link) {
-            CreateShortcuts(sourcePaths, targetFolder);
+            await CreateShortcutsAsync(sourcePaths, targetFolder);
             return;
         }
 
@@ -2360,15 +2356,11 @@ public sealed class MainViewModel : ObservableObject {
     /// <summary>
     /// The pins go where Wander saw its own operation take their items
     /// (<see cref="PinBook.Follow(IReadOnlyList{ValueTuple{string, string}})"/>):
-    /// all moves at once. Both ends are noted, for the watcher not to replay
-    /// them (<see cref="FollowWatchedPins"/>).
+    /// all moves at once. Each pair is noted, for the watcher not to replay
+    /// it (<see cref="FollowWatchedPins"/>).
     /// </summary>
     private void FollowPins(IReadOnlyList<(string From, string To)> moves) {
-        var now = DateTime.UtcNow;
-        foreach (var (from, to) in moves) {
-            _ownRenamed[from] = now;
-            _ownRenamed[to] = now;
-        }
+        _ownMoves.Note(moves, DateTime.UtcNow);
         int followed = _pins.Follow(moves);
         if (followed > 0) {
             string more = moves.Count > 1 ? $" and {moves.Count - 1} more moves" : "";
@@ -2378,17 +2370,16 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>
     /// Renames the watcher saw, in the order they happened - one at a time,
-    /// so a chain or a name given back ends where the files did. A rename
-    /// touching a path Wander itself renamed lately is its own coming back:
-    /// FollowPins has already taken those pins along.
+    /// so a chain or a name given back ends where the files did. The exact
+    /// pair of a rename Wander itself made lately is its own coming back:
+    /// FollowPins has already taken those pins along (<see cref="OwnMoves"/>).
+    /// A swap through a scratch name arrives as one pair - the watcher drops
+    /// the scratch name's halves.
     /// </summary>
     private void FollowWatchedPins(IReadOnlyList<(string From, string To)> renames) {
         var now = DateTime.UtcNow;
-        foreach (var stale in _ownRenamed.Where(p => now - p.Value > TimeSpan.FromSeconds(OwnRenameMemorySeconds)).Select(p => p.Key).ToList()) {
-            _ownRenamed.Remove(stale);
-        }
         foreach (var (from, to) in renames) {
-            if (_ownRenamed.ContainsKey(from) || _ownRenamed.ContainsKey(to)) {
+            if (_ownMoves.IsEcho(from, to, now)) {
                 continue;
             }
             int followed = _pins.Follow(from, to);
@@ -2668,42 +2659,35 @@ public sealed class MainViewModel : ObservableObject {
         }
     }
 
-    private void CreateShortcuts(IReadOnlyList<string> sources, string targetFolder) {
-        var shortcuts = ServiceLocator.Get<IShortcutService>();
-        var created = new List<IUndoableAction>();
-        var bin = ServiceLocator.Get<IRecycleBin>();
-        int ok = 0;
-        foreach (string src in sources) {
-            string srcName = Path.GetFileNameWithoutExtension(src.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            string baseName = $"{srcName} - Shortcut.lnk";
-            string dest = Path.Combine(targetFolder, baseName);
-            int i = 1;
-            while (_fs.FileExists(dest) || _fs.DirectoryExists(dest)) {
-                dest = Path.Combine(targetFolder, $"{srcName} - Shortcut ({i}).lnk");
-                i++;
-            }
+    /// <summary>
+    /// Shortcuts through the pipeline (<see cref="ShortcutMaker"/>, audit
+    /// 2026-11-18, T1): off this thread and in the tracker, the progress
+    /// window for a hundred of them, one undo step.
+    /// </summary>
+    private async Task CreateShortcutsAsync(IReadOnlyList<string> sources, string targetFolder) {
+        IReadOnlyList<BatchItemResult> results;
+        try {
+            results = await RunWithProgressDialogAsync(
+                Strings.ProgressCreating, ct => _shortcuts.CreateAsync(sources, targetFolder, ct));
+        } catch (Exception ex) {
+            // The Windows tree: refused before anything was made.
+            _log.Error($"Create shortcut failed into {targetFolder}", ex);
+            Fail(string.Format(Strings.StatusShortcutFailed, NameOf(sources[0]), ex.Message));
 
-            try {
-                shortcuts.Create(src, dest);
-                created.Add(new CreateAction(bin, dest));
-                ok++;
-            } catch (Exception ex) {
-                _log.Error($"Create shortcut failed: {src} -> {dest}", ex);
-                Fail(string.Format(Strings.StatusShortcutFailed, srcName, ex.Message));
-            }
-        }
-
-        // One Ctrl+Z undoes the whole batch, same as a paste or a drop.
-        if (created.Count > 0) {
-            _log.Info($"Create shortcut: {created.Count} item(s) in {targetFolder}");
-            _undo.Push(created.Count == 1
-                ? created[0]
-                : new CompositeAction($"Create {created.Count} shortcuts", created, OperationVerbs.Create));
+            return;
         }
 
         Refresh();
-        if (ok > 0) {
+        int ok = results.Count(r => r.Status == BatchItemStatus.Ok);
+        if (results.FirstOrDefault(r => r.Status == BatchItemStatus.Failed) is { Error: { } error } failed) {
+            string reason = await Task.Run(() => DescribeError(error, failed.Source));
+            Fail(string.Format(Strings.StatusShortcutFailed, NameOf(failed.Source), reason));
+        } else if (ok > 0) {
             Status = string.Format(Strings.StatusShortcutsCreated, ok, targetFolder);
+        }
+
+        static string NameOf(string source) {
+            return Path.GetFileNameWithoutExtension(source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         }
     }
 
@@ -5472,7 +5456,7 @@ public sealed class MainViewModel : ObservableObject {
         if (ListRowsOf(parameter) is not { } rows || _nav.Current is null) {
             return;
         }
-        CreateShortcuts(rows.Select(e => e.FullPath).ToList(), _nav.Current);
+        CreateShortcutsAsync(rows.Select(e => e.FullPath).ToList(), _nav.Current).Forget(_log, "CreateShortcuts");
     }
 
 
@@ -5668,6 +5652,18 @@ public sealed class MainViewModel : ObservableObject {
         }
         var failures = results.Where(r => r.Status == DeleteStatus.Failed).Select(r => r.Error).ToList();
         var severity = lost > 0 ? StatusSeverity.Warning : OutcomeSeverity(ok, failures, waited);
+        // Gone before their turn - the second press of a double Delete: said,
+        // not failed (audit 2026-11-18, L9).
+        int skipped = results.Count(r => r.Status == DeleteStatus.Skipped);
+        if (skipped > 0 && ok == 0 && failed == 0) {
+            string alreadyGone = string.Format(Strings.StatusDeleteAlreadyGone, skipped);
+            Say(char.ToUpper(alreadyGone[0], System.Globalization.CultureInfo.CurrentCulture) + alreadyGone[1..] + waited, severity);
+
+            return;
+        }
+        if (skipped > 0) {
+            waited += "; " + string.Format(Strings.StatusDeleteAlreadyGone, skipped);
+        }
         if (failed == 0) {
             // One item by its name, not "1" (AD5).
             string what = gone.Count == 1 ? Named(gone[0], 1) : ok.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -5873,6 +5869,7 @@ public sealed class MainViewModel : ObservableObject {
                 } else {
                     Warn(string.Format(Strings.StatusUndoStopped, left));
                 }
+                await OfferForGoodAfterUndoAsync(outcome.Failures);
 
                 return;
             }
@@ -5914,10 +5911,31 @@ public sealed class MainViewModel : ObservableObject {
             // showing; neither path above would touch it.
             Preview.ReloadCompanions();
             PreviewSecond.ReloadCompanions();
+            await OfferForGoodAfterUndoAsync(outcome.Failures);
         } catch (Exception ex) {
             _log.Error("Undo failed", ex);
             Fail(string.Format(Strings.StatusUndoError, ex.Message));
         }
+    }
+
+    /// <summary>
+    /// The undo of a copy or an extraction met a drive without a bin (audit
+    /// 2026-11-18, F6): the steps stayed on the stack, and the delete's own
+    /// question for what the bin refused is put now, after the attempt -
+    /// "stop here" by default. "Delete for good" deletes those items past
+    /// the bin, and the permanent delete forgets the steps that made them.
+    /// </summary>
+    private async Task OfferForGoodAfterUndoAsync(IReadOnlyList<UndoFailure> failures) {
+        var refused = failures
+            .Where(f => f.Error is RecycleUnavailableException && f.Step.PathsBeforeUndo.Count > 0)
+            .Select(f => new DeleteResult(f.Step.PathsBeforeUndo[0], DeleteStatus.Failed, f.Error))
+            .ToList();
+        if (refused.Count == 0 || !await AskDeleteForGoodAsync(refused, Array.Empty<FileSystemEntry>(), recycled: 0)) {
+            return;
+        }
+
+        var paths = refused.Select(r => r.Path).ToList();
+        await RunDeleteAsync(paths, Array.Empty<FileSystemEntry>(), permanent: true);
     }
 
     /// <summary>
@@ -6025,7 +6043,7 @@ public sealed class MainViewModel : ObservableObject {
         // "b.txt." lands as "b.txt" (Win32 drops the tail): the companions
         // and the selection follow the name the file will have. A name of
         // dots alone goes on as typed, for the operation to refuse.
-        newName = RenamePlanner.TrimTail(newName) is { Length: > 0 } trimmed ? trimmed : newName;
+        newName = FileNames.TrimTail(newName) is { Length: > 0 } trimmed ? trimmed : newName;
         if (newName == entry.Name) {
             return;
         }
@@ -6376,7 +6394,7 @@ public sealed class MainViewModel : ObservableObject {
     public async Task<string?> RenameFolderAsync(string path, string newName) {
         string folder = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string? parent = Path.GetDirectoryName(folder);
-        newName = RenamePlanner.TrimTail(newName) is { Length: > 0 } trimmed ? trimmed : newName;
+        newName = FileNames.TrimTail(newName) is { Length: > 0 } trimmed ? trimmed : newName;
         if (string.IsNullOrWhiteSpace(newName) || string.IsNullOrEmpty(parent)
             || string.Equals(newName, Path.GetFileName(folder), StringComparison.Ordinal)) {
             return null;
@@ -7078,7 +7096,7 @@ public sealed class MainViewModel : ObservableObject {
             return;
         }
 
-        var service = new ExtractionService(ns, _fs, ServiceLocator.Get<IRecycleBin>(), _undo, _tracker, _log);
+        var service = new ExtractionService(ns, _fs, ServiceLocator.Get<IRecycleBin>(), _undo, _tracker, _log, _claims);
         try {
             var copy = await service.ExtractToTempAsync(path, TempFiles.FolderFor(path), CancellationToken.None);
             _shell.Open(copy.Path);
@@ -7309,16 +7327,12 @@ public sealed class MainViewModel : ObservableObject {
         }
 
         string baseName = Strings.NewFolderName;
-        string name = baseName;
-        int i = 2;
-        while (_fs.DirectoryExists(Path.Combine(parent, name))) {
-            name = $"{baseName} ({i++})";
-        }
-
+        string created;
         try {
-            _ops.CreateFolder(parent, name);
+            // The name is Core's to pick - files count as taken too.
+            created = _ops.CreateNewFolder(parent, baseName);
         } catch (Exception ex) {
-            _log.Error($"CreateFolder failed in {parent}: {Log.Path(name)}", ex);
+            _log.Error($"CreateFolder failed in {parent}: {Log.Path(baseName)}", ex);
             Fail(string.Format(Strings.StatusCreateFailed, ex.Message));
 
             return;
@@ -7328,7 +7342,6 @@ public sealed class MainViewModel : ObservableObject {
         // the user does is type over it. Selecting it and opening the editor
         // are both for the listing Refresh is about to start — the row does
         // not exist to select, let alone edit, until it lands.
-        string created = Path.Combine(parent, name);
         var intent = ArrivalIntent.Rows(parent, new[] { created }, takeFocus: true, renameTarget: created);
         if (IsSamePath(parent, _nav.Current)) {
             _session.SetArrivalHere(intent);
@@ -7349,6 +7362,12 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <param name="destination">Where the item was going, for the errors that are about the target - a full disk, FAT32's 4 GB.</param>
     private string DescribeError(Exception ex, string path, string? destination = null) {
+        // A group rename split by a failed way back: the failure that
+        // stopped it is told as itself - a held file, a name that is no name -
+        // and the names left new are counted (audit 2026-11-18, F12).
+        if (ex is RenameSplitException { InnerException: { } stopped } split) {
+            return string.Format(Strings.ErrorRenameSplit, DescribeError(stopped, path, destination), split.StillNew);
+        }
         // What a card, a cable or a full disk says, in words; the codes
         // are Win32's (TransientIo.Win32Code).
         switch (TransientIo.Win32Code(ex)) {

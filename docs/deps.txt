@@ -1,15 +1,15 @@
 === Wander dependency graph (using sweep) ===
-date   : 2026-11-17
-commit : b769df5
+date   : 2026-11-19
+commit : d6cd339
 
 -- projects --
 Wander.App -> Wander.Core   (84 files)
 Wander.App -> Wander.Platform.Windows   (2 files)
-Wander.Core.Tests -> Wander.Core   (211 files)
+Wander.Core.Tests -> Wander.Core   (222 files)
 Wander.Harness -> Wander.App   (4 files)
 Wander.Harness -> Wander.Core   (9 files)
 Wander.Harness -> Wander.Platform.Windows   (4 files)
-Wander.Platform.Windows -> Wander.Core   (58 files)
+Wander.Platform.Windows -> Wander.Core   (59 files)
 
 -- Wander.Core: folder -> folder --
   Actions        -> FileSystem     (7 files)
@@ -19,7 +19,7 @@ Wander.Platform.Windows -> Wander.Core   (58 files)
   Actions        -> Operations     (2 files)
   Actions        -> Preview        (1 files)
   Actions        -> Undo           (1 files)
-  Companions     -> FileSystem     (7 files)
+  Companions     -> FileSystem     (8 files)
   Companions     -> Icons          (3 files)
   Companions     -> Logging        (1 files)
   Companions     -> Operations     (1 files)
@@ -71,14 +71,14 @@ Wander.Platform.Windows -> Wander.Core   (58 files)
   Search         -> Localization   (1 files)
   Search         -> Logging        (1 files)
   Search         -> Preview        (1 files)
-  Shell          -> FileSystem     (8 files)
+  Shell          -> FileSystem     (9 files)
   Shell          -> Icons          (1 files)
-  Shell          -> Localization   (2 files)
-  Shell          -> Logging        (4 files)
-  Shell          -> Operations     (2 files)
+  Shell          -> Localization   (3 files)
+  Shell          -> Logging        (5 files)
+  Shell          -> Operations     (3 files)
   Shell          -> Persistence    (2 files)
   Shell          -> Preview        (1 files)
-  Shell          -> Undo           (2 files)
+  Shell          -> Undo           (3 files)
   Undo           -> Operations     (2 files)
   Workspace      -> FileSystem     (3 files)
   Workspace      -> Layout         (7 files)

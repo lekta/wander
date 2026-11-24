@@ -49,4 +49,16 @@ internal sealed class FakeConflictResolver : IConflictResolver {
 
         return answers;
     }
+
+    /// <summary>The answer to "replace for good?" - no, unless a test says otherwise.</summary>
+    public bool ForGood { get; set; }
+
+    /// <summary>Every "replace for good?" asked.</summary>
+    public List<RecycleUnavailableException> ForGoodAsked { get; } = new();
+
+    public bool ReplaceForGood(RecycleUnavailableException refusal) {
+        ForGoodAsked.Add(refusal);
+
+        return ForGood;
+    }
 }

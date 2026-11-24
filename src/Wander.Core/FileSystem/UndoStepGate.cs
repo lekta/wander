@@ -20,8 +20,15 @@ internal sealed class UndoStepGate : IUndoStepGate {
         _gate.Retry(path, undo, ct);
     }
 
+    /// <remarks>
+    /// The bin would not take what a copy or an extraction made (audit
+    /// 2026-11-18, F6): the step stays, the app asks whether to delete it
+    /// for good, and a "no" keeps it for the next <c>Ctrl+Z</c>.
+    /// </remarks>
     public bool WorthAnotherTry(Exception error) {
-        return FileInUse.Is(error) || error is ClaimedByOperationException or SourceNotEmptyException || TransientIo.IsTransient(error);
+        return FileInUse.Is(error)
+            || error is ClaimedByOperationException or SourceNotEmptyException or RecycleUnavailableException
+            || TransientIo.IsTransient(error);
     }
 
     public void Dispose() {

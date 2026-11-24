@@ -192,7 +192,7 @@ public class RenamePlannerTests {
     [InlineData("CON")]
     [InlineData("nul.txt")]
     public void InvalidNames_AreRefused(string name) {
-        Assert.False(RenamePlanner.IsValidName(name));
+        Assert.False(FileNames.IsValidName(name));
     }
 
     [Fact]

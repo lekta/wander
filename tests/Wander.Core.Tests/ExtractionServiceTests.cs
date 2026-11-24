@@ -30,7 +30,7 @@ public class ExtractionServiceTests {
 
         var bin = new FakeRecycleBin(fs);
         var undo = new UndoService();
-        var service = new ExtractionService(ns, fs, bin, undo, new OperationTracker(), NullLogger.Instance);
+        var service = new ExtractionService(ns, fs, bin, undo, new OperationTracker(), NullLogger.Instance, new PathClaims());
 
         return (service, ns, fs, bin, undo);
     }
@@ -78,6 +78,18 @@ public class ExtractionServiceTests {
 
         Assert.Equal(@"C:\out\nested (1)", folder);
         Assert.True(fs.FileExists(@"C:\out\nested (1)\readme.txt"));
+    }
+
+    [Fact]
+    public async Task IntoNewFolder_TheFolderIsMadeNewOnly() {
+        // A folder that landed under the free name in between is not taken
+        // for ours (audit 2026-11-18, F10): the create refuses a taken path.
+        var (service, _, fs, _, _) = Setup();
+
+        await service.ExtractIntoNewFolderAsync(Archive, new[] { InnerReadme }, Target, CancellationToken.None);
+
+        Assert.Contains(@"CreateNewDirectory:C:\out\nested", fs.CallLog);
+        Assert.DoesNotContain(@"CreateDirectory:C:\out\nested", fs.CallLog);
     }
 
     [Fact]
@@ -196,6 +208,76 @@ public class ExtractionServiceTests {
 
         undo.Undo();
         Assert.Equal("already here"u8.ToArray(), fs.Files[TargetReadme]);
+    }
+
+    [Fact]
+    public async Task Extract_ReplaceNoBin_Yes_CancelledPartWay_EveryTargetNotReplacedIsBack() {
+        // Audit 2026-11-18, F6: a target set aside for good goes only once
+        // its replacement is out; the rest come back.
+        var (service, ns, fs, bin, _) = Setup();
+        ns.AddFile(InnerHuge, "big");
+        fs.Files[TargetReadme] = "old readme"u8.ToArray();
+        fs.Files[TargetHuge] = "old huge"u8.ToArray();
+        bin.Unavailable.Add(TargetReadme);
+        bin.Unavailable.Add(TargetHuge);
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+        using var cts = new CancellationTokenSource();
+        ns.AfterReport = _ => cts.Cancel();
+
+        var results = await service.ExtractAsync(new[] { InnerReadme, InnerHuge }, Target, resolver, cts.Token);
+
+        Assert.Equal(new[] { BatchItemStatus.Replaced, BatchItemStatus.Cancelled }, results.Select(r => r.Status));
+        Assert.Single(resolver.ForGoodAsked);
+        Assert.Equal("readme"u8.ToArray(), fs.Files[TargetReadme]);
+        Assert.Equal("old huge"u8.ToArray(), fs.Files[TargetHuge]);
+        Assert.DoesNotContain(fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Extract_ReplaceNoBin_Yes_TheArchiveFails_EveryTargetIsBack() {
+        var (service, ns, fs, bin, undo) = Setup();
+        fs.Files[TargetReadme] = "old readme"u8.ToArray();
+        bin.Unavailable.Add(TargetReadme);
+        ns.CopyOutFailure = new IOException("locked");
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+
+        var results = await service.ExtractAsync(new[] { InnerReadme }, Target, resolver, CancellationToken.None);
+
+        Assert.Equal(BatchItemStatus.Failed, Assert.Single(results).Status);
+        Assert.Equal("old readme"u8.ToArray(), fs.Files[TargetReadme]);
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public async Task Extract_ReplaceNoBin_No_IsSkipped_AndTheTargetStays() {
+        var (service, _, fs, bin, _) = Setup();
+        fs.Files[TargetReadme] = "old readme"u8.ToArray();
+        bin.Unavailable.Add(TargetReadme);
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace);
+
+        var results = await service.ExtractAsync(new[] { InnerReadme, InnerDocs }, Target, resolver, CancellationToken.None);
+
+        Assert.Equal(new[] { BatchItemStatus.Skipped, BatchItemStatus.Ok }, results.Select(r => r.Status));
+        Assert.Equal("old readme"u8.ToArray(), fs.Files[TargetReadme]);
+    }
+
+    [Fact]
+    public async Task Extract_ReplaceTheBinFailsOtherwise_FailsThatItem_AndKeepsTheUndoOfTheOthers() {
+        // Not a throw of the whole extraction: the target replaced before it
+        // stays undoable.
+        var (service, ns, fs, bin, undo) = Setup();
+        ns.AddFile(InnerHuge, "big");
+        fs.Files[TargetReadme] = "old readme"u8.ToArray();
+        fs.Files[TargetHuge] = "old huge"u8.ToArray();
+        bin.InUseFor[TargetHuge] = int.MaxValue;
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace);
+
+        var results = await service.ExtractAsync(new[] { InnerReadme, InnerHuge }, Target, resolver, CancellationToken.None);
+
+        Assert.Equal(new[] { BatchItemStatus.Replaced, BatchItemStatus.Failed }, results.Select(r => r.Status));
+        undo.Undo();
+        Assert.Equal("old readme"u8.ToArray(), fs.Files[TargetReadme]);
+        Assert.Equal("old huge"u8.ToArray(), fs.Files[TargetHuge]);
     }
 
     [Fact]
@@ -420,7 +502,7 @@ public class ExtractionServiceTests {
         ns.AddFile(InnerReadme, "readme");
         ns.AddFile(InnerManual, "manual!!");
         var tracker = new OperationTracker();
-        var service = new ExtractionService(ns, fs, new FakeRecycleBin(fs), new UndoService(), tracker, NullLogger.Instance);
+        var service = new ExtractionService(ns, fs, new FakeRecycleBin(fs), new UndoService(), tracker, NullLogger.Instance, new PathClaims());
         var seen = new List<OperationSnapshot>();
         ns.AfterReport = _ => seen.Add(Assert.Single(tracker.Snapshot()));
 
@@ -440,7 +522,7 @@ public class ExtractionServiceTests {
         // with a .rar or a zip that will not open.
         var (_, ns, fs, _, _) = Setup();
         var tracker = new OperationTracker();
-        var service = new ExtractionService(ns, fs, new FakeRecycleBin(fs), new UndoService(), tracker, NullLogger.Instance);
+        var service = new ExtractionService(ns, fs, new FakeRecycleBin(fs), new UndoService(), tracker, NullLogger.Instance, new PathClaims());
         var seen = new List<OperationSnapshot>();
         ns.AfterReport = _ => seen.Add(Assert.Single(tracker.Snapshot()));
 

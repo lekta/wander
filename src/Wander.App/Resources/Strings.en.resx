@@ -546,6 +546,9 @@
   <data name="StatusRecycledForGood" xml:space="preserve">
     <value>deleted for good: {0} (the Recycle Bin did not take it)</value>
   </data>
+  <data name="StatusDeleteAlreadyGone" xml:space="preserve">
+    <value>already gone: {0}</value>
+  </data>
   <data name="StatusRecycledPartly" xml:space="preserve">
     <value>Moved to the Recycle Bin: {0}, failed: {1}{2}</value>
   </data>
@@ -897,6 +900,12 @@
   <data name="ErrorInvalidName" xml:space="preserve">
     <value>“{0}” can't be a file name</value>
   </data>
+  <data name="ErrorRenameSplit" xml:space="preserve">
+    <value>{0}; still under the new name: {1}, Ctrl+Z puts them back</value>
+  </data>
+  <data name="ShortcutName" xml:space="preserve">
+    <value>{0} - Shortcut</value>
+  </data>
   <data name="GuardDriveRoot" xml:space="preserve">
     <value>“{0}” is a drive root and can't be moved or deleted</value>
   </data>
@@ -947,6 +956,18 @@
   </data>
   <data name="DeleteInUseMany" xml:space="preserve">
     <value>Couldn't delete {0}: they're in use. For example, “{1}”: {2}.&#xA;&#xA;Close them there and click “Retry”.</value>
+  </data>
+  <data name="ReplaceForGoodTitle" xml:space="preserve">
+    <value>No Recycle Bin</value>
+  </data>
+  <data name="ReplaceForGoodNoBin" xml:space="preserve">
+    <value>This drive has no Recycle Bin: the files being replaced will be deleted for good, starting with “{0}”. The answer holds for the whole operation.</value>
+  </data>
+  <data name="ReplaceForGoodTooLong" xml:space="preserve">
+    <value>The path is too long for the Recycle Bin: the files being replaced will be deleted for good, starting with “{0}”. The answer holds for the whole operation.</value>
+  </data>
+  <data name="ReplaceForGoodAction" xml:space="preserve">
+    <value>Replace for good</value>
   </data>
   <data name="UndoFolderGoneTitle" xml:space="preserve">
     <value>Folder is gone</value>

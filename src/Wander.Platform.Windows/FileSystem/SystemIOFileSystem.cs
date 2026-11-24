@@ -160,6 +160,17 @@ public sealed class SystemIOFileSystem : IFileSystem {
         Directory.CreateDirectory(path);
     }
 
+    public void CreateNewDirectory(string path) {
+        // A look right before the create, not CreateDirectoryW: what lands
+        // in between is taken for ours (TECHDEBT); the contract lets that
+        // become atomic later.
+        if (File.Exists(path) || Directory.Exists(path)) {
+            throw new IOException($"'{path}' already exists");
+        }
+
+        Directory.CreateDirectory(path);
+    }
+
     public void DeleteFile(string path) {
         File.Delete(path);
     }

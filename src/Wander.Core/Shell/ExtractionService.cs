@@ -38,17 +38,17 @@ public sealed class ExtractionService {
     private readonly PathClaims _claims;
 
 
-    /// <param name="claims">Where an extraction claims what it reads and writes; null keeps them to itself.</param>
+    /// <param name="claims">Where an extraction claims what it reads and writes - the application's one table, which every operation sees.</param>
     public ExtractionService(
         IShellNamespace ns, IFileSystem fs, IRecycleBin bin,
-        UndoService undo, OperationTracker tracker, ILogger log, PathClaims? claims = null) {
+        UndoService undo, OperationTracker tracker, ILogger log, PathClaims claims) {
         _ns = ns;
         _fs = fs;
         _bin = bin;
         _undo = undo;
         _tracker = tracker;
         _log = log;
-        _claims = claims ?? new PathClaims();
+        _claims = claims;
     }
 
 
@@ -86,7 +86,7 @@ public sealed class ExtractionService {
         }
 
         string folder = UniqueName(Path.Combine(parentFolder, FolderNameOf(archive)));
-        _fs.CreateDirectory(folder);
+        _fs.CreateNewDirectory(folder);
         _log.Info($"Extract: new folder {folder} for {archive}");
 
         var results = await RunAsync(sources, folder, new FixedConflictResolver(ConflictResolution.Rename), folder, ct)
@@ -140,8 +140,28 @@ public sealed class ExtractionService {
         var queue = new List<CopyOutItem>(plans.Count);
         var queued = new List<int>(plans.Count);
         var restores = new List<IUndoableAction>();
+        // Targets the bin would not take, set aside to go for good once
+        // their replacement is out; whatever is still aside at the end -
+        // cancelled, failed, thrown - goes back (audit 2026-11-18, F6).
+        var forGood = new ReplaceForGood(_fs, resolver, _undo, _log);
+        try {
+            return await ExtractQueuedAsync(plans, results, queue, queued, restores, resolver, forGood, targetFolder, madeFolder, ct)
+                .ConfigureAwait(false);
+        } finally {
+            foreach (var plan in plans) {
+                if (plan.Aside is { } aside) {
+                    plan.Aside = null;
+                    forGood.PutBack(aside);
+                }
+            }
+        }
+    }
 
-        if (!await ResolveConflicts(plans, results, queue, queued, restores, resolver, ct).ConfigureAwait(false)) {
+    /// <summary>The questions, the engine, the results and the undo - inside the set-aside targets' <c>finally</c>.</summary>
+    private async Task<IReadOnlyList<BatchItemResult>> ExtractQueuedAsync(
+        List<Plan> plans, BatchItemResult[] results, List<CopyOutItem> queue, List<int> queued, List<IUndoableAction> restores,
+        IConflictResolver resolver, ReplaceForGood forGood, string targetFolder, string? madeFolder, CancellationToken ct) {
+        if (!await ResolveConflicts(plans, results, queue, queued, restores, resolver, forGood, ct).ConfigureAwait(false)) {
             // Cancelled before anything moved. The recycled originals of the
             // Replaces answered before the Cancel are still undoable.
             PushUndo(restores, Array.Empty<string>(), madeFolder);
@@ -220,6 +240,15 @@ public sealed class ExtractionService {
                 results[index] = new BatchItemResult(plan.Source, plan.Destination, plan.Status, null);
                 extracted.Add(plan.Destination);
                 _log.Info($"Extract: {plan.Source} -> {plan.Destination} [{plan.Status}]");
+                if (plan.Aside is { } aside) {
+                    plan.Aside = null;
+                    try {
+                        forGood.Landed(aside);
+                    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                        _log.Error($"Extract: {plan.Destination} replaced, and the old one would not go - what is left of it is at {aside.Scratch}", ex);
+                        results[index] = new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Failed, ex);
+                    }
+                }
             } else {
                 results[index] = failure is null
                     ? new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Cancelled, null)
@@ -242,7 +271,7 @@ public sealed class ExtractionService {
     private async Task<bool> ResolveConflicts(
         IReadOnlyList<Plan> plans, BatchItemResult[] results,
         List<CopyOutItem> queue, List<int> queued, List<IUndoableAction> restores,
-        IConflictResolver resolver, CancellationToken ct) {
+        IConflictResolver resolver, ReplaceForGood forGood, CancellationToken ct) {
 
         var colliding = new List<int>();
         var infos = new List<FileConflictInfo>();
@@ -299,8 +328,24 @@ public sealed class ExtractionService {
                             plan.Source, plan.Destination, BatchItemStatus.Failed, new IOException(reason));
                         continue;
                     }
-                    if (RecycleUndo.Of(_bin.Send(plan.Destination), _bin, _undo, _log) is { } restore) {
-                        restores.Add(restore);
+                    try {
+                        if (RecycleUndo.Of(_bin.Send(plan.Destination), _bin, _undo, _log) is { } restore) {
+                            restores.Add(restore);
+                        }
+                    } catch (RecycleUnavailableException refusal) {
+                        // No bin for it (audit 2026-11-18, F6): asked once;
+                        // "yes" sets it aside until its replacement is out.
+                        plan.Aside = forGood.Decide(plan.Destination, refusal);
+                        if (plan.Aside is null) {
+                            results[i] = new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Skipped, null);
+                            continue;
+                        }
+                    } catch (Exception ex) when (ex is not OperationCanceledException) {
+                        // That item fails; the targets replaced before it
+                        // keep their way back.
+                        _log.Error($"Extract: cannot send {plan.Destination} to the bin", ex);
+                        results[i] = new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Failed, ex);
+                        continue;
                     }
                     plan.Status = BatchItemStatus.Replaced;
                     break;
@@ -560,5 +605,8 @@ public sealed class ExtractionService {
         public string? NewName { get; set; }
 
         public BatchItemStatus Status { get; set; } = BatchItemStatus.Ok;
+
+        /// <summary>The target the bin would not take, out of the way until this entry is out (<see cref="ReplaceForGood"/>).</summary>
+        public SetAside? Aside { get; set; }
     }
 }

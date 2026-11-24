@@ -94,7 +94,7 @@ public sealed record DevicePath(string Device, IReadOnlyList<string> Parts) {
     /// <see cref="SafeName"/> - or null for a name no underscore mends:
     /// empty, <c>.</c> or <c>..</c> name a place, not a file, and the entry
     /// is passed over. One of three name rules, not to be merged:
-    /// <c>RenamePlanner.IsValidName</c> refuses a name the user typed,
+    /// <c>FileNames.IsValidName</c> refuses a name the user typed,
     /// <c>ZipCatalog.IsPlainName</c> passes over one from an archive, this
     /// one mends a device's.
     /// </summary>

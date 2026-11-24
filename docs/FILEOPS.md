@@ -18,7 +18,14 @@ ARCHITECTURE; поведение и пределы — DONE «Ход файло�
   `CompanionMetadataService.UndoCreation`;
 - правленая временная копия → `TempExtraction.Judge` / `CopyOutAsync`;
 - новое имя при переименовании → `FileOperationService.Checked`
-  (`RenamePlanner.TrimTail`, `IsValidName`); текст — `DescribeError`;
+  (`FileNames.TrimTail`, `IsValidName`); текст — `DescribeError`;
+- замена там, где корзина не берёт цель → `ReplaceForGood` (вопрос —
+  `IConflictResolver.ReplaceForGood`, окно — `InteractiveConflictResolver.Question`);
+  откат копии там же → `UndoStepGate.WorthAnotherTry`,
+  `MainViewModel.OfferForGoodAfterUndoAsync`;
+- «Новая папка» → `FileOperationService.CreateNewFolder`, «только новое» —
+  `IFileSystem.CreateNewDirectory`; ярлык → `Core/Shell/ShortcutMaker`;
+- откат переноса между томами → `MoveAction.Undo(ct, UndoBytes)`;
 - имя с устройства → `DevicePath.SafeName` / `DiskName`; пропуск —
   `DeviceImportService.Weigh`, `WindowsShellNamespace.CopyOffDevice`.
 
@@ -100,7 +107,14 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
   откатываются; в стек возвращается только сбой, который может пройти
   (занят, чужая операция, временная ошибка — `WorthAnotherTry`), иной
   запер бы всё под собой. По `UndoOutcome.Undone` `UndoLast` ведёт
-  выделение и `FollowRelocated`.
+  выделение и `FollowRelocated`. Шаг получает токен и счётчик байтов
+  (`IUndoableAction.Undo(ct, UndoBytes)`, по умолчанию — `Undo()`):
+  перенос между томами (`MoveAction`) — копия назад, «Отмена» её
+  прерывает, полоса растёт на размер файла (папка не взвешивается; аудит
+  2026-11-18, Ф8). Откат копии или извлечения, чей результат корзина не
+  берёт, — шаг остаётся (`WorthAnotherTry`), после попытки — вопрос
+  удаления «Не помещается в корзину»; «да» — безвозвратное удаление этих
+  путей, `Forget` снимает шаг.
 - **Корзина — на `IFileOperation`, в обе стороны** (`ShellRecycleBin`):
   - `SHFileOperation` с `FOF_ALLOWUNDO` удалял файл на пути длиннее
     `MAX_PATH` **безвозвратно и молча**. Движок говорит заранее: нет
@@ -126,6 +140,10 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
     ждёт операция (ниже). Ошибка из `PreDeleteItem` останавливает прогон
     — это отмена (`E_ABORT`) и отказ корзины (`E_FAIL`); после отказа
     остаток прогоняется заново, отмена прогон кончает. Возврат — прогон на элемент (TECHDEBT).
+  - **Пути уже нет** к своей очереди (второе нажатие двойного `Delete`,
+    аудит 2026-11-18, Л9): корзина — `FileNotFoundException` и пути нет
+    по `IFileSystem`, безвозвратное — пути нет; `DeleteStatus.Skipped`,
+    INFO, не провал; статус — хвост «уже нет: N».
   - **Принято без следа** (`RecycleHandle.IsUntraceable`: ни id, ни пути
     в корзине) — удалено безвозвратно: у пакетного удаления
     `DeleteResult.Permanent`; у заменённой цели, опустевшей слитой папки и
@@ -251,10 +269,40 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
     на строке читается как сделанное действие; отличия — весом, не
     фразой; «Заменить все» / «Пропустить все» — далеко от ОК.
   - Replace — цель **в корзину**, `DeleteAction` в composite перед
-    основным шагом: `Ctrl+Z` возвращает обе стороны. Копия в свою же папку
+    основным шагом: `Ctrl+Z` возвращает обе стороны.
+  - **Replace, а корзина цель не берёт** (том без корзины, путь длиннее
+    259; аудит 2026-11-18, Ф6) — `ReplaceForGood`, один на операцию
+    (`BatchExecutor`, `ExtractionService`, `DeviceImportService`): первый
+    отказ спрашивает `IConflictResolver.ReplaceForGood` (`Choose`,
+    `DialogKind.ReplaceForGood`, текст по причине, «Пропустить» по
+    умолчанию, «Заменить навсегда» — через 0,5 с), ответ — до конца
+    операции; `FixedConflictResolver` — «нет». «Нет» — элемент `Skipped`;
+    группа со спутниками — целиком (переехавшее едет назад `PutBack`), дети
+    слияния — по одному. «Да» — цель **переименовывается** рядом во
+    временное имя (`.wander-tmp`, сторож не видит) и удаляется навсегда
+    только после того, как замена легла (`Landed`: лог `Permanent delete`,
+    `Forget`); замена упала или отменена — цель возвращается под своё имя,
+    частичная своя копия перед этим удаляется. Извлечение и импорт решают
+    замену до копирования: отложенное удаляется после своей записи,
+    неразрешённое возвращается в `finally`. Шага возврата у такой замены
+    нет — в стеке только основной. Иной сбой корзины при замене в
+    извлечении и импорте — `Failed` элемента, а не бросок операции.
+    Опустевшая папка слияния переносом, которую корзина не берёт, остаётся
+    (INFO, элемент `Merged`). Копия в свою же папку
     — не конфликт: `BatchExecutor` отвечает Rename (move — Skip) сам;
     сторож DnD пропускает (`PathSafety.IsAllowedDuplicate`), вырезание в
     ту же папку `PasteAsync` снимает (`PathSafety.AllAlreadyIn`).
+- **Создание — только нового** (аудит 2026-11-18, Ф10):
+  `IFileSystem.CreateNewDirectory` — путь занят файлом или папкой —
+  `IOException`, шага отката нет (Platform — проверка перед созданием,
+  гонка — TECHDEBT). «Новая папка» — `FileOperationService.CreateNewFolder`:
+  имя как в Проводнике («(2)», первый пропуск), занятым считается и файл;
+  папка «Извлечь сюда» — так же.
+- **Ярлык — в конвейере** (Т1): `Core/Shell/ShortcutMaker` поверх
+  `IShortcutService` — `MayWriteInto`, имя `ShortcutName` из resx через
+  `UniqueNames`, лог, один шаг отката, `BeginOperation` и трекер, пул;
+  `ShellShortcutService` пишет во временное имя и переносит без
+  перезаписи.
 - **Защита.** `SystemPathGuard` — функция от пути и окружения, без I/O,
   статически: корни дисков и шар, спец-папки (Windows, Program Files,
   ProgramData, Users, корень профиля), папки профиля, которые ведёт
@@ -262,8 +310,12 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
   содержимое; `IKnownFolders`, `Lazy`), дерево `C:\Windows`. Содержимое
   Program Files и чужих профилей не блокируется — чистка остатков
   легальна. Причины — ключи `Guard*` через `Text.Format`. Запись внутрь —
-  `MayWriteInto`: «нет» только у дерева Windows. `PathSafety` — self-drop
-  с текстом через `ITextSource`.
+  `MayWriteInto`: «нет» только у дерева Windows; её спрашивают создание
+  папки и файла, извлечение, импорт, действия и **копия и перенос пачкой**
+  (аудит 2026-11-18, Ф9): цель — в начале `ApplyBatch`, бросок
+  `IOException` до всего; цель слияния — в `MergeFolder`, элемент
+  `Failed`, пачка идёт. `PathSafety` — self-drop с текстом через
+  `ITextSource`.
 - **Вопрос перед удалением — таблицей** (просьба человека 2026-10-29;
   примерка — https://claude.ai/artifact/8FMbXHhZrPuxjx3MNdAinB). Решения
   человека 2026-11-05: [спутник — строкой под своим файлом с меткой: файл
@@ -710,7 +762,11 @@ stem: сайдкар — RAW, если RAW среди них ровно один
   записи); из плоского списка (буфер, drop из Explorer) —
   `CompanionResolver.Group()` с диском, в `Task.Run`.
 - Авто-переименование тянет спутников (`Sprite (1).png.meta`)
-  подстановкой общей части. Мимо батча — `RenamePlan` + `RenameMany`.
+  подстановкой общей части. Мимо батча — `RenamePlan` + `RenameMany`:
+  всё или ничего; упавший посреди откат группы (аудит 2026-11-18, Ф12) —
+  шаги, что не вернулись, связкой в стек, наружу `RenameSplitException`
+  (первый сбой — `InnerException`, `StillNew` — сколько имён осталось
+  новыми), статус называет число и `Ctrl+Z`.
 - Наружу перетаскиванием — в списке id, не в `CF_HDROP`: LISTING, «Drag & drop»,
   «Спутники наружу».
 - **Оценки** — `SidecarRating` (`Rank` / `ColorLabel`, `InPhoto`), формат —

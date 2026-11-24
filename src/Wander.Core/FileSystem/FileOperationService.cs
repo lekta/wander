@@ -1,7 +1,6 @@
 using Wander.Core.Diagnostics;
 using Wander.Core.Logging;
 using Wander.Core.Operations;
-using Wander.Core.Rename;
 using Wander.Core.Undo;
 
 namespace Wander.Core.FileSystem;
@@ -22,7 +21,7 @@ namespace Wander.Core.FileSystem;
 ///
 /// <para>
 /// From outside Core the surface is deliberately the batch API plus
-/// <c>RenameMany</c> and <c>CreateFolder</c>: everything a user can do
+/// <c>RenameMany</c> and <c>CreateNewFolder</c>: everything a user can do
 /// applies to a multi-selection, and a file with sidecars is a group even
 /// when one row was selected. The single-item ops are internal — the steps
 /// the batch path is built from, kept visible to the tests that pin down
@@ -229,24 +228,51 @@ public sealed class FileOperationService {
             foreach (var (scratchPath, newName) in parked) {
                 RenameStep(gate, scratchPath, newName, steps);
             }
-        } catch {
-            Rollback(steps);
-            throw;
+        } catch (Exception failure) {
+            // What would not go back stays undoable, and the user is told how
+            // many names stayed new (audit 2026-11-18, F12).
+            var left = Rollback(steps);
+            if (left.Count == 0) {
+                throw;
+            }
+
+            _undo.Push(new CompositeAction(description ?? $"Rename to '{renames[0].NewName}'", left, OperationVerbs.Rename, left.Count));
+            throw new RenameSplitException(left.Count, failure);
         }
 
         _undo.Push(new CompositeAction(description ?? $"Rename to '{renames[0].NewName}'", steps, OperationVerbs.Rename, renames.Count));
     }
 
 
-    /// <exception cref="IOException">The parent is in the Windows tree (<see cref="SystemPathGuard.MayWriteInto"/>), or the create failed.</exception>
-    public void CreateFolder(string parent, string name) {
+    /// <summary>
+    /// "New folder": <paramref name="baseName"/> in <paramref name="parent"/>,
+    /// or its first free "(2)", "(3)"... - a file of that name counts as
+    /// taken. Explorer's rule and Explorer's numbers (decision of
+    /// 2026-11-19), not <see cref="UniqueNames"/>: "New folder (2)" is what
+    /// everybody expects to see next.
+    /// </summary>
+    /// <returns>The path of the folder made.</returns>
+    /// <exception cref="IOException">The parent is in the Windows tree, or the create failed - the name taken meanwhile included.</exception>
+    public string CreateNewFolder(string parent, string baseName) {
+        string name = baseName;
+        for (int i = 2; _fs.FileExists(Path.Combine(parent, name)) || _fs.DirectoryExists(Path.Combine(parent, name)); i++) {
+            name = $"{baseName} ({i})";
+        }
+        CreateFolder(parent, name);
+
+        return Path.Combine(parent, name);
+    }
+
+    /// <summary>A folder under exactly <paramref name="name"/>; taken by a file or a folder - refused, nothing to undo (audit 2026-11-18, F10).</summary>
+    /// <exception cref="IOException">The parent is in the Windows tree (<see cref="SystemPathGuard.MayWriteInto"/>), the path is taken, or the create failed.</exception>
+    internal void CreateFolder(string parent, string name) {
         if (!SystemPathGuard.MayWriteInto(parent, out string reason)) {
             throw new IOException(reason);
         }
 
         using var _ = _undo.BeginOperation();
         var path = Path.Combine(parent, name);
-        _fs.CreateDirectory(path);
+        _fs.CreateNewDirectory(path);
         _log.Info($"CreateFolder: {path}");
         _undo.Push(new CreateAction(_bin, path));
     }
@@ -313,16 +339,21 @@ public sealed class FileOperationService {
         }
     }
 
-    private void Rollback(IReadOnlyList<IUndoableAction> steps) {
+    /// <returns>The steps that would not go back, in the order they were done.</returns>
+    private List<IUndoableAction> Rollback(IReadOnlyList<IUndoableAction> steps) {
+        var left = new List<IUndoableAction>();
         for (int i = steps.Count - 1; i >= 0; i--) {
             try {
                 steps[i].Undo();
             } catch (Exception ex) {
-                // Nothing better to do than say so: the group is now split
-                // and the user has to see which half moved.
-                _log.Error("Rename rollback failed", ex);
+                // The group is now split: what stayed new goes on the stack.
+                _log.Error($"Rename rollback failed: {steps[i].Description}", ex);
+                left.Add(steps[i]);
             }
         }
+        left.Reverse();
+
+        return left;
     }
 
 
@@ -333,9 +364,9 @@ public sealed class FileOperationService {
     /// </summary>
     /// <exception cref="InvalidNameException">Not a name a file can have.</exception>
     private static string Checked(string newName) {
-        string trimmed = RenamePlanner.TrimTail(newName);
+        string trimmed = FileNames.TrimTail(newName);
 
-        return RenamePlanner.IsValidName(trimmed) ? trimmed : throw new InvalidNameException(newName);
+        return FileNames.IsValidName(trimmed) ? trimmed : throw new InvalidNameException(newName);
     }
 
     private static void GuardDestructive(string path) {

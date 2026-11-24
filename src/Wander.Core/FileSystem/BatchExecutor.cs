@@ -183,6 +183,7 @@ internal sealed class BatchExecutor {
         var status = result.Status switch {
             DeleteStatus.Ok => BatchItemStatus.Ok,
             DeleteStatus.Cancelled => BatchItemStatus.Cancelled,
+            DeleteStatus.Skipped => BatchItemStatus.Skipped,
             _ => BatchItemStatus.Failed,
         };
 
@@ -247,9 +248,18 @@ internal sealed class BatchExecutor {
     /// its companions along (see <see cref="ApplyGroup"/>).
     /// </para>
     /// </summary>
+    /// <exception cref="IOException">The target folder is in the Windows tree (<see cref="SystemPathGuard.MayWriteInto"/>); nothing was done.</exception>
     private IReadOnlyList<BatchItemResult> ApplyBatch(
         IReadOnlyList<BatchGroup> groups, string targetFolder, bool isMove, IConflictResolver resolver,
         IOperationHandle? progress, CancellationToken ct = default, bool weigh = false, IDisposable? own = null) {
+        // Adding to the folder, as a new folder or an extraction does: the
+        // Windows tree takes nothing (audit 2026-11-18, F9).
+        if (!SystemPathGuard.MayWriteInto(targetFolder, out string guardReason)) {
+            _log.Warn($"{(isMove ? "Move" : "Copy")} refused: {targetFolder} ({guardReason})");
+
+            throw new IOException(guardReason);
+        }
+
         using var _ = _undo.BeginOperation();
         using var gate = _held.Begin(_log, own);
 
@@ -257,6 +267,7 @@ internal sealed class BatchExecutor {
         var run = new Run(isMove, resolver, plans.Count, gate) {
             Progress = progress,
             Token = ct,
+            ForGood = new ReplaceForGood(_fs, resolver, _undo, _log),
         };
 
         // An item already where it is being sent is not a collision, and
@@ -369,6 +380,7 @@ internal sealed class BatchExecutor {
         var primary = plan.Members[0];
         string[]? renamed = null;
         Exception? failure = null;
+        RecycleUnavailableException? declined = null;
         bool anyApplied = false;
         var primaryStatus = BatchItemStatus.Ok;
         string primaryDest = primary.Dest;
@@ -376,6 +388,7 @@ internal sealed class BatchExecutor {
         run.GroupBusy = null;
         run.GroupAttempts = 1;
         run.GroupCopy = CopyReport.None;
+        run.GroupAsides.Clear();
 
         for (int m = 0; m < plan.Members.Count; m++) {
             var member = plan.Members[m];
@@ -384,6 +397,8 @@ internal sealed class BatchExecutor {
                 // asked about it, so ask now - about this one alone.
                 member.Choice = AskLate(member.Source, member.Dest, run);
                 if (run.Cancelled) {
+                    SettleAsides(run, wentBack: false);
+
                     return (Cancelled(plan), anyApplied);
                 }
             }
@@ -400,17 +415,39 @@ internal sealed class BatchExecutor {
             var outcome = ApplyEntry(member.Source, dest, choice, run);
             anyApplied |= outcome.Applied;
             failure ??= outcome.Failure;
+            if (outcome.Declined is { } refusal) {
+                // "Not for good": the group goes whole or not at all - the
+                // rest of it is not applied, what moved goes back.
+                declined = refusal;
+                break;
+            }
             if (m == 0) {
                 primaryStatus = outcome.Status;
                 primaryDest = dest;
             }
             if (run.Cancelled) {
+                SettleAsides(run, wentBack: false);
+
                 return (Cancelled(plan), anyApplied);
             }
         }
 
-        if (failure is not null && run.IsMove && anyApplied && plan.Members.Count > 1) {
-            anyApplied = !PutBack(run, stepsBefore, primary.Source);
+        bool wentBack = false;
+        if ((failure is not null || declined is not null) && run.IsMove && anyApplied && plan.Members.Count > 1) {
+            wentBack = PutBack(run, stepsBefore, primary.Source);
+            anyApplied = !wentBack;
+        }
+        // Always settled - not "failure ??= Settle()", which skips the call
+        // once the group has a failure.
+        var settleFailure = SettleAsides(run, wentBack);
+        failure ??= settleFailure;
+        if (failure is null && declined is not null) {
+            // Skipped whole; a copy that had already made part of the group
+            // keeps it (undoable), and says why the rest is not there.
+            return anyApplied
+                ? (new BatchItemResult(primary.Source, primaryDest, BatchItemStatus.Failed, declined, run.GroupBusy, run.GroupAttempts,
+                    false, run.GroupCopy.Engine), anyApplied)
+                : (new BatchItemResult(primary.Source, primary.Dest, BatchItemStatus.Skipped, null), false);
         }
 
         return failure is null
@@ -499,6 +536,9 @@ internal sealed class BatchExecutor {
         // The copy itself began: what is at the destination from here on is
         // this item's, not a folder that was there before.
         bool started = false;
+        // A target the bin would not take, out of the way until the
+        // replacement lands (ReplaceForGood).
+        SetAside? aside = null;
         try {
             // System-path guard: moving a protected path away is as
             // destructive as deleting it; replacing a protected target
@@ -526,8 +566,19 @@ internal sealed class BatchExecutor {
                 // undo (which runs in reverse) first un-moves/un-copies,
                 // then brings the old target back. If the op below fails
                 // the target is still recoverable via the same step.
-                if (RecycleUndo.Of(_bin.Send(dest), _bin, _undo, _log) is { } restore) {
-                    run.UndoSteps.Add(restore);
+                try {
+                    if (RecycleUndo.Of(_bin.Send(dest), _bin, _undo, _log) is { } restore) {
+                        run.UndoSteps.Add(restore);
+                    }
+                } catch (RecycleUnavailableException refusal) {
+                    // No bin for it: asked once an operation (audit
+                    // 2026-11-18, F6). "No" skips this one; "yes" takes it
+                    // out of the way, and it goes for good only once the
+                    // replacement is there.
+                    aside = run.ForGood!.Decide(dest, refusal);
+                    if (aside is null) {
+                        return new Outcome(BatchItemStatus.Skipped, false, null, refusal);
+                    }
                 }
             }
 
@@ -539,6 +590,12 @@ internal sealed class BatchExecutor {
             run.UndoSteps.Add(run.IsMove
                 ? new MoveAction(_fs, src, dest, left)
                 : new CreateAction(_bin, dest, OperationVerbs.Copy));
+            if (aside is not null) {
+                // Goes for good with the group, not before: a group put back
+                // brings its targets back too (SettleAsides).
+                run.GroupAsides.Add(aside);
+                aside = null;
+            }
             if (left is not null) {
                 _log.Warn($"{run.Verb}: {src} -> {dest} - {left.Count} left at the source: "
                     + string.Join(", ", copied.LeftInSource!.Take(5).Select(l => $"{l.Path} ({l.Reason})"))
@@ -565,6 +622,11 @@ internal sealed class BatchExecutor {
             // still where it was, so binning the partial destination is the
             // right undo there too.
             run.Cancelled = true;
+            if (aside is not null) {
+                run.ForGood!.PutBack(aside);
+
+                return new Outcome(BatchItemStatus.Cancelled, false, null);
+            }
             if (_fs.DirectoryExists(dest)) {
                 run.UndoSteps.Add(new CreateAction(_bin, dest, run.IsMove ? OperationVerbs.Move : OperationVerbs.Copy));
                 _log.Info($"{run.Verb} cancelled part-way: {src} -> {dest} (partial copy is undoable)");
@@ -576,6 +638,11 @@ internal sealed class BatchExecutor {
             return new Outcome(BatchItemStatus.Cancelled, false, null);
         } catch (Exception ex) {
             _log.Error($"{run.Verb} failed: {src} -> {dest}", ex);
+            if (aside is not null) {
+                run.ForGood!.PutBack(aside);
+
+                return new Outcome(BatchItemStatus.Failed, false, ex);
+            }
             // A folder copy that failed part-way - a bad card, a mismatch on
             // the check - left what it had copied, as a cancel does, and it
             // is undone the same way (review of sprint 2). A move takes its
@@ -601,6 +668,14 @@ internal sealed class BatchExecutor {
     /// back before the files return into it.
     /// </summary>
     private Outcome MergeFolder(string src, string dest, Run run) {
+        // A folder of the Windows tree is merged into from a root that takes
+        // writes: that item fails, the batch goes on (audit 2026-11-18, F9).
+        if (!SystemPathGuard.MayWriteInto(dest, out string guardReason)) {
+            _log.Warn($"{run.Verb} refused: {src} -> {dest} ({guardReason})");
+
+            return new Outcome(BatchItemStatus.Failed, false, new IOException(guardReason));
+        }
+
         Exception? failure = null;
         bool anyApplied = false;
 
@@ -621,20 +696,54 @@ internal sealed class BatchExecutor {
                 }
             }
 
+            // A child skipped because the bin will not take its target is a
+            // skip, item by item - not a failure of the merge.
             var outcome = ApplyEntry(entry.FullPath, childDest, choice, run);
             anyApplied |= outcome.Applied;
             failure ??= outcome.Failure;
         }
 
         if (run.IsMove && !run.Cancelled && failure is null && _fs.Enumerate(src).Count == 0) {
-            if (RecycleUndo.Of(_bin.Send(src), _bin, _undo, _log) is { } restore) {
-                run.UndoSteps.Add(restore);
+            try {
+                if (RecycleUndo.Of(_bin.Send(src), _bin, _undo, _log) is { } restore) {
+                    run.UndoSteps.Add(restore);
+                }
+            } catch (RecycleUnavailableException) {
+                // A drive without a bin: the empty folder stays where it was,
+                // nothing is deleted for good without a question (audit
+                // 2026-11-18, F6).
+                _log.Info($"{run.Verb}: {src} is empty and stays - the bin will not take it");
             }
             anyApplied = true;
         }
         _log.Info($"{run.Verb}: {src} -> {dest} [Merged]");
 
         return new Outcome(BatchItemStatus.Merged, anyApplied, failure);
+    }
+
+    /// <summary>
+    /// The targets the group replaced for good, at its end: a group put back
+    /// whole gets them back; otherwise they go - what landed stays landed,
+    /// a cancel included (audit 2026-11-18, F6).
+    /// </summary>
+    /// <returns>The first delete that failed - a folder part-way; what is left stays under its scratch name.</returns>
+    private Exception? SettleAsides(Run run, bool wentBack) {
+        Exception? first = null;
+        foreach (var aside in run.GroupAsides) {
+            if (wentBack) {
+                run.ForGood!.PutBack(aside);
+                continue;
+            }
+            try {
+                run.ForGood!.Landed(aside);
+            } catch (Exception ex) {
+                _log.Error($"{run.Verb}: {aside.Target} replaced, and the old one would not go - what is left of it is at {aside.Scratch}", ex);
+                first ??= ex;
+            }
+        }
+        run.GroupAsides.Clear();
+
+        return first;
     }
 
     /// <summary>
@@ -810,7 +919,12 @@ internal sealed class BatchExecutor {
                     busy = gate.WaitForFile(path, ct);
                     _fs.DeleteFile(path);
                 } else {
-                    throw new FileNotFoundException("Path not found", path);
+                    // Gone before its turn - a double Shift+Delete: nothing
+                    // to do, and nothing failed (audit 2026-11-18, L9).
+                    _log.Info($"Permanent delete: {path} - already gone");
+                    results.Add(new DeleteResult(path, DeleteStatus.Skipped, null));
+                    progress.Advance(path);
+                    continue;
                 }
                 // INFO: asked for and confirmed - an audit line, not a
                 // warning (audit 2026-11-18, L11: three in four WARNs of the
@@ -820,6 +934,10 @@ internal sealed class BatchExecutor {
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 // Stopped while waiting for it: still there, as asked.
                 results.Add(new DeleteResult(path, DeleteStatus.Cancelled, null));
+            } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException && !Exists(path)) {
+                // Went between the look above and the delete.
+                _log.Info($"Permanent delete: {path} - already gone");
+                results.Add(new DeleteResult(path, DeleteStatus.Skipped, null));
             } catch (Exception ex) {
                 _log.Error($"Delete failed: {path}", ex);
                 results.Add(new DeleteResult(path, DeleteStatus.Failed, ex));
@@ -899,6 +1017,14 @@ internal sealed class BatchExecutor {
                 undoSteps.Add(new DeleteAction(_bin, handle));
                 _log.Info($"Delete (recycle): {path}");
                 results[allowed[n]] = new DeleteResult(path, DeleteStatus.Ok, null, report);
+            } else if (sent[n].Error is not null && !givenUp && !Exists(path)) {
+                // Gone before the bin got to it - the second press of a double
+                // Delete: nothing to do, and nothing failed (audit 2026-11-18,
+                // L9). The bin says so two ways - "no such path" before its
+                // run, a plain failure when the item went between the look
+                // and the run - so the disk is asked, not the error.
+                _log.Info($"Delete (recycle): {path} - already gone");
+                results[allowed[n]] = new DeleteResult(path, DeleteStatus.Skipped, null);
             } else if (sent[n].Error is { } error && !givenUp) {
                 _log.Error($"Delete failed: {path}", error);
                 results[allowed[n]] = new DeleteResult(path, DeleteStatus.Failed, error, report);
@@ -1102,7 +1228,8 @@ internal sealed class BatchExecutor {
 
     private sealed record GroupPlan(IReadOnlyList<MemberPlan> Members);
 
-    private readonly record struct Outcome(BatchItemStatus Status, bool Applied, Exception? Failure);
+    /// <param name="Declined">Skipped: the bin would not take the target, and the answer was not to replace it for good.</param>
+    private readonly record struct Outcome(BatchItemStatus Status, bool Applied, Exception? Failure, RecycleUnavailableException? Declined = null);
 
     /// <summary>What one batch carries between its groups.</summary>
     private sealed class Run {
@@ -1141,6 +1268,12 @@ internal sealed class BatchExecutor {
 
         /// <summary>A late question was answered with Cancel: nothing more is applied.</summary>
         public bool Cancelled { get; set; }
+
+        /// <summary>The batch's one question about targets the bin will not take, and its answer.</summary>
+        public ReplaceForGood? ForGood { get; init; }
+
+        /// <summary>Targets the current group replaced for good, waiting for the group's end; reset at each group.</summary>
+        public List<SetAside> GroupAsides { get; } = new();
 
         /// <summary>Where bytes are reported; null for the sync entry points.</summary>
         public IOperationHandle? Progress { get; init; }
@@ -1188,4 +1321,13 @@ public sealed record BatchItemResult(
 /// and named nothing to find it by (<see cref="RecycleHandle.IsUntraceable"/>).
 /// </param>
 public sealed record DeleteResult(string Path, DeleteStatus Status, Exception? Error, BusyReport? Busy = null, bool Permanent = false);
-public enum DeleteStatus { Ok, Failed, Cancelled }
+
+/// <summary>How one item of a delete ended.</summary>
+public enum DeleteStatus {
+    Ok,
+    Failed,
+    Cancelled,
+
+    /// <summary>Gone before its turn - the second press of a double Delete (audit 2026-11-18, L9): nothing to do, not a failure.</summary>
+    Skipped,
+}

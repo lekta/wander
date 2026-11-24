@@ -178,8 +178,8 @@ src/
 <!-- deps:generated:begin -->
 ```
 === Wander dependency graph (using sweep) ===
-date   : 2026-11-17
-commit : b769df5
+date   : 2026-11-19
+commit : d6cd339
 
 -- Wander.Core: levels --
   0: (root), Appearance, Imaging, Layout, Localization, Logging, Panels
@@ -735,7 +735,10 @@ MVVM-фреймворка. Нет телеметрии, аналитики, се
 1. Платформенная возможность — интерфейс в Core → реализация в Platform →
    регистрация в `PlatformBootstrapper`.
 2. Операция меняет файлы — «Правила кода», «Новая операция с файлами
-   обязана».
+   обязана». Нужна оболочка (`IShortcutService`, `IShellNamespace`) —
+   сервис в `Core/Shell` рядом с `ExtractionService` и `ShortcutMaker`, не
+   в `FileOperationService`: `FileSystem` в `Shell` не смотрит («Граф
+   зависимостей между папками»).
 3. Логика распухла в `MainViewModel` — контроллер (`App/Controllers/`:
    `PreviewController`, `NavigationController`); без WPF — **в Core** под
    тесты (так появились `BatchExecutor`, `ClipboardController`,

@@ -56,6 +56,22 @@ internal sealed record MoveAction(IFileSystem Fs, string OldPath, string NewPath
     }
 
     /// <summary>
+    /// The way back as an operation (audit 2026-11-18, F8): across volumes
+    /// it is a copy, and stops on <paramref name="ct"/> like
+    /// <c>BatchExecutor.MoveBack</c>; a file's bytes move the bar. A
+    /// folder's do not - it is not walked for its size.
+    /// </summary>
+    public void Undo(CancellationToken ct, UndoBytes bytes) {
+        EnsureWayBack();
+        bool across = !string.Equals(Path.GetPathRoot(NewPath), Path.GetPathRoot(OldPath), StringComparison.OrdinalIgnoreCase);
+        long size = across && Fs.GetEntry(NewPath) is { Kind: EntryKind.File, Size: { } known } ? known : 0;
+        if (size > 0) {
+            bytes.Expect(size);
+        }
+        Fs.MoveEntry(NewPath, OldPath, size > 0 ? bytes : null, ct);
+    }
+
+    /// <summary>
     /// Throws <see cref="SourceNotEmptyException"/>, touching nothing, when
     /// the move left files at the source and the folder there is not empty:
     /// the copy back would land on top of them (audit 2026-11-18, F3).

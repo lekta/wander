@@ -611,6 +611,10 @@
     <value>удалено безвозвратно: {0} (корзина не приняла)</value>
     <comment>{0} — сколько; корзина взяла и не назвала, как найти — отменить нельзя</comment>
   </data>
+  <data name="StatusDeleteAlreadyGone" xml:space="preserve">
+    <value>уже нет: {0}</value>
+    <comment>Хвост статуса удаления; {0} — сколько путей пропало до удаления (двойной Delete). Когда удалять было нечего, стоит в статусе один, с заглавной буквы</comment>
+  </data>
   <data name="StatusRecycledPartly" xml:space="preserve">
     <value>В корзину отправлено: {0}, с ошибкой: {1}{2}</value>
   </data>
@@ -1002,6 +1006,14 @@
     <value>«{0}» не может быть именем файла</value>
     <comment>{0} — имя, как его ввели: «..\a.txt», «CON»</comment>
   </data>
+  <data name="ErrorRenameSplit" xml:space="preserve">
+    <value>{0}; под новым именем осталось: {1}, Ctrl+Z вернёт</value>
+    <comment>Пакетное переименование упало, и откат части не прошёл. {0} — причина сбоя, {1} — сколько имён осталось новыми</comment>
+  </data>
+  <data name="ShortcutName" xml:space="preserve">
+    <value>{0} - ярлык</value>
+    <comment>Имя нового ярлыка без «.lnk» (Core, ShortcutMaker); {0} — имя источника без расширения</comment>
+  </data>
   <data name="GuardDriveRoot" xml:space="preserve">
     <value>«{0}» — корень диска, его нельзя переместить или удалить</value>
     <comment>Причина отказа гарда (Core, SystemPathGuard); {0} — путь</comment>
@@ -1070,6 +1082,20 @@
 
 Закройте их там и нажмите «Повторить».</value>
     <comment>{0} — сколько: «3 элемента» (MenuCaptionSelection), {1} — имя первого, {2} — причина</comment>
+  </data>
+  <data name="ReplaceForGoodTitle" xml:space="preserve">
+    <value>Корзины нет</value>
+  </data>
+  <data name="ReplaceForGoodNoBin" xml:space="preserve">
+    <value>У этого диска нет корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</value>
+    <comment>{0} — имя первого заменяемого файла</comment>
+  </data>
+  <data name="ReplaceForGoodTooLong" xml:space="preserve">
+    <value>Путь слишком длинный для корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</value>
+    <comment>{0} — имя первого заменяемого файла</comment>
+  </data>
+  <data name="ReplaceForGoodAction" xml:space="preserve">
+    <value>Заменить навсегда</value>
   </data>
   <data name="UndoFolderGoneTitle" xml:space="preserve">
     <value>Папки больше нет</value>

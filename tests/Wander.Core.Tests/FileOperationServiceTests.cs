@@ -256,6 +256,37 @@ public class FileOperationServiceTests {
     }
 
     [Fact]
+    public void RenameMany_AWayBackThatFails_LeavesWhatStayedNewOnTheStack() {
+        // Audit 2026-11-18, F12: the third member fails, and putting the
+        // first back fails too. The first keeps its new name - and Ctrl+Z
+        // has it; the error says how many and keeps the first failure.
+        var (ops, fs, _, undo) = Setup();
+        fs.Files[@"C:\shoot\1.jpg"] = new byte[0];
+        fs.Files[@"C:\shoot\2.jpg"] = new byte[0];
+        fs.Files[@"C:\shoot\3.jpg"] = new byte[0];
+        fs.RenameFailures.Add(@"C:\shoot\3.jpg");
+        fs.RenameFailures.Add(@"C:\shoot\a.jpg");
+
+        var error = Assert.Throws<RenameSplitException>(() => ops.RenameMany(new[] {
+            (@"C:\shoot\1.jpg", "a.jpg"), (@"C:\shoot\2.jpg", "b.jpg"), (@"C:\shoot\3.jpg", "c.jpg"),
+        }));
+
+        Assert.Equal(1, error.StillNew);
+        Assert.Contains("Rename refused: C:\\shoot\\3.jpg", error.InnerException!.Message, StringComparison.Ordinal);
+        Assert.True(fs.Files.ContainsKey(@"C:\shoot\a.jpg"));
+        Assert.True(fs.Files.ContainsKey(@"C:\shoot\2.jpg"));
+        Assert.True(fs.Files.ContainsKey(@"C:\shoot\3.jpg"));
+        var left = Assert.Single(undo.Next!.Steps);
+        Assert.Equal(new[] { @"C:\shoot\a.jpg" }, left.PathsBeforeUndo);
+
+        fs.RenameFailures.Remove(@"C:\shoot\a.jpg");
+        undo.Undo();
+
+        Assert.True(fs.Files.ContainsKey(@"C:\shoot\1.jpg"));
+        Assert.Equal(0, undo.Depth);
+    }
+
+    [Fact]
     public void RenameMany_WithOneItem_BehavesLikeRename() {
         var (ops, fs, _, undo) = Setup();
         fs.Files[FileA] = new byte[0];
@@ -400,7 +431,7 @@ public class FileOperationServiceTests {
 
         ops.CreateFolder(BaseFolder, NewFolderName);
 
-        Assert.Contains($"CreateDirectory:{NewFolderPath}", fs.CallLog);
+        Assert.Contains($"CreateNewDirectory:{NewFolderPath}", fs.CallLog);
     }
 
     [Fact]
@@ -409,8 +440,59 @@ public class FileOperationServiceTests {
         string system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
 
         Assert.Throws<IOException>(() => ops.CreateFolder(system, NewFolderName));
-        Assert.DoesNotContain(fs.CallLog, call => call.StartsWith("CreateDirectory:", StringComparison.Ordinal));
+        Assert.DoesNotContain(fs.CallLog, call => call.Contains("Directory:", StringComparison.Ordinal));
         Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public void CreateFolder_APathTakenByAFolder_Refused_AndNothingToUndo() {
+        // Audit 2026-11-18, F10: "created" and then undone, somebody else's
+        // folder would have gone to the bin with all it holds.
+        var (ops, fs, bin, undo) = Setup();
+        fs.Directories.Add(NewFolderPath);
+        fs.Files[Path.Combine(NewFolderPath, "theirs.txt")] = new byte[] { 1 };
+
+        Assert.Throws<IOException>(() => ops.CreateFolder(BaseFolder, NewFolderName));
+
+        Assert.False(undo.CanUndo);
+        Assert.Empty(bin.CallLog);
+        Assert.True(fs.Files.ContainsKey(Path.Combine(NewFolderPath, "theirs.txt")));
+    }
+
+    [Fact]
+    public void CreateFolder_APathTakenByAFile_Refused_AndNothingToUndo() {
+        var (ops, fs, _, undo) = Setup();
+        fs.Files[NewFolderPath] = new byte[] { 1 };
+
+        Assert.Throws<IOException>(() => ops.CreateFolder(BaseFolder, NewFolderName));
+
+        Assert.False(undo.CanUndo);
+        Assert.True(fs.Files.ContainsKey(NewFolderPath));
+    }
+
+    [Fact]
+    public void CreateNewFolder_AFileWithTheName_GetsTheNextNumber() {
+        // A file "New folder" without an extension: Explorer makes "New
+        // folder (2)", and so does Wander now - the old loop asked about
+        // folders only, and the create failed.
+        var (ops, fs, _, undo) = Setup();
+        fs.Files[@"C:\base\New folder"] = new byte[] { 1 };
+
+        string made = ops.CreateNewFolder(BaseFolder, "New folder");
+
+        Assert.Equal(@"C:\base\New folder (2)", made);
+        Assert.Contains(made, fs.Directories);
+        Assert.Equal(new[] { made }, undo.Next!.PathsBeforeUndo);
+    }
+
+    [Fact]
+    public void CreateNewFolder_TakesTheFirstGap_AsExplorerDoes() {
+        var (ops, fs, _, _) = Setup();
+        fs.Directories.Add(@"C:\base\New folder");
+        fs.Directories.Add(@"C:\base\New folder (3)");
+
+        Assert.Equal(@"C:\base\New folder (2)", ops.CreateNewFolder(BaseFolder, "New folder"));
+        Assert.Equal(@"C:\base\New folder (4)", ops.CreateNewFolder(BaseFolder, "New folder"));
     }
 
 

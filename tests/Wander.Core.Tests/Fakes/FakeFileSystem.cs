@@ -110,6 +110,14 @@ internal class FakeFileSystem : IFileSystem {
         Directories.Add(path);
     }
 
+    public void CreateNewDirectory(string path) {
+        CallLog.Add($"CreateNewDirectory:{path}");
+        if (Files.ContainsKey(path) || Directories.Contains(path)) {
+            throw new System.IO.IOException($"'{path}' already exists");
+        }
+        Directories.Add(path);
+    }
+
     public void DeleteFile(string path) {
         CallLog.Add($"DeleteFile:{path}");
         Files.Remove(path);

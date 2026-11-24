@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using Wander.Core.FileSystem;
 using Wander.Core.Shell;
 
 namespace Wander.Platform.Windows.Shell;
@@ -9,20 +10,39 @@ namespace Wander.Platform.Windows.Shell;
 /// COM duo. This is the same mechanism Explorer uses when you Alt-drag a file.
 /// </summary>
 public sealed class ShellShortcutService : IShortcutService {
+    /// <summary>
+    /// Written under a scratch name beside it and moved in without
+    /// overwriting (audit 2026-11-18, F10): <c>IPersistFile.Save</c> itself
+    /// would replace a file that took the name since it was chosen.
+    /// </summary>
+    /// <exception cref="IOException">The name is taken; nothing is left behind.</exception>
     public void Create(string targetPath, string shortcutPath) {
+        string scratch = shortcutPath + TransientFiles.ReplaceSuffix;
         var link = (IShellLinkW)new ShellLink();
-        link.SetPath(targetPath);
-
-        string? workDir = Path.GetDirectoryName(targetPath);
-        if (!string.IsNullOrEmpty(workDir)) {
-            link.SetWorkingDirectory(workDir);
-        }
-
         var persist = (IPersistFile)link;
-        persist.Save(shortcutPath, true);
+        try {
+            link.SetPath(targetPath);
 
-        Marshal.ReleaseComObject(persist);
-        Marshal.ReleaseComObject(link);
+            string? workDir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(workDir)) {
+                link.SetWorkingDirectory(workDir);
+            }
+
+            persist.Save(scratch, false);
+            File.Move(scratch, shortcutPath, overwrite: false);
+        } catch {
+            try {
+                File.Delete(scratch);
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                // A scratch file nobody can see the name of a shortcut in;
+                // the failure above is the one worth reporting.
+            }
+
+            throw;
+        } finally {
+            // One object behind both interfaces: released once.
+            Marshal.ReleaseComObject(link);
+        }
     }
 
     public string? Resolve(string shortcutPath) {

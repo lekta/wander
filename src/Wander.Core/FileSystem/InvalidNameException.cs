@@ -2,7 +2,7 @@ namespace Wander.Core.FileSystem;
 
 /// <summary>
 /// A name no file or folder can have on Windows
-/// (<see cref="Rename.RenamePlanner.IsValidName"/>): a separator, a drive,
+/// (<see cref="FileNames.IsValidName"/>): a separator, a drive,
 /// <c>..</c>, a device such as <c>CON</c>. What the user typed, so refused
 /// in words, not reported as a failure of the disk.
 /// </summary>

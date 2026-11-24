@@ -1,3 +1,4 @@
+using Wander.App.Conflict;
 using Wander.App.Dialogs;
 using Wander.Core.Actions;
 using Wander.Core.FileSystem;
@@ -160,6 +161,11 @@ public sealed class ScriptedDialogs : IDialogs {
             return _owner.Conflict == ConflictResolution.Cancel
                 ? null
                 : request.Conflicts.Select(c => new ConflictAnswer(c, _owner.Conflict)).ToList();
+        }
+
+        /// <summary>By the scenario's answer for the kind, as any other choice.</summary>
+        public bool ReplaceForGood(RecycleUnavailableException refusal) {
+            return _owner.Choose(InteractiveConflictResolver.Question(refusal)) == 0;
         }
     }
 }

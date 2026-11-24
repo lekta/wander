@@ -371,6 +371,48 @@ public class DeviceImportServiceTests {
     }
 
     [Fact]
+    public async Task Replace_NoBin_Yes_ReplacesForGood_OnceItIsCopied() {
+        // Audit 2026-11-18, F6.
+        var scene = new Scene();
+        scene.Fs.Files[@"D:\Photos\PXL_1.jpg"] = System.Text.Encoding.UTF8.GetBytes("old");
+        scene.Bin.Unavailable.Add(@"D:\Photos\PXL_1.jpg");
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+
+        var result = Assert.Single(await scene.Import(resolver, Shot1));
+
+        Assert.Equal(BatchItemStatus.Replaced, result.Status);
+        Assert.Equal("first picture", System.Text.Encoding.UTF8.GetString(scene.Fs.Files[@"D:\Photos\PXL_1.jpg"]));
+        Assert.DoesNotContain(scene.Fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Replace_NoBin_Yes_TheCopyFails_TheTargetIsBack() {
+        var scene = new Scene();
+        scene.Fs.Files[@"D:\Photos\PXL_1.jpg"] = System.Text.Encoding.UTF8.GetBytes("old");
+        scene.Bin.Unavailable.Add(@"D:\Photos\PXL_1.jpg");
+        scene.Device.ReadFailures[Shot1] = new Queue<Exception>(new[] { new UnauthorizedAccessException("no") });
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+
+        var result = Assert.Single(await scene.Import(resolver, Shot1));
+
+        Assert.Equal(BatchItemStatus.Failed, result.Status);
+        Assert.Equal("old", System.Text.Encoding.UTF8.GetString(scene.Fs.Files[@"D:\Photos\PXL_1.jpg"]));
+        Assert.DoesNotContain(scene.Fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Replace_NoBin_No_IsSkipped() {
+        var scene = new Scene();
+        scene.Fs.Files[@"D:\Photos\PXL_1.jpg"] = System.Text.Encoding.UTF8.GetBytes("old");
+        scene.Bin.Unavailable.Add(@"D:\Photos\PXL_1.jpg");
+
+        var result = Assert.Single(await scene.Import(new FakeConflictResolver(ConflictResolution.Replace), Shot1));
+
+        Assert.Equal(BatchItemStatus.Skipped, result.Status);
+        Assert.Equal("old", System.Text.Encoding.UTF8.GetString(scene.Fs.Files[@"D:\Photos\PXL_1.jpg"]));
+    }
+
+    [Fact]
     public async Task AFolderMergedAgain_TakesOnlyWhatIsNew_AndReplacesNothing() {
         var scene = new Scene();
         scene.Fs.Directories.Add(@"D:\Photos\Camera");

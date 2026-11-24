@@ -431,6 +431,201 @@ public class BatchExecutorTests {
     }
 
 
+    // --- Writing into the Windows tree (audit 2026-11-18, F9) -----------
+
+    [Fact]
+    public void CopyMany_IntoTheWindowsTree_Refused_BeforeAnything() {
+        var (batch, fs, _, undo, _) = Setup();
+        string system = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32");
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Directories.Add(system);
+
+        Assert.Throws<IOException>(() => batch.CopyMany(new[] { SrcA }, system, new FakeConflictResolver()));
+
+        Assert.False(fs.Files.ContainsKey(Path.Combine(system, "a.txt")));
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public void MoveMany_IntoTheWindowsTree_Refused_TheSourceStays() {
+        var (batch, fs, _, undo, _) = Setup();
+        string temp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Directories.Add(temp);
+
+        Assert.Throws<IOException>(() => batch.MoveMany(new[] { SrcA }, temp, new FakeConflictResolver()));
+
+        Assert.True(fs.Files.ContainsKey(SrcA));
+        Assert.False(fs.Files.ContainsKey(Path.Combine(temp, "a.txt")));
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public void Merge_IntoTheWindowsFolder_FailsThatItem_AndWritesNothingThere() {
+        // A folder named like the Windows folder, merged into the drive root
+        // the Windows folder is in: the root takes writes, the Windows
+        // folder does not.
+        var (batch, fs, _, _, _) = Setup();
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string root = Path.GetDirectoryName(windows)!;
+        string source = Path.Combine(@"D:\src", Path.GetFileName(windows));
+        fs.Directories.Add(source);
+        fs.Directories.Add(windows);
+        fs.Files[Path.Combine(source, "evil.dll")] = new byte[] { 1 };
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Merge);
+
+        var result = Assert.Single(batch.CopyMany(new[] { source }, root, resolver));
+
+        Assert.Equal(BatchItemStatus.Failed, result.Status);
+        Assert.IsType<IOException>(result.Error);
+        Assert.False(fs.Files.ContainsKey(Path.Combine(windows, "evil.dll")));
+    }
+
+
+    // --- Replace where the bin will not take the target (audit 2026-11-18, F6) ---
+
+    [Fact]
+    public void Replace_NoBin_Yes_ReplacesForGood_AsksOnce_AndUndoHasOnlyTheCopy() {
+        var (batch, fs, bin, undo, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[SrcB] = new byte[] { 2 };
+        fs.Files[DstA] = new byte[] { 9 };
+        fs.Files[DstB] = new byte[] { 8 };
+        bin.Unavailable.Add(DstA);
+        bin.Unavailable.Add(DstB);
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace) { ForGood = true };
+
+        var results = batch.CopyMany(new[] { SrcA, SrcB }, DstFolder, resolver);
+
+        Assert.All(results, r => Assert.Equal(BatchItemStatus.Replaced, r.Status));
+        Assert.Single(resolver.ForGoodAsked);
+        Assert.Equal(new byte[] { 1 }, fs.Files[DstA]);
+        Assert.Equal(new byte[] { 2 }, fs.Files[DstB]);
+        // Nothing left under a scratch name.
+        Assert.DoesNotContain(fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+        // The undo takes the copies away; there is no target to bring back.
+        Assert.All(undo.Next!.Steps, s => Assert.IsType<CreateAction>(s));
+    }
+
+    [Fact]
+    public void Replace_NoBin_Yes_TheCopyFails_TheTargetIsBack() {
+        var (batch, fs, bin, undo, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[DstA] = new byte[] { 9 };
+        bin.Unavailable.Add(DstA);
+        fs.CopyFailures[SrcA] = new Queue<Exception>(new[] { new IOException("disk said no"), new IOException("disk said no"), new IOException("disk said no") });
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace) { ForGood = true };
+
+        var result = Assert.Single(batch.CopyMany(new[] { SrcA }, DstFolder, resolver));
+
+        Assert.Equal(BatchItemStatus.Failed, result.Status);
+        Assert.Equal(new byte[] { 9 }, fs.Files[DstA]);
+        Assert.DoesNotContain(fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public void Replace_NoBin_No_SkipsThisAndTheNext_AndTheRestGoes() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[SrcB] = new byte[] { 2 };
+        fs.Files[SrcC] = new byte[] { 3 };
+        fs.Files[DstA] = new byte[] { 9 };
+        fs.Files[DstB] = new byte[] { 8 };
+        bin.Unavailable.Add(DstA);
+        bin.Unavailable.Add(DstB);
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace);
+
+        var results = batch.CopyMany(new[] { SrcA, SrcB, SrcC }, DstFolder, resolver);
+
+        Assert.Equal(new[] { BatchItemStatus.Skipped, BatchItemStatus.Skipped, BatchItemStatus.Ok }, results.Select(r => r.Status));
+        Assert.Single(resolver.ForGoodAsked);
+        Assert.Equal(new byte[] { 9 }, fs.Files[DstA]);
+        Assert.Equal(new byte[] { 8 }, fs.Files[DstB]);
+        Assert.Equal(new byte[] { 3 }, fs.Files[DstC]);
+    }
+
+    [Fact]
+    public void Replace_NoBin_No_ForTheMainFile_SkipsTheGroupWhole() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[@"C:\src\a.txt.meta"] = new byte[] { 5 };
+        fs.Files[DstA] = new byte[] { 9 };
+        bin.Unavailable.Add(DstA);
+        var group = new BatchGroup(SrcA, new[] { @"C:\src\a.txt.meta" });
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace);
+
+        var result = Assert.Single(batch.MoveMany(new[] { group }, DstFolder, resolver));
+
+        Assert.Equal(BatchItemStatus.Skipped, result.Status);
+        Assert.True(fs.Files.ContainsKey(SrcA));
+        Assert.True(fs.Files.ContainsKey(@"C:\src\a.txt.meta"));
+        Assert.False(fs.Files.ContainsKey(@"C:\dst\a.txt.meta"));
+        Assert.Equal(new byte[] { 9 }, fs.Files[DstA]);
+    }
+
+    [Fact]
+    public void Replace_NoBin_No_ForACompanion_PutsTheMovedGroupBack() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[@"C:\src\a.txt.meta"] = new byte[] { 5 };
+        fs.Files[@"C:\dst\a.txt.meta"] = new byte[] { 6 };
+        bin.Unavailable.Add(@"C:\dst\a.txt.meta");
+        var group = new BatchGroup(SrcA, new[] { @"C:\src\a.txt.meta" });
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace);
+
+        var result = Assert.Single(batch.MoveMany(new[] { group }, DstFolder, resolver));
+
+        Assert.Equal(BatchItemStatus.Skipped, result.Status);
+        Assert.True(fs.Files.ContainsKey(SrcA));
+        Assert.False(fs.Files.ContainsKey(DstA));
+        Assert.Equal(new byte[] { 6 }, fs.Files[@"C:\dst\a.txt.meta"]);
+    }
+
+    [Fact]
+    public void Replace_NoBin_Yes_AGroupPutBack_GetsItsTargetBackToo() {
+        // The main file replaced its target for good, then the companion
+        // failed and the group went back: the target is not gone with it.
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Directories.Add(DstFolder);
+        fs.Files[SrcA] = new byte[] { 1 };
+        fs.Files[@"C:\src\a.txt.meta"] = new byte[] { 5 };
+        fs.Files[DstA] = new byte[] { 9 };
+        bin.Unavailable.Add(DstA);
+        fs.MoveInUseFor[@"C:\src\a.txt.meta"] = int.MaxValue;
+        var group = new BatchGroup(SrcA, new[] { @"C:\src\a.txt.meta" });
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Replace) { ForGood = true };
+
+        var result = Assert.Single(batch.MoveMany(new[] { group }, DstFolder, resolver));
+
+        Assert.Equal(BatchItemStatus.Failed, result.Status);
+        Assert.Equal(new byte[] { 1 }, fs.Files[SrcA]);
+        Assert.Equal(new byte[] { 9 }, fs.Files[DstA]);
+        Assert.DoesNotContain(fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void MoveMany_Merge_TheBinWillNotTakeTheEmptiedSource_ItStays_AndTheItemIsMerged() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Directories.Add(@"C:\src\docs");
+        fs.Directories.Add(@"C:\dst\docs");
+        fs.Files[@"C:\src\docs\free.txt"] = new byte[] { 2 };
+        bin.Unavailable.Add(@"C:\src\docs");
+        var resolver = new FakeConflictResolver(batchOverride: ConflictResolution.Merge);
+
+        var result = Assert.Single(batch.MoveMany(new[] { @"C:\src\docs" }, DstFolder, resolver));
+
+        Assert.Equal(BatchItemStatus.Merged, result.Status);
+        Assert.Contains(@"C:\src\docs", fs.Directories);
+        Assert.Equal(new byte[] { 2 }, fs.Files[@"C:\dst\docs\free.txt"]);
+    }
+
+
     // --- Merging two folders ---------------------------------------------
 
     [Fact]
@@ -588,11 +783,62 @@ public class BatchExecutorTests {
             new[] { RootA, missing, protectedPath, RootB }, permanent: false, CancellationToken.None);
 
         Assert.Equal(new[] { RootA, missing, protectedPath, RootB }, results.Select(r => r.Path));
+        // A path gone before the bin is passed over, not failed (audit
+        // 2026-11-18, L9).
         Assert.Equal(
-            new[] { DeleteStatus.Ok, DeleteStatus.Failed, DeleteStatus.Failed, DeleteStatus.Ok },
+            new[] { DeleteStatus.Ok, DeleteStatus.Skipped, DeleteStatus.Failed, DeleteStatus.Ok },
             results.Select(r => r.Status));
-        Assert.IsType<FileNotFoundException>(results[1].Error);
         Assert.Equal("delete of 2 items", undo.NextDescription);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Recycle_APathAlreadyGone_IsSkipped_NotFailed() {
+        // The second Delete of a double press: the pair is in the bin already.
+        var (batch, fs, _, undo, tracker) = Setup();
+        fs.Files[RootB] = new byte[] { 2 };
+
+        var results = await batch.DeleteManyAsync(new[] { RootA, RootB }, permanent: false, CancellationToken.None);
+
+        Assert.Equal(new[] { DeleteStatus.Skipped, DeleteStatus.Ok }, results.Select(r => r.Status));
+        Assert.Null(results[0].Error);
+        var record = Assert.Single(tracker.Finished);
+        Assert.Equal(0, record.Failed);
+        Assert.Equal(1, record.Skipped);
+        Assert.Equal(1, undo.Depth);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Recycle_APathGoneBeforeTheRun_IsSkipped_NotFailed() {
+        // The other way the bin says it: a plain failure, and the path is gone.
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Files[RootA] = new byte[] { 1 };
+        bin.GoneBeforeTheRun.Add(RootA);
+
+        var results = await batch.DeleteManyAsync(new[] { RootA }, permanent: false, CancellationToken.None);
+
+        Assert.Equal(DeleteStatus.Skipped, Assert.Single(results).Status);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Recycle_AFailureWithThePathStillThere_StaysAFailure() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.Files[RootA] = new byte[] { 1 };
+        bin.Unavailable.Add(RootA);
+
+        var results = await batch.DeleteManyAsync(new[] { RootA }, permanent: false, CancellationToken.None);
+
+        Assert.Equal(DeleteStatus.Failed, Assert.Single(results).Status);
+        Assert.IsType<RecycleUnavailableException>(results[0].Error);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Permanent_APathAlreadyGone_IsSkipped_NotFailed() {
+        var (batch, _, _, _, tracker) = Setup();
+
+        var results = await batch.DeleteManyAsync(new[] { RootA }, permanent: true, CancellationToken.None);
+
+        Assert.Equal(DeleteStatus.Skipped, Assert.Single(results).Status);
+        Assert.Equal(0, Assert.Single(tracker.Finished).Failed);
     }
 
     [Fact]
@@ -710,15 +956,16 @@ public class BatchExecutorTests {
     // --- DeleteManyAsync: error handling -------------------------------
 
     [Fact]
-    public async Task DeleteManyAsync_Permanent_MissingPath_CapturedAsFailed() {
+    public async Task DeleteManyAsync_Permanent_MissingPath_Skipped() {
+        // Gone already is not a failure (audit 2026-11-18, L9).
         var (batch, fs, _, _, _) = Setup();
         fs.Files[RootExists] = new byte[] { 1 };
 
         var results = await batch.DeleteManyAsync(new[] { RootExists, RootMissing }, permanent: true, default);
 
         Assert.Equal(DeleteStatus.Ok, results[0].Status);
-        Assert.Equal(DeleteStatus.Failed, results[1].Status);
-        Assert.IsType<FileNotFoundException>(results[1].Error);
+        Assert.Equal(DeleteStatus.Skipped, results[1].Status);
+        Assert.Null(results[1].Error);
     }
 
 
@@ -1488,7 +1735,7 @@ public class BatchExecutorTests {
         var record = Assert.Single(tracker.Finished);
         Assert.Equal(OperationVerbs.DeletePermanently, record.Verb);
         Assert.Null(record.Target);
-        Assert.Equal(new[] { BatchItemStatus.Ok, BatchItemStatus.Failed }, record.Items.Select(i => i.Status));
+        Assert.Equal(new[] { BatchItemStatus.Ok, BatchItemStatus.Skipped }, record.Items.Select(i => i.Status));
     }
 
     [Fact]
@@ -1582,5 +1829,7 @@ public class BatchExecutorTests {
 
             return _answer(request);
         }
+
+        public bool ReplaceForGood(RecycleUnavailableException refusal) => false;
     }
 }

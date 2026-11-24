@@ -26,4 +26,14 @@ public interface IConflictResolver {
     /// with an empty list.
     /// </summary>
     IReadOnlyList<ConflictAnswer>? ResolveAll(ConflictRequest request);
+
+    /// <summary>
+    /// "Replace" was the answer, and the recycle bin will not take the file
+    /// it replaces - a drive without a bin, a path too long for it
+    /// (<see cref="RecycleUnavailableException.Reason"/>): replace for good?
+    /// Asked once an operation, at the first such file; the answer holds to
+    /// its end (<see cref="ReplaceForGood"/>). True replaces, false skips;
+    /// the default answer is false.
+    /// </summary>
+    bool ReplaceForGood(RecycleUnavailableException refusal);
 }

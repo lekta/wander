@@ -180,6 +180,9 @@ public static partial class Strings {
     /// <summary>удалено безвозвратно: {0} (корзина не приняла)</summary>
     public static string StatusRecycledForGood => Get(nameof(StatusRecycledForGood));
 
+    /// <summary>уже нет: {0}</summary>
+    public static string StatusDeleteAlreadyGone => Get(nameof(StatusDeleteAlreadyGone));
+
     /// <summary>В корзину отправлено: {0}, с ошибкой: {1}{2}</summary>
     public static string StatusRecycledPartly => Get(nameof(StatusRecycledPartly));
 
@@ -312,6 +315,9 @@ public static partial class Strings {
     /// <summary>«{0}» не может быть именем файла</summary>
     public static string ErrorInvalidName => Get(nameof(ErrorInvalidName));
 
+    /// <summary>{0}; под новым именем осталось: {1}, Ctrl+Z вернёт</summary>
+    public static string ErrorRenameSplit => Get(nameof(ErrorRenameSplit));
+
     /// <summary>Wander: {0}</summary>
     public static string HolderWander => Get(nameof(HolderWander));
 
@@ -335,6 +341,18 @@ public static partial class Strings {
 
     /// <summary>Не удалось удалить {0} — они заняты. Например, «{1}»: {2}.  Закройте их там и нажмите «Повторить».</summary>
     public static string DeleteInUseMany => Get(nameof(DeleteInUseMany));
+
+    /// <summary>Корзины нет</summary>
+    public static string ReplaceForGoodTitle => Get(nameof(ReplaceForGoodTitle));
+
+    /// <summary>У этого диска нет корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</summary>
+    public static string ReplaceForGoodNoBin => Get(nameof(ReplaceForGoodNoBin));
+
+    /// <summary>Путь слишком длинный для корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</summary>
+    public static string ReplaceForGoodTooLong => Get(nameof(ReplaceForGoodTooLong));
+
+    /// <summary>Заменить навсегда</summary>
+    public static string ReplaceForGoodAction => Get(nameof(ReplaceForGoodAction));
 
     /// <summary>Папки больше нет</summary>
     public static string UndoFolderGoneTitle => Get(nameof(UndoFolderGoneTitle));

@@ -92,4 +92,14 @@ public interface IUndoableAction {
 
     /// <summary>Reverse the original effect. May throw — caller logs.</summary>
     void Undo();
+
+    /// <summary>
+    /// <see cref="Undo()"/> as a step of <see cref="UndoService.UndoAsync"/>:
+    /// a step that copies - a move back across volumes - stops on
+    /// <paramref name="ct"/> between files and reports its
+    /// <paramref name="bytes"/> (audit 2026-11-18, F8). The rest are quick
+    /// and ignore both.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">Stopped part-way; nothing is left half-done under a real name.</exception>
+    void Undo(CancellationToken ct, UndoBytes bytes) => Undo();
 }

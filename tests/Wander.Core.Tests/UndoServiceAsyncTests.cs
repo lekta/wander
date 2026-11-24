@@ -202,4 +202,61 @@ public class UndoServiceAsyncTests {
         Assert.Single(outcome.Failures);
         Assert.Equal("older", undo.NextDescription);
     }
+
+    [Fact]
+    public async Task UndoAsync_ACopyTheBinWillNotTake_StaysOnTheStack() {
+        // Audit 2026-11-18, F6: Ctrl+Z of a copy onto a stick without a bin.
+        // The step is not dropped; the app asks "delete for good?" after it.
+        var (undo, tracker, _) = Setup();
+        var fs = new Fakes.FakeFileSystem();
+        fs.Directories.Add(@"E:\");
+        fs.Files[@"C:\a\photo.jpg"] = new byte[] { 1 };
+        var ops = OpsOver(fs, undo, tracker);
+        await ops.CopyManyAsync(new[] { @"C:\a\photo.jpg" }, @"E:\", new Fakes.FakeConflictResolver());
+        // The bin the step holds is the one OpsOver made: reach it through the step.
+        var step = Assert.IsType<CreateAction>(undo.Next);
+        ((Fakes.FakeRecycleBin)step.Bin).Unavailable.Add(@"E:\photo.jpg");
+
+        var outcome = await undo.UndoAsync(tracker, default, null, ops.UndoGate);
+
+        Assert.IsType<RecycleUnavailableException>(Assert.Single(outcome!.Failures).Error);
+        Assert.Equal(1, undo.Depth);
+        Assert.True(fs.Files.ContainsKey(@"E:\photo.jpg"));
+    }
+
+    [Fact]
+    public async Task UndoAsync_AMoveBackAcrossVolumes_ShowsItsBytes_AndStopsOnCancel() {
+        // Audit 2026-11-18, F8: 8 GB back to the other drive is a copy of
+        // minutes. The bar moves by its bytes, and Cancel stops it in the
+        // middle - the file stays where the move put it, the step stays.
+        var (undo, tracker, _) = Setup();
+        var fs = new Fakes.FakeFileSystem { CopyChunk = 10 };
+        fs.Directories.Add(@"C:\a");
+        fs.Directories.Add(@"D:\b");
+        fs.Files[@"C:\a\film.mkv"] = new byte[100];
+        var ops = OpsOver(fs, undo, tracker);
+        ops.Move(@"C:\a\film.mkv", @"D:\b\film.mkv");
+
+        using var cts = new CancellationTokenSource();
+        long bytesSeen = 0;
+        long totalSeen = 0;
+        tracker.Changed += (_, _) => {
+            foreach (var op in tracker.Snapshot()) {
+                bytesSeen = Math.Max(bytesSeen, op.BytesDone);
+                totalSeen = Math.Max(totalSeen, op.BytesTotal);
+                if (op.BytesDone >= 30) {
+                    cts.Cancel();
+                }
+            }
+        };
+
+        var outcome = await undo.UndoAsync(tracker, cts.Token, null, ops.UndoGate);
+
+        Assert.True(outcome!.Cancelled);
+        Assert.Equal(100, totalSeen);
+        Assert.InRange(bytesSeen, 30, 99);
+        Assert.True(fs.Files.ContainsKey(@"D:\b\film.mkv"));
+        Assert.False(fs.Files.ContainsKey(@"C:\a\film.mkv"));
+        Assert.Equal(1, undo.Depth);
+    }
 }

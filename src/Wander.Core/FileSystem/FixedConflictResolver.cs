@@ -17,4 +17,9 @@ public sealed class FixedConflictResolver : IConflictResolver {
     public IReadOnlyList<ConflictAnswer> ResolveAll(ConflictRequest request) {
         return request.Conflicts.Select(c => new ConflictAnswer(c, _answer)).ToList();
     }
+
+    /// <summary>Nobody to ask: nothing is deleted for good.</summary>
+    public bool ReplaceForGood(RecycleUnavailableException refusal) {
+        return false;
+    }
 }

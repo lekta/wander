@@ -139,8 +139,12 @@ public sealed class DeviceImportService {
 
         var restores = new List<IUndoableAction>();
         var created = new List<string>();
+        // Targets the bin would not take, set aside to go for good once
+        // their replacement is copied; the rest go back in the finally
+        // (audit 2026-11-18, F6).
+        var forGood = new ReplaceForGood(_fs, resolver, _undo, _log);
         try {
-            if (!ResolveConflicts(plans, results, restores, resolver)) {
+            if (!ResolveConflicts(plans, results, restores, resolver, forGood)) {
                 return Filled(results, sources, targetFolder);
             }
 
@@ -157,6 +161,17 @@ public sealed class DeviceImportService {
             operation.SetWeighing(false);
 
             await CopyAll(queue.Where(p => results[p.Index] is null).ToList(), results, created, operation, verify, ct).ConfigureAwait(false);
+            foreach (var plan in queue) {
+                if (plan.Aside is { } aside && results[plan.Index]?.Status == BatchItemStatus.Replaced) {
+                    plan.Aside = null;
+                    try {
+                        forGood.Landed(aside);
+                    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                        _log.Error($"Import: {plan.Destination} replaced, and the old one would not go - what is left of it is at {aside.Scratch}", ex);
+                        results[plan.Index] = results[plan.Index]! with { Status = BatchItemStatus.Failed, Error = ex };
+                    }
+                }
+            }
 
             var items = new List<OperationItem>(results.Length);
             foreach (var r in Filled(results, sources, targetFolder)) {
@@ -168,6 +183,12 @@ public sealed class DeviceImportService {
                     $"failed {record.Failed}, skipped {record.Skipped}, verified {record.Verified}");
             }
         } finally {
+            foreach (var plan in plans) {
+                if (plan.Aside is { } aside) {
+                    plan.Aside = null;
+                    forGood.PutBack(aside);
+                }
+            }
             PushUndo(restores, created);
         }
 
@@ -182,7 +203,8 @@ public sealed class DeviceImportService {
     /// out what the answers mean before a byte moves.
     /// </summary>
     /// <returns>False when the user cancelled the whole batch.</returns>
-    private bool ResolveConflicts(List<Plan> plans, BatchItemResult?[] results, List<IUndoableAction> restores, IConflictResolver resolver) {
+    private bool ResolveConflicts(
+        List<Plan> plans, BatchItemResult?[] results, List<IUndoableAction> restores, IConflictResolver resolver, ReplaceForGood forGood) {
         var colliding = plans.Where(p => Exists(p.Destination)).ToList();
         if (colliding.Count == 0) {
             return true;
@@ -229,8 +251,24 @@ public sealed class DeviceImportService {
                             plan.Source.FullPath, plan.Destination, BatchItemStatus.Failed, new IOException(reason));
                         break;
                     }
-                    if (RecycleUndo.Of(_bin.Send(plan.Destination), _bin, _undo, _log) is { } restore) {
-                        restores.Add(restore);
+                    try {
+                        if (RecycleUndo.Of(_bin.Send(plan.Destination), _bin, _undo, _log) is { } restore) {
+                            restores.Add(restore);
+                        }
+                    } catch (RecycleUnavailableException refusal) {
+                        // No bin for it (audit 2026-11-18, F6): asked once;
+                        // "yes" sets it aside until its replacement is copied.
+                        plan.Aside = forGood.Decide(plan.Destination, refusal);
+                        if (plan.Aside is null) {
+                            results[plan.Index] = new BatchItemResult(plan.Source.FullPath, plan.Destination, BatchItemStatus.Skipped, null);
+                            break;
+                        }
+                    } catch (Exception ex) when (ex is not OperationCanceledException) {
+                        // That item fails; the targets replaced before it
+                        // keep their way back.
+                        _log.Error($"Import: cannot send {plan.Destination} to the bin", ex);
+                        results[plan.Index] = new BatchItemResult(plan.Source.FullPath, plan.Destination, BatchItemStatus.Failed, ex);
+                        break;
                     }
                     plan.Status = BatchItemStatus.Replaced;
                     break;
@@ -633,6 +671,9 @@ public sealed class DeviceImportService {
         public string Destination { get; set; }
 
         public BatchItemStatus Status { get; set; } = BatchItemStatus.Ok;
+
+        /// <summary>The target the bin would not take, out of the way until this is copied (<see cref="ReplaceForGood"/>).</summary>
+        public SetAside? Aside { get; set; }
 
         /// <summary>The files it holds - itself, for a file - with where each lands.</summary>
         public List<Piece> Files { get; } = new();

@@ -29,8 +29,21 @@ internal sealed class FakeRecycleBin : IRecycleBin {
     public HashSet<string> Unavailable { get; } = new(StringComparer.OrdinalIgnoreCase);
 
 
+    /// <summary>
+    /// Paths that go away just before the bin's run reaches them: the item is
+    /// removed and the run answers a plain failure, as the shell does.
+    /// </summary>
+    public HashSet<string> GoneBeforeTheRun { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+
     public RecycleHandle Send(string path) {
         CallLog.Add($"Recycle:{path}");
+        if (GoneBeforeTheRun.Contains(path)) {
+            _fs.Files.Remove(path);
+            _fs.Directories.Remove(path);
+
+            throw new IOException($"Recycle failed (hr=0x80004005) for {path}");
+        }
         if (Unavailable.Contains(path)) {
             throw new RecycleUnavailableException(path, RecycleUnavailableReason.NoBin);
         }

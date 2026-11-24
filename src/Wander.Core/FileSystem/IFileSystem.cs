@@ -48,6 +48,16 @@ public interface IFileSystem {
     string? GetParent(string path);
 
     void CreateDirectory(string path);
+
+    /// <summary>
+    /// A folder that is new: <see cref="IOException"/> when a file or a
+    /// folder already has the path, where <see cref="CreateDirectory"/> says
+    /// nothing (audit 2026-11-18, F10) - what a create the user can undo is
+    /// made with, or the undo would take somebody else's folder away.
+    /// </summary>
+    /// <exception cref="IOException">The path is taken.</exception>
+    void CreateNewDirectory(string path);
+
     void DeleteFile(string path);
     void DeleteDirectory(string path, bool recursive);
 

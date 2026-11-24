@@ -129,9 +129,6 @@ public static class RenamePlanner {
 
     private const string DefaultDateFormat = "yyyy-MM-dd";
 
-    /// <summary>Windows' cap on a single path component.</summary>
-    private const int MaxNameLength = 255;
-
     /// <summary>
     /// A malicious pattern must not hang the window. A second is far more
     /// than a name of a few dozen characters ever needs.
@@ -141,14 +138,6 @@ public static class RenamePlanner {
     private static readonly Regex _token = new(
         @"\[(N|C|D|X|P)(?::([^\]]*))?\]",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-    private static readonly HashSet<char> _invalidChars = new(Path.GetInvalidFileNameChars());
-
-    private static readonly HashSet<string> _reservedNames = new(StringComparer.OrdinalIgnoreCase) {
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    };
 
 
     public static RenamePreview Preview(RenameRules rules, IReadOnlyList<RenameItem> items, RenameContext context) {
@@ -163,36 +152,6 @@ public static class RenamePlanner {
         }
 
         return Verify(items, newNames, context);
-    }
-
-
-    /// <summary>Whether a name may be given to a file or folder on Windows.</summary>
-    public static bool IsValidName(string name) {
-        if (name.Length == 0 || name.Length > MaxNameLength || name == "." || name == "..") {
-            return false;
-        }
-        if (name[^1] == '.' || name[^1] == ' ') {
-            return false;
-        }
-        foreach (char c in name) {
-            if (_invalidChars.Contains(c)) {
-                return false;
-            }
-        }
-
-        // "CON.txt" is still CON to the kernel.
-        int dot = name.IndexOf('.');
-        string stem = dot < 0 ? name : name[..dot];
-
-        return !_reservedNames.Contains(stem);
-    }
-
-    /// <summary>
-    /// The name without the dots and spaces at its end - what Win32 makes
-    /// of <c>b.txt.</c> on a rename anyway, said before it does.
-    /// </summary>
-    public static string TrimTail(string name) {
-        return name.TrimEnd('.', ' ');
     }
 
 
@@ -293,7 +252,7 @@ public static class RenamePlanner {
             var item = items[i];
             string dir = Path.GetDirectoryName(item.FullPath) ?? string.Empty;
             changes[i] = !string.Equals(newNames[i], item.Name, StringComparison.Ordinal);
-            valid[i] = !changes[i] || IsValidName(newNames[i]);
+            valid[i] = !changes[i] || FileNames.IsValidName(newNames[i]);
             companions[i] = changes[i] && valid[i] && context.Companions is { } resolver && item.Companions is { Count: > 0 }
                 ? resolver.RenamePlan(item.FullPath, newNames[i], item.Companions).Skip(1).ToArray()
                 : Array.Empty<(string, string)>();

@@ -33,6 +33,9 @@ public enum DialogKind {
 
     /// <summary>The folder an undo puts items back into is gone: pick another, or leave the undo for later?</summary>
     UndoFolderGone,
+
+    /// <summary>"Replace" was the answer and the recycle bin will not take the file replaced: replace for good, or skip?</summary>
+    ReplaceForGood,
 }
 
 public enum DialogButtons {

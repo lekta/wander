@@ -78,7 +78,7 @@ public sealed class WpfDialogs : IDialogs {
     }
 
     public IConflictResolver CreateConflictResolver(bool skipIdentical) {
-        return new DispatcherConflictResolver(new InteractiveConflictResolver(skipIdentical));
+        return new DispatcherConflictResolver(new InteractiveConflictResolver(skipIdentical, this));
     }
 
 

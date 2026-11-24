@@ -26,4 +26,8 @@ public sealed class DispatcherConflictResolver : IConflictResolver {
     public IReadOnlyList<ConflictAnswer>? ResolveAll(ConflictRequest request) {
         return _dispatcher.Ask(() => _inner.ResolveAll(request));
     }
+
+    public bool ReplaceForGood(RecycleUnavailableException refusal) {
+        return _dispatcher.Ask(() => _inner.ReplaceForGood(refusal));
+    }
 }
