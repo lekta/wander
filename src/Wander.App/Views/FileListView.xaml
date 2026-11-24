@@ -871,7 +871,7 @@
                 <DataGridTemplateColumn x:Name="NameColumn" Header="{x:Static res:Strings.ColumnName}" Width="240" SortMemberPath="Name" IsReadOnly="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <TextBlock x:Name="NameLabel" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="NameLabel" Text="{Binding ShownName}" TextTrimming="CharacterEllipsis"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -1058,7 +1058,7 @@
                                             RenderOptions.BitmapScalingMode="HighQuality"
                                             UseLayoutRounding="True"/>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="NameLabel" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="NameLabel" Text="{Binding ShownName}" TextTrimming="CharacterEllipsis"/>
                             <!--
                                 The second line is the file's kind in a
                                 folder and its folder in a result list -
@@ -1164,7 +1164,7 @@
                             resource works, and MinHeight - which nothing
                             has to lift - can stay here.
                         -->
-                        <TextBlock x:Name="NameLabel" Grid.Row="1" Text="{Binding Name}"
+                        <TextBlock x:Name="NameLabel" Grid.Row="1" Text="{Binding ShownName}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
                                    TextTrimming="None"
@@ -1246,7 +1246,7 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <!-- The name as a tooltip only while the caption cuts it; a search result's path always (GalleryCell_ToolTipOpening). -->
-                    <StackPanel ToolTip="{Binding Name}" ToolTipOpening="GalleryCell_ToolTipOpening">
+                    <StackPanel ToolTip="{Binding ShownName}" ToolTipOpening="GalleryCell_ToolTipOpening">
                         <!--
                             Sized explicitly rather than left to the
                             picture: an Image left to measure itself reports
@@ -1326,7 +1326,7 @@
                             trigger below for every other cell - see the
                             LargeIcons template for why that way round.
                         -->
-                        <TextBlock x:Name="NameLabel" Text="{Binding Name}"
+                        <TextBlock x:Name="NameLabel" Text="{Binding ShownName}"
                                    TextAlignment="Center" TextTrimming="None"
                                    TextWrapping="Wrap"
                                    MinHeight="{DynamicResource GalleryLabelHeight}"/>

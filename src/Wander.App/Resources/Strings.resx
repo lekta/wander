@@ -742,6 +742,17 @@
     <value>Только для чтения: {0} — пометка снимется, удалятся вместе с остальными.</value>
     <comment>{0} — сколько из удаляемых помечены «только для чтения»</comment>
   </data>
+  <data name="ConfirmDeleteReadOnlyInside" xml:space="preserve">
+    <value>Только для чтения внутри папок: {0}</value>
+    <comment>{0} — «считается» или «нет»; строка удаления навсегда, пока папки считаются и когда таких нет</comment>
+  </data>
+  <data name="ConfirmDeleteReadOnlyInsideSome" xml:space="preserve">
+    <value>Только для чтения внутри папок: {0:N0} — пометка снимется, удалятся вместе с остальными.</value>
+    <comment>{0} — сколько файлов внутри удаляемых папок помечены «только для чтения»</comment>
+  </data>
+  <data name="ConfirmDeleteReadOnlyNone" xml:space="preserve">
+    <value>нет</value>
+  </data>
   <data name="CannotPasteTitle" xml:space="preserve">
     <value>Нельзя вставить</value>
   </data>
@@ -1087,11 +1098,11 @@
     <value>Корзины нет</value>
   </data>
   <data name="ReplaceForGoodNoBin" xml:space="preserve">
-    <value>У этого диска нет корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</value>
+    <value>У этого диска нет корзины: файлы, которые заменяются, удалятся навсегда, включая файлы только для чтения, начиная с «{0}». Ответ — для всей операции.</value>
     <comment>{0} — имя первого заменяемого файла</comment>
   </data>
   <data name="ReplaceForGoodTooLong" xml:space="preserve">
-    <value>Путь слишком длинный для корзины: файлы, которые заменяются, удалятся навсегда, начиная с «{0}». Ответ — для всей операции.</value>
+    <value>Путь слишком длинный для корзины: файлы, которые заменяются, удалятся навсегда, включая файлы только для чтения, начиная с «{0}». Ответ — для всей операции.</value>
     <comment>{0} — имя первого заменяемого файла</comment>
   </data>
   <data name="ReplaceForGoodAction" xml:space="preserve">
@@ -1576,6 +1587,10 @@
   </data>
   <data name="PreviewLinkBroken" xml:space="preserve">
     <value>Оригинал не найден — ярлык ведёт в никуда</value>
+  </data>
+  <data name="PreviewLinkOnNetwork" xml:space="preserve">
+    <value>Ярлык ведёт в сеть — панель туда не ходит</value>
+    <comment>Цель ярлыка на другом сетевом хосте: панель не обращается к ней сама, «Перейти к оригиналу» — в подвале</comment>
   </data>
   <data name="PreviewVolumeUsage" xml:space="preserve">
     <value>Занято {0} из {1}</value>

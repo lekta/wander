@@ -9,7 +9,8 @@
 
 Правки:
 - предел вложенности модели → `MaxDepth` в `FbxDocument`, `GltfReader`;
-  книги — `Fb2Document.MaxDepth`;
+  книги — `Fb2Document.MaxDepth`; потолки распаковки → `BlendReader.MaxUnpackedSize`,
+  `FbxDocument.MaxUnpacked`;
 - исключения разбора, что значат «не модель» → `MeshFile.Read`; сбой
   загрузчика в панели → `PreviewController.UpdatePreviewAsync`.
 
@@ -107,7 +108,9 @@
   Не щёлкаются: файлы без расширения (маской не выразить) и типы в zip
   (фильтр не ходит вглубь архива).
 - **Ярлык прозрачен**: `.lnk` резолвит `IShortcutService`
-  (`ShellShortcutService`, `IShellLinkW`), рисуется цель; `LinkTarget` в
+  (`ShellShortcutService`, `IShellLinkW`: сырой путь до 32 768 знаков,
+  переменные среды раскрыты — В12), рисуется цель — кроме цели на чужом
+  хосте сети (ниже, «Сеть — только по действию человека»); `LinkTarget` в
   футере и «Перейти к оригиналу» → `MainViewModel.RevealPath`.
 - **Файл отпускается перед операцией** — FILEOPS, «Файловые
   операции», занятые пути (`PreviewController.Release` / `Restore`).
@@ -579,8 +582,27 @@
   `about:` / `data:`, попапы режутся; `WebResourceRequested` режет
   `http` / `https` / `ws` / `wss` / `ftp` (deny-list: рендерер раздаёт
   обвязку по внутренним схемам) — внешние картинки в Markdown не
-  грузятся. Скрипты локального `.html` исполняются (TECHDEBT). Профиль —
+  грузятся. В оба — один запрет: `file://` с хостом, чужим для страницы
+  (`NetworkPath.IsForeignAddress`; хост страницы с шары, куда человек
+  пришёл сам, — свой; у страницы из строки хоста нет — режется любой);
+  `DownloadStarting` — отмена. Страница из `WrapHtml` (Markdown, FB2) —
+  `script-src 'none'` в `<head>`; сырой HTML и картинки остаются. Скрипты
+  локального `.html` исполняются (TECHDEBT). Профиль —
   ARCHITECTURE, «Состояние и логи».
+- **Сеть — только по действию человека** (решение человека 2026-11-24,
+  аудит 2026-11-18, В2, В3, В6): просмотр и список не ходят в сеть за
+  тем, на что файл ссылается. `Core/FileSystem/NetworkPath` (тест): `Is` —
+  UNC, `\\?\UNC\`, буква сетевого тома (`GetDriveType`, в сеть не ходит);
+  `IsForeign` — цель на другом хосте или сетевом диске, чем сам файл.
+  Ярлык на чужую цель: панель — путь и «Перейти к оригиналу», строка
+  `PreviewLinkOnNetwork`, без `Exists` и переписи; список —
+  `IsFolderShortcut` и `ExistingLinkTarget` цель не трогают (ярлык на
+  сетевую папку — среди файлов), значок — общий `.lnk` по типу
+  (`SHGFI_USEFILEATTRIBUTES`, без фабрики картинок). `Enter`, двойной
+  щелчок и «Перейти к оригиналу» — действие человека. Метка интернета:
+  `ZipFallback` переносит `Zone.Identifier` архива как есть на каждый
+  записанный файл (`IFileSystem.CopyZoneMark`); том без потоков — INFO раз
+  на извлечение.
 
 ## Модели
 
@@ -608,7 +630,12 @@ FBX (смещения и опоры поворота и масштаба, пре
 только цикл): дальше `FormatException`, его ловит `MeshFile.Read`;
 переполнение стека не ловится ничем, а FBX и glTF читаются и в
 миниатюрах. `ThreeMfReader.MaxDepth` (16, ветка подрезается молча) — не
-образец. `MeshFile.Read` ловит и `JsonException` (обрезанный `.gltf`) с
+образец. Распаковка в память — потолок 256 МБ (аудит 2026-11-18, В7):
+`BlendReader.MaxUnpackedSize` (zstd, без второй копии буфера),
+`FbxDocument.MaxUnpacked` — сумма сжатых массивов файла; сверх —
+`FormatException`. XML документов в поиске
+(`ZipDocumentExtractor.MaxXmlChars`) — 32 M знаков на часть, разметка в
+счёт. `MeshFile.Read` ловит и `JsonException` (обрезанный `.gltf`) с
 `InvalidOperationException` (`"mode":"4"`). Исключение загрузчика мимо
 своего `catch` ловит `UpdatePreviewAsync`: ERROR со стеком, `Unsupported`
 и `ExplainUnreadableAsync`.

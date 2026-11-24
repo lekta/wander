@@ -13,6 +13,22 @@ public static class DesktopIni {
     /// <summary>The file's name in a folder.</summary>
     public const string FileName = "desktop.ini";
 
+    /// <summary>
+    /// What is read of the file. A real one is a few hundred bytes; read
+    /// whole, a sparse one of 1.9 GB in each subfolder was gigabytes a
+    /// listing (audit 2026-11-18, V9).
+    /// </summary>
+    public const int MaxBytes = 64 * 1024;
+
+
+    /// <summary>The first <see cref="MaxBytes"/> of the file - all a reader here looks at.</summary>
+    public static byte[] Head(Stream file) {
+        var head = new byte[MaxBytes];
+        int read = file.ReadAtLeast(head, MaxBytes, throwOnEndOfStream: false);
+
+        return read == head.Length ? head : head[..read];
+    }
+
 
     /// <summary>The file, as read off the disk, says the folder is one of pictures.</summary>
     public static bool SaysPictures(byte[] content) {

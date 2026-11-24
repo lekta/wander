@@ -179,6 +179,73 @@ public sealed class SystemIOFileSystem : IFileSystem {
         Directory.Delete(path, recursive);
     }
 
+    /// <summary>
+    /// <c>Directory.Delete</c> stops at a read-only file inside and leaves
+    /// the folder half-deleted (audit 2026-11-18, F3). Refused, the marks
+    /// still standing in the tree are cleared - not past a link out of it,
+    /// whose target is not this delete's - and the rest goes.
+    /// </summary>
+    public void DeleteTreeForGood(string path) {
+        try {
+            Directory.Delete(path, recursive: true);
+        } catch (UnauthorizedAccessException) {
+            ClearMarksInside(path);
+            Directory.Delete(path, recursive: true);
+        }
+    }
+
+    private static void ClearMarksInside(string folder) {
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(folder));
+        while (pending.Count > 0) {
+            var dir = pending.Pop();
+            // A link - the root itself or one inside - loses its own mark,
+            // or the second delete stops at it again; what it points at is
+            // another tree, and is not walked.
+            if (ClearMark(dir)) {
+                continue;
+            }
+            foreach (var item in dir.EnumerateFileSystemInfos("*", options)) {
+                if (item is DirectoryInfo sub && (sub.Attributes & FileAttributes.ReparsePoint) == 0) {
+                    pending.Push(sub);
+                } else {
+                    ClearMark(item);
+                }
+            }
+        }
+    }
+
+    /// <summary>The item's own read-only mark off; true when it is a link (junction, symlink).</summary>
+    private static bool ClearMark(FileSystemInfo item) {
+        var attributes = item.Attributes;
+        if ((attributes & FileAttributes.ReadOnly) != 0) {
+            item.Attributes = attributes & ~FileAttributes.ReadOnly;
+        }
+
+        return (attributes & FileAttributes.ReparsePoint) != 0;
+    }
+
+    public bool CopyZoneMark(string from, string to) {
+        byte[] mark;
+        try {
+            mark = File.ReadAllBytes(from + ZoneStream);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            // No stream - not downloaded, or kept on a volume without streams.
+            return true;
+        }
+
+        try {
+            File.WriteAllBytes(to + ZoneStream, mark);
+
+            return true;
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) {
+            return false;
+        }
+    }
+
+    private const string ZoneStream = ":Zone.Identifier";
+
     public void ClearReadOnly(string path) {
         if (File.Exists(path)) {
             var attrs = File.GetAttributes(path);
@@ -429,7 +496,10 @@ public sealed class SystemIOFileSystem : IFileSystem {
     /// <summary>
     /// Returns true if the given file is a <c>.lnk</c> shortcut that
     /// resolves to an existing directory. Used at enumeration time so we
-    /// can sort folder-shortcuts with folders.
+    /// can sort folder-shortcuts with folders. A target on another host of
+    /// the network is not looked at - a listing does not go out to what a
+    /// file refers to (audit 2026-11-18, V3) - and its shortcut sorts with
+    /// the files.
     /// </summary>
     private static bool IsFolderShortcut(string path) {
         if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) {
@@ -437,7 +507,9 @@ public sealed class SystemIOFileSystem : IFileSystem {
         }
         try {
             string? target = ServiceLocator.Get<IShortcutService>().Resolve(path);
-            return !string.IsNullOrEmpty(target) && Directory.Exists(target);
+            return !string.IsNullOrEmpty(target)
+                && !NetworkPath.IsForeign(target, path, ServiceLocator.Get<IVolumeInfoProvider>().KindOf)
+                && Directory.Exists(target);
         } catch {
             // Broken / dangling shortcut — treat as a regular file.
             return false;

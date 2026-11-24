@@ -83,14 +83,14 @@ public sealed class ConflictWindowViewModel : ObservableObject {
                 .ToList();
 
             return folders.Count == 1
-                ? string.Format(Strings.ConflictFrom, folders[0])
+                ? string.Format(Strings.ConflictFrom, NameShown.Of(folders[0]))
                 : Strings.ConflictFromSeveral;
         }
     }
 
     /// <summary>Where the right column is - one folder for the whole batch.</summary>
     public string ToText =>
-        string.Format(Strings.ConflictTo, Path.GetDirectoryName(Batch.Roots[0].Conflict.ExistingTarget.FullPath) ?? "");
+        string.Format(Strings.ConflictTo, NameShown.Of(Path.GetDirectoryName(Batch.Roots[0].Conflict.ExistingTarget.FullPath) ?? ""));
 
     public string DecidedText => string.Format(Strings.ConflictDecided, Batch.DecidedCount, Batch.Effective().Count);
 

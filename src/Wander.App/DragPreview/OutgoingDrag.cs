@@ -74,7 +74,7 @@ public sealed class OutgoingDrag {
         }
 
         _pathCount = paths.Length;
-        _firstName = Path.GetFileName(paths[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        _firstName = NameShown.Of(Path.GetFileName(paths[0].TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
         _counted = counted ?? CountCaption.Items(paths.Length);
         _rightButton = rightButton;
         _drops.Clear();
@@ -352,7 +352,7 @@ public sealed class OutgoingDrag {
         string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string name = Path.GetFileName(trimmed);
 
-        return string.IsNullOrEmpty(name) ? path : name;
+        return NameShown.Of(string.IsNullOrEmpty(name) ? path : name);
     }
 
 

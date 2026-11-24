@@ -137,7 +137,7 @@ public partial class CompareWindow : Window {
 
 
     private static PreviewController Controller(FileSystemEntry entry, ReviewHelpers? helpers, string? found) {
-        var controller = new PreviewController(ServiceLocator.TryGet<IImageMetadataReader>(), null) {
+        var controller = new PreviewController(ServiceLocator.Get<IImageMetadataReader>(), null) {
             FindTextFor = _ => found,
         };
         if (helpers is not null) {
@@ -308,7 +308,7 @@ public partial class CompareWindow : Window {
         /// which the conflict window of an extraction or an import opens.
         /// </summary>
         private static async Task ShowAsync(FileSystemEntry left, FileSystemEntry right, Window owner) {
-            var reader = ServiceLocator.TryGet<IImageMetadataReader>();
+            var reader = ServiceLocator.Get<IImageMetadataReader>();
             var read = Task.Run(() => (ShapeOf(left, reader), ShapeOf(right, reader)));
             var closing = new CancellationTokenSource();
             var differences = (IsPicture(left) && IsPicture(right)) || !OnDisk(left) || !OnDisk(right)

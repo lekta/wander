@@ -139,6 +139,12 @@ public sealed class AsyncIcon : Image {
     private static event Action? _workChanged;
 
     private static bool _workHooked;
+
+    // The claims, taken on the first ask: the control is drawn long after the
+    // bootstrap registers them (audit 2026-11-18, T4), and read per icon.
+    private static PathClaims? _claims;
+
+    private static PathClaims Claims => _claims ??= ServiceLocator.Get<PathClaims>();
     private static int _workPending;
 
     /// <summary>Looks again when the next young claim is old enough for its clock - nothing else would say so.</summary>
@@ -532,9 +538,10 @@ public sealed class AsyncIcon : Image {
     /// gathered into one pass on this dispatcher.
     /// </summary>
     private static void HookWork(Dispatcher dispatcher) {
-        if (_workHooked || ServiceLocator.TryGet<PathClaims>() is not { } claims) {
+        if (_workHooked) {
             return;
         }
+        var claims = Claims;
 
         _workHooked = true;
         _workDue = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
@@ -565,7 +572,7 @@ public sealed class AsyncIcon : Image {
     /// <summary>Wears the clock or takes it off; a redraw only when that changes.</summary>
     private void UpdateWork() {
         bool working = ShowsWork && _listening && IconPath is { Length: > 0 } path
-            && ServiceLocator.TryGet<PathClaims>()?.IsClaimed(path, ClaimKind.UserOperation, PathClaims.BadgeDelayMs) == true;
+            && Claims.IsClaimed(path, ClaimKind.UserOperation, PathClaims.BadgeDelayMs);
         if (working == _working) {
             return;
         }

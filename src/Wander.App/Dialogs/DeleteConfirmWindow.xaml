@@ -134,6 +134,10 @@
                                 <TextBlock Text="{Binding ReadOnlyLine}" Style="{StaticResource PlaqueText}"/>
                             </DockPanel>
                         </Border>
+
+                        <!-- Read-only inside the folders, for a delete past the bin: there from the start, so the window does not jump. -->
+                        <TextBlock Text="{Binding ReadOnlyInsideLine}" Margin="0,4,0,0" TextWrapping="Wrap" Style="{StaticResource Quiet}"
+                                   Visibility="{Binding HasReadOnlyInside, Converter={StaticResource BoolToVisibility}}"/>
                     </StackPanel>
                 </Grid>
 
@@ -151,7 +155,7 @@
                     </Border>
 
                     <StackPanel Grid.Column="1" Margin="12,2,0,0">
-                        <TextBlock Text="{Binding Path}" TextWrapping="Wrap" Style="{StaticResource Quiet}"/>
+                        <TextBlock Text="{Binding ShownPath}" TextWrapping="Wrap" Style="{StaticResource Quiet}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                             <TextBlock Text="{Binding Summary}" Style="{StaticResource Quiet}"/>
                             <controls:Spinner Style="{StaticResource Counting}" Margin="6,0,0,0"

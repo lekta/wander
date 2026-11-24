@@ -44,18 +44,23 @@ public sealed class FileOperationService {
 
 
     /// <summary>Full ctor — used by tests and the production registration in PlatformBootstrapper.</summary>
+    /// <param name="kindOf">
+    /// The kind of a source's volume, for whether its copy is read back
+    /// (<see cref="Verify"/>). A parameter, not the locator (audit
+    /// 2026-11-18, T5): without a provider a copy off a flash drive went
+    /// unchecked, and no test could see it.
+    /// </param>
     /// <param name="held">Claims and the wait for held paths; null has no probe and nobody to name a holder.</param>
     public FileOperationService(
-        IFileSystem fs, IRecycleBin bin, UndoService undo, OperationTracker tracker, ILogger log, HeldPaths? held = null) {
+        IFileSystem fs, IRecycleBin bin, UndoService undo, OperationTracker tracker, ILogger log,
+        Func<string, VolumeKind> kindOf, HeldPaths? held = null) {
         _fs = fs;
         _bin = bin;
         _undo = undo;
         _log = log;
         _held = held ?? new HeldPaths(new PathClaims());
         _batch = new BatchExecutor(fs, bin, undo, tracker, log, _held) {
-            CopyOptionsFor = source => new CopyOptions(
-                CopyVerification.ShouldVerify(Verify, ServiceLocator.TryGet<IVolumeInfoProvider>()?.KindOf(source) ?? VolumeKind.Unknown),
-                SystemCopyOnly),
+            CopyOptionsFor = source => new CopyOptions(CopyVerification.ShouldVerify(Verify, kindOf(source)), SystemCopyOnly),
         };
     }
 
@@ -67,6 +72,7 @@ public sealed class FileOperationService {
             ServiceLocator.Get<UndoService>(),
             ServiceLocator.Get<OperationTracker>(),
             Log.Current,
+            ServiceLocator.Get<IVolumeInfoProvider>().KindOf,
             new HeldPaths(
                 ServiceLocator.Get<PathClaims>(),
                 ServiceLocator.TryGet<IFileBusyProbe>(),
@@ -141,7 +147,7 @@ public sealed class FileOperationService {
         GuardDestructive(path);
         using var _ = _undo.BeginOperation();
         if (_fs.DirectoryExists(path)) {
-            _fs.DeleteDirectory(path, recursive: true);
+            _fs.DeleteTreeForGood(path);
         } else if (_fs.FileExists(path)) {
             _fs.DeleteFile(path);
         } else {

@@ -94,13 +94,19 @@ public sealed class ConflictRowViewModel : ObservableObject {
     // --- The two sides ---------------------------------------------------
 
     /// <summary>The name; below a merged folder, the path from that folder down.</summary>
-    public string Name => Pair.DisplayPath;
+    public string Name => NameShown.Of(Pair.DisplayPath);
 
     public string SourcePath => Conflict.Source.FullPath;
+
+    /// <summary>The source's path as the tip shows it (<see cref="NameShown"/>).</summary>
+    public string ShownSourcePath => NameShown.Of(SourcePath);
     public string SourceSize => DescribeSize(Conflict.Source.Size);
     public string SourceModified => TimeFormat.FromUtc(Conflict.Source.ModifiedUtc);
 
     public string TargetPath => Conflict.ExistingTarget.FullPath;
+
+    /// <summary>The target's path as the tip shows it (<see cref="NameShown"/>).</summary>
+    public string ShownTargetPath => NameShown.Of(TargetPath);
     public string TargetSize => DescribeSize(Conflict.ExistingTarget.Size);
     public string TargetModified => TimeFormat.FromUtc(Conflict.ExistingTarget.ModifiedUtc);
 

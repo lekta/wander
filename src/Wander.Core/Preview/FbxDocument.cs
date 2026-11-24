@@ -60,6 +60,9 @@ internal static class FbxDocument {
     /// <summary>An array past this many elements is not a preview's; the reader stops.</summary>
     private const int MaxArray = 64 * 1024 * 1024;
 
+    /// <summary>What the compressed arrays of one file may unpack to, together.</summary>
+    internal const long MaxUnpacked = 256L * 1024 * 1024;
+
     /// <summary>
     /// Levels of records a file may nest. Each level is a frame on the
     /// stack, and 100 KB of empty records are tens of thousands of levels -
@@ -69,13 +72,18 @@ internal static class FbxDocument {
 
 
     /// <summary>The root (unnamed) node, or null when the bytes are not FBX this reads.</summary>
-    public static FbxNode? Parse(byte[] bytes) {
+    public static FbxNode? Parse(byte[] bytes) => Parse(bytes, MaxUnpacked);
+
+    /// <param name="unpackBudget">Bytes the compressed arrays of the file may unpack to, all of them together.</param>
+    /// <exception cref="FormatException">Malformed, or unpacking past <paramref name="unpackBudget"/>.</exception>
+    internal static FbxNode? Parse(byte[] bytes, long unpackBudget) {
         if (bytes.Length > 27 && Encoding.ASCII.GetString(bytes, 0, BinaryMagic.Length) == BinaryMagic) {
             int version = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(23));
             var root = new FbxNode("");
             int at = 27;
             bool wide = version >= 7500;
-            while (ReadNode(bytes, ref at, wide, depth: 1) is { } node) {
+            long budget = unpackBudget;
+            while (ReadNode(bytes, ref at, wide, depth: 1, ref budget) is { } node) {
                 root.Children.Add(node);
             }
 
@@ -90,7 +98,7 @@ internal static class FbxDocument {
 
 
     /// <exception cref="FormatException">Out of bounds, or nested past <see cref="MaxDepth"/>.</exception>
-    private static FbxNode? ReadNode(byte[] d, ref int at, bool wide, int depth) {
+    private static FbxNode? ReadNode(byte[] d, ref int at, bool wide, int depth, ref long budget) {
         int head = wide ? 25 : 13;
         if (at + head > d.Length) {
             return null;
@@ -115,10 +123,10 @@ internal static class FbxDocument {
         var node = new FbxNode(Encoding.ASCII.GetString(d, at + head, nameLength));
         int p = at + head + nameLength;
         for (long i = 0; i < count; i++) {
-            node.Properties.Add(ReadProperty(d, ref p));
+            node.Properties.Add(ReadProperty(d, ref p, ref budget));
         }
         while (p < end) {
-            if (ReadNode(d, ref p, wide, depth + 1) is not { } child) {
+            if (ReadNode(d, ref p, wide, depth + 1, ref budget) is not { } child) {
                 break;
             }
             node.Children.Add(child);
@@ -128,7 +136,7 @@ internal static class FbxDocument {
         return node;
     }
 
-    private static object ReadProperty(byte[] d, ref int p) {
+    private static object ReadProperty(byte[] d, ref int p, ref long budget) {
         char type = (char)d[p++];
         var span = d.AsSpan();
         object value;
@@ -175,7 +183,7 @@ internal static class FbxDocument {
                 }
 
             case 'f' or 'd' or 'l' or 'i' or 'b':
-                value = ReadArray(d, ref p, type);
+                value = ReadArray(d, ref p, type, ref budget);
                 break;
 
             default:
@@ -185,7 +193,7 @@ internal static class FbxDocument {
         return value;
     }
 
-    private static object ReadArray(byte[] d, ref int p, char type) {
+    private static object ReadArray(byte[] d, ref int p, char type, ref long budget) {
         int length = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p));
         int encoding = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p + 4));
         int stored = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p + 8));
@@ -201,6 +209,12 @@ internal static class FbxDocument {
 
         byte[] raw;
         if (encoding == 1) {
+            // Every unpacked array of the file counts: a dozen of 512 MB each
+            // is a few MB of zlib (audit 2026-11-18, V7).
+            budget -= (long)length * element;
+            if (budget < 0) {
+                throw new FormatException("FBX arrays unpack past the limit");
+            }
             raw = new byte[length * element];
             using var inflate = new ZLibStream(new MemoryStream(d, p, stored), CompressionMode.Decompress);
             inflate.ReadExactly(raw);

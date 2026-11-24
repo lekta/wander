@@ -22,6 +22,17 @@ public class DesktopIniTests {
         Assert.False(DesktopIni.SaysPictures($"[ViewState]\r\nFolderType={type}\r\n"));
     }
 
+    [Fact]
+    public void Head_ReadsTheFirst64Kb_NotTheWholeFile() {
+        // Audit 2026-11-18, V9: a sparse desktop.ini of 1.9 GB in every subfolder.
+        using var big = new MemoryStream(new byte[1024 * 1024]);
+        using var small = new MemoryStream(Encoding.ASCII.GetBytes("[ViewState]\r\nFolderType=Photos\r\n"));
+
+        Assert.Equal(64 * 1024, DesktopIni.Head(big).Length);
+        Assert.Equal(64 * 1024, big.Position);
+        Assert.True(DesktopIni.SaysPictures(DesktopIni.Head(small)));
+    }
+
     /// <summary>Only the view state's type: the same key elsewhere means something else, or nothing.</summary>
     [Fact]
     public void FolderTypeOutsideTheViewState_IsNotAHint() {

@@ -3,6 +3,7 @@ using Wander.App.Resources;
 using Wander.App.Util;
 using Wander.App.ViewModels;
 using Wander.Core.Actions;
+using Wander.Core.FileSystem;
 
 namespace Wander.App.Dialogs;
 
@@ -37,7 +38,7 @@ public sealed class DeleteConfirmViewModel : ObservableObject {
 
     public string Title => Question.Title;
 
-    public string Headline => Question.Headline;
+    public string Headline => NameShown.Of(Question.Headline);
 
     /// <summary>The error mark rather than the warning one: nothing brings this back.</summary>
     public bool IsError => Question.Permanent;
@@ -47,6 +48,9 @@ public sealed class DeleteConfirmViewModel : ObservableObject {
     public bool IsList => !Question.IsSingle;
 
     public string? Path => Question.Path;
+
+    /// <summary>The path as the text shows it; <see cref="Path"/> is what the picture is drawn from.</summary>
+    public string? ShownPath => Question.Path is { } path ? NameShown.Of(path) : null;
 
     public string Summary => Question.Summary(SizeFormatter.Format);
 
@@ -59,6 +63,10 @@ public sealed class DeleteConfirmViewModel : ObservableObject {
     public string? ReadOnlyLine => Question.ReadOnlyLine;
 
     public bool HasReadOnly => Question.ReadOnlyLine is not null;
+
+    public string? ReadOnlyInsideLine => Question.ReadOnlyInsideLine;
+
+    public bool HasReadOnlyInside => Question.ReadOnlyInsideLine is not null;
 
     public string? RestLine => Question.RestLine;
 
@@ -117,6 +125,7 @@ public sealed class DeleteConfirmViewModel : ObservableObject {
         }
         Raise(nameof(Summary));
         Raise(nameof(IsCounting));
+        Raise(nameof(ReadOnlyInsideLine));
     }
 }
 
@@ -134,7 +143,7 @@ public sealed class DeleteRowItem : ObservableObject {
 
     public DeleteRow Row { get; }
 
-    public string Name => Row.Name;
+    public string Name => NameShown.Of(Row.Name);
 
     public string FullPath => Row.FullPath;
 

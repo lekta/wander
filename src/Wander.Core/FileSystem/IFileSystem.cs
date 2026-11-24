@@ -61,8 +61,25 @@ public interface IFileSystem {
     void DeleteFile(string path);
     void DeleteDirectory(string path, bool recursive);
 
+    /// <summary>
+    /// A folder and everything in it, for good, read-only files and folders
+    /// inside included: what a delete for good the user said "yes" to
+    /// means (decision of 2026-11-24). A mark is cleared only on the way of
+    /// the delete, and never past a link out of the tree (junction, symlink).
+    /// </summary>
+    void DeleteTreeForGood(string path);
+
     /// <summary>Clear the read-only attribute on a file or folder, so it can be deleted/modified.</summary>
     void ClearReadOnly(string path);
+
+    /// <summary>
+    /// The mark of the internet of <paramref name="from"/> - its
+    /// <c>Zone.Identifier</c> stream, as it is - onto <paramref name="to"/>,
+    /// as Explorer carries it from a downloaded archive to what comes out
+    /// of it (audit 2026-11-18, V6). No mark - nothing to do.
+    /// </summary>
+    /// <returns>False when there was a mark and it did not go on: a volume that keeps no streams (FAT, exFAT), a refusal.</returns>
+    bool CopyZoneMark(string from, string to);
 
     /// <summary>
     /// Copy one file. <paramref name="bytesCopied"/> is told the delta after

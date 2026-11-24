@@ -76,6 +76,18 @@ public class FbxReaderTests {
     }
 
     [Fact]
+    public void Binary_CompressedArraysPastTheBudget_AreAMalformedFile() {
+        // Audit 2026-11-18, V7: each array is bounded, their sum was not - a
+        // dozen of 512 MB each is a few MB of zlib. The scene's packed arrays
+        // unpack to 96 + 16 + 4 bytes.
+        var file = new BinaryFbx(7400, true).Scene(upAxis: 1);
+
+        Assert.Throws<FormatException>(() => FbxDocument.Parse(file, unpackBudget: 115));
+        Assert.NotNull(FbxDocument.Parse(file, unpackBudget: 116));
+        Assert.Equal(256L * 1024 * 1024, FbxDocument.MaxUnpacked);
+    }
+
+    [Fact]
     public void Text_NestedPastTheLimit_IsNoModel() {
         const string scene = "; FBX 7.4.0 project file\n" +
             "Objects:  {\n" +

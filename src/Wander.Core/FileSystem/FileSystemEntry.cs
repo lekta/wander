@@ -50,6 +50,9 @@ public sealed record FileSystemEntry(
     // everything else, and until the folder has been weighed.
     long? ContentSize = null) {
 
+    /// <summary>The name as the rows and tips show it - direction marks made visible (<see cref="NameShown"/>); everything else uses <see cref="Name"/>.</summary>
+    public string ShownName => NameShown.Of(Name);
+
     /// <summary>True when this row stands for a file plus its sidecar(s).</summary>
     public bool HasCompanions => Companions is { Count: > 0 };
 

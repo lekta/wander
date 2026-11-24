@@ -59,7 +59,7 @@ public sealed class ReplaceForGood {
     public void Landed(SetAside aside) {
         try {
             if (_fs.DirectoryExists(aside.Scratch)) {
-                _fs.DeleteDirectory(aside.Scratch, recursive: true);
+                _fs.DeleteTreeForGood(aside.Scratch);
             } else {
                 _fs.DeleteFile(aside.Scratch);
             }

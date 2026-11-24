@@ -90,6 +90,19 @@ public class BlendReaderTests {
     }
 
     [Fact]
+    public void Unpacking_PastTheLimit_IsAMalformedFile_AndUnderIt_IsTheWholeFile() {
+        // Audit 2026-11-18, V7: a few KB unpacking to a gigabyte, on the
+        // thumbnail's path. The limit is the reader's, 256 MB.
+        using var compressor = new ZstdSharp.Compressor();
+        byte[] packed = compressor.Wrap(new byte[2 * 1024 * 1024]).ToArray();
+
+        Assert.Throws<FormatException>(() => BlendReader.Unpacked(packed, limit: 1024 * 1024));
+        var (_, length) = BlendReader.Unpacked(packed, limit: 4 * 1024 * 1024);
+        Assert.Equal(2 * 1024 * 1024, length);
+        Assert.Equal(256L * 1024 * 1024, BlendReader.MaxUnpackedSize);
+    }
+
+    [Fact]
     public void BrokenCompression_IsNoPreview() {
         Assert.Null(MeshFile.Read(Temp("zstd.blend", new byte[] { 0x28, 0xB5, 0x2F, 0xFD, 0x60, 0, 0, 0, 0, 0, 0, 0, 0 })));
     }

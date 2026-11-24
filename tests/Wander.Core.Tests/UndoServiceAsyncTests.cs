@@ -37,9 +37,29 @@ public class UndoServiceAsyncTests {
     private static FileOperationService OpsOver(Fakes.FakeFileSystem fs, UndoService undo, OperationTracker tracker) {
         var held = new HeldPaths(new PathClaims(), newWait: () => new BusyWait(_ => { }));
 
-        return new FileOperationService(fs, new Fakes.FakeRecycleBin(fs), undo, tracker, Logging.NullLogger.Instance, held);
+        return new FileOperationService(fs, new Fakes.FakeRecycleBin(fs), undo, tracker, Logging.NullLogger.Instance, _ => VolumeKind.Fixed, held);
     }
 
+
+    [Fact]
+    public async Task TheStepAskedAbout_IsTheOneUndone_AnotherOnTop_IsARefusal() {
+        // Audit 2026-11-18, T6: the question is put about the step peeked at
+        // (Next); a step pushed while it was up would have taken its answer.
+        var (undo, tracker, log) = Setup();
+        var asked = new Step("asked", log);
+        undo.Push(asked);
+        var peeked = undo.Next!;
+        undo.Push(new Step("pushed meanwhile", log));
+
+        Assert.Null(await undo.UndoAsync(tracker, expected: peeked));
+        Assert.Empty(log);
+        Assert.Equal(2, undo.Depth);
+
+        await undo.UndoAsync(tracker);
+        var outcome = await undo.UndoAsync(tracker, expected: asked);
+        Assert.Same(asked, outcome!.Undone);
+        Assert.Equal(new[] { "pushed meanwhile", "asked" }, log);
+    }
 
     [Fact]
     public async Task WhatTheUndoPutsBack_IsClaimed_WhileItRuns() {

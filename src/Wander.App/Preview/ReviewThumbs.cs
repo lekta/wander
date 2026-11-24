@@ -94,7 +94,7 @@ internal static class ReviewThumbs {
 
 
     private static ImageSource? Render(string path, Ask ask, int side, CancellationToken ct) {
-        var metadata = ServiceLocator.TryGet<IImageMetadataReader>()?.Read(path);
+        var metadata = ServiceLocator.Get<IImageMetadataReader>().Read(path);
         int? orientation = metadata?.Orientation;
         // Only the frames the camera called in focus: a cell has no room
         // for the grey rest of them.

@@ -272,7 +272,7 @@ public sealed class WorkspaceController {
             return found;
         });
 
-        Post(new ChevronsProbed(probe.Pane, answers));
+        Post(new ChevronsProbed(probe.Pane, answers, probe.Probe));
     }
 
     /// <summary>
@@ -294,7 +294,7 @@ public sealed class WorkspaceController {
             return missing;
         }), _log, $"bookmarks: {probe.Paths.Count} folders looked for");
 
-        Post(new MissingProbed(answers));
+        Post(new MissingProbed(answers, probe.Probe));
     }
 
     /// <summary>One timer for the throttle of the panels' arrow keys: a new time replaces the old one.</summary>

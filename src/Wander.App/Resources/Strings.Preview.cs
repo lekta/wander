@@ -180,6 +180,9 @@ public static partial class Strings {
     /// <summary>Оригинал не найден — ярлык ведёт в никуда</summary>
     public static string PreviewLinkBroken => Get(nameof(PreviewLinkBroken));
 
+    /// <summary>Ярлык ведёт в сеть — панель туда не ходит</summary>
+    public static string PreviewLinkOnNetwork => Get(nameof(PreviewLinkOnNetwork));
+
     /// <summary>Занято {0} из {1}</summary>
     public static string PreviewVolumeUsage => Get(nameof(PreviewVolumeUsage));
 

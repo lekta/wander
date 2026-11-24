@@ -63,10 +63,7 @@ public partial class SettingsWindow : Window {
     /// the pool.
     /// </summary>
     private static async Task LocateToolsAsync(SettingsViewModel vm, bool rescan) {
-        if (ServiceLocator.TryGet<IToolLocator>() is not { } locator) {
-            return;
-        }
-
+        var locator = ServiceLocator.Get<IToolLocator>();
         if (rescan) {
             locator.Refresh();
         }
@@ -148,13 +145,12 @@ public partial class SettingsWindow : Window {
     /// label is written there rather than in hints on the page.
     /// </summary>
     private void Help_Executed(object sender, ExecutedRoutedEventArgs e) {
-        if (DataContext is not SettingsViewModel { SelectedCategory: { } page }
-            || ServiceLocator.TryGet<IShellLauncher>() is not { } shell) {
+        if (DataContext is not SettingsViewModel { SelectedCategory: { } page }) {
             return;
         }
 
         try {
-            shell.Open(Diagnostics.CrashReporter.GuidePage(page.GuidePage));
+            ServiceLocator.Get<IShellLauncher>().Open(Diagnostics.CrashReporter.GuidePage(page.GuidePage));
         } catch (Exception ex) {
             Log.Warn($"Guide not opened at {page.GuidePage}: {ex.Message}");
         }

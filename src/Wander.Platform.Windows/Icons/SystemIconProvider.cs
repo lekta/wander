@@ -724,11 +724,46 @@ public sealed class SystemIconProvider : IIconProvider {
                 : LoadShellIcon(path, size, FILE_ATTRIBUTE_DIRECTORY);
         }
 
+        if (LinksToForeignHost(path)) {
+            return LoadForeignLinkIcon(path, size);
+        }
+
         return size switch {
             IconSize.Large => LoadJumboImage(path, thumbSide, cancel),
             IconSize.Medium => LoadMediumImage(path, cancel),
             _ => LoadShellIcon(path, size),
         };
+    }
+
+    /// <summary>
+    /// A shortcut whose target is on another host of the network (audit
+    /// 2026-11-18, V3): a list does not go out to what a file refers to,
+    /// and the shell asked about the file itself - its icon, its picture -
+    /// would look at the target, or at an icon kept there.
+    /// </summary>
+    private static bool LinksToForeignHost(string path) {
+        return path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
+            && ResolveShortcut(path) is { } target
+            && NetworkPath.IsForeign(target, path, ServiceLocator.Get<IVolumeInfoProvider>().KindOf);
+    }
+
+    /// <summary>The shortcut type's own icon with the arrow, by the name alone (<c>SHGFI_USEFILEATTRIBUTES</c>), no image factory.</summary>
+    private static byte[]? LoadForeignLinkIcon(string path, IconSize size) {
+        if (size != IconSize.Large) {
+            return LoadShellIcon(path, size == IconSize.Small ? IconSize.Small : IconSize.Normal, byType: true);
+        }
+
+        var plate = LoadIconBitmapJumbo(path, byType: true);
+        if (plate is null) {
+            return LoadShellIcon(path, IconSize.Normal, byType: true);
+        }
+        using (Bitmap? arrow = LoadOverlayBitmap(1)) {
+            if (arrow is not null) {
+                CompositeOverlay(plate, arrow);
+            }
+        }
+
+        return JumboToPng(plate);
     }
 
     /// <summary>
@@ -882,7 +917,12 @@ public sealed class SystemIconProvider : IIconProvider {
 
         string? target = ResolveShortcut(path);
 
-        return target is not null && File.Exists(target) ? target : null;
+        // Not even looked for on another host of the network (audit 2026-11-18, V3).
+        return target is not null
+            && !NetworkPath.IsForeign(target, path, ServiceLocator.Get<IVolumeInfoProvider>().KindOf)
+            && File.Exists(target)
+            ? target
+            : null;
     }
 
     /// <summary>
@@ -1320,11 +1360,11 @@ public sealed class SystemIconProvider : IIconProvider {
     private static readonly Lock _shellIconLock = new();
 
 
-    private static byte[]? LoadShellIcon(string path, IconSize size, uint attributes = FILE_ATTRIBUTE_NORMAL) {
+    /// <param name="byType">The type's icon by the name alone, whatever is on disk - the file is not opened.</param>
+    private static byte[]? LoadShellIcon(string path, IconSize size, uint attributes = FILE_ATTRIBUTE_NORMAL, bool byType = false) {
         uint flags = SHGFI_ICON | (size == IconSize.Small ? SHGFI_SMALLICON : SHGFI_LARGEICON);
 
-        bool exists = File.Exists(path) || System.IO.Directory.Exists(path);
-        if (!exists) {
+        if (byType || !(File.Exists(path) || System.IO.Directory.Exists(path))) {
             flags |= SHGFI_USEFILEATTRIBUTES;
         }
 
@@ -1605,7 +1645,8 @@ public sealed class SystemIconProvider : IIconProvider {
     /// Used for files we know have no thumbnail provider — .txt, .lnk,
     /// .exe, source code, etc.
     /// </summary>
-    private static Bitmap? LoadIconBitmapJumbo(string path, uint attributes = FILE_ATTRIBUTE_NORMAL) {
+    /// <param name="byType">The type's icon by the name alone, whatever is on disk - the file is not opened.</param>
+    private static Bitmap? LoadIconBitmapJumbo(string path, uint attributes = FILE_ATTRIBUTE_NORMAL, bool byType = false) {
         var iidImageList = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950");
         int hr = SHGetImageList(SHIL_JUMBO, ref iidImageList, out IImageList list);
         if (hr != 0 || list is null) {
@@ -1614,8 +1655,7 @@ public sealed class SystemIconProvider : IIconProvider {
 
         try {
             uint flags = SHGFI_SYSICONINDEX;
-            bool exists = File.Exists(path) || Directory.Exists(path);
-            if (!exists) {
+            if (byType || !(File.Exists(path) || Directory.Exists(path))) {
                 flags |= SHGFI_USEFILEATTRIBUTES;
             }
 
@@ -1765,7 +1805,7 @@ public sealed class SystemIconProvider : IIconProvider {
         // delete that runs into it waits knowing it is ours, and says so.
         // Per call, like the other static
         // helpers here: one dictionary lookup beside a shell round-trip.
-        using var claim = ServiceLocator.TryGet<PathClaims>()?.Claim(new[] { path }, ClaimKind.Background, ClaimOwners.Thumbnail);
+        using var claim = ServiceLocator.Get<PathClaims>().Claim(new[] { path }, ClaimKind.Background, ClaimOwners.Thumbnail);
         IShellItem? item = null;
         try {
             int hr;

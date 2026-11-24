@@ -108,6 +108,39 @@ public class ZipFallbackTests {
 
 
     [Fact]
+    public void TheMarkOfTheInternet_GoesOnEveryFileWritten_AsItIs() {
+        // Audit 2026-11-18, V6: a downloaded zip the shell cannot read, opened
+        // or extracted by Wander, gave files SmartScreen never looked at.
+        Put(("shot/a.cmd", "a"), ("shot/in/b.js", "b"), ("c.docm", "c"));
+        Own();
+        _fs.Directories.Add(@"D:\out");
+        byte[] mark = Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/\r\n");
+        _fs.ZoneMarks[Archive] = mark;
+
+        _zips.CopyOut(new[] { new CopyOutItem(@"E:\in\shot.zip\shot"), new CopyOutItem(@"E:\in\shot.zip\c.docm") }, @"D:\out", null, default);
+
+        Assert.Equal(mark, _fs.ZoneMarks[@"D:\out\shot\a.cmd"]);
+        Assert.Equal(mark, _fs.ZoneMarks[@"D:\out\shot\in\b.js"]);
+        Assert.Equal(mark, _fs.ZoneMarks[@"D:\out\c.docm"]);
+    }
+
+    [Fact]
+    public void AVolumeWithoutStreams_TakesNoMark_SaysSoOnce_AndTheExtractionGoesOn() {
+        var log = new Lines();
+        var zips = new ZipFallback(_fs, log, 866, path => ArchivePath.Parse(path, _zipOnly));
+        Put(("shot/a.txt", "a"), ("shot/b.txt", "b"));
+        zips.Listed(At(""), Array.Empty<FileSystemEntry>(), default);
+        _fs.Directories.Add(@"D:\out");
+        _fs.ZoneMarks[Archive] = new byte[] { 1 };
+        _fs.ZoneMarksRefused = true;
+
+        zips.CopyOut(new[] { new CopyOutItem(@"E:\in\shot.zip\shot") }, @"D:\out", null, default);
+
+        Assert.True(_fs.Files.ContainsKey(@"D:\out\shot\b.txt"));
+        Assert.Single(log.Infos, l => l.Contains("Zone.Identifier", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ADamagedEntry_FailsWithACrcError_AndLeavesNothing() {
         Put(("a.txt", "hello"));
         int at = _fs.Files[Archive].AsSpan().IndexOf("hello"u8);
@@ -191,5 +224,17 @@ public class ZipFallbackTests {
         }
 
         public void Report(string value) => _landed.Add(value);
+    }
+
+    private sealed class Lines : ILogger {
+        public List<string> Infos { get; } = new();
+
+        public void Info(string message) => Infos.Add(message);
+
+        public void Warn(string message) {
+        }
+
+        public void Error(string message, Exception? ex = null) {
+        }
     }
 }

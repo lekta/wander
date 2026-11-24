@@ -914,10 +914,14 @@ internal sealed class BatchExecutor {
                 // answers "in use" - out of the operation's one budget.
                 BusyReport? busy;
                 if (_fs.DirectoryExists(path)) {
-                    busy = gate.Retry(path, () => _fs.DeleteDirectory(path, recursive: true), ct);
+                    busy = gate.Retry(path, () => _fs.DeleteTreeForGood(path), ct);
                 } else if (_fs.FileExists(path)) {
                     busy = gate.WaitForFile(path, ct);
                     _fs.DeleteFile(path);
+                } else if (!VolumeThere(path)) {
+                    // A flash drive pulled out, a share dropped: the path is
+                    // not gone, its disk is (audit 2026-11-18, step 15).
+                    throw new FileNotFoundException("Path not found", path);
                 } else {
                     // Gone before its turn - a double Shift+Delete: nothing
                     // to do, and nothing failed (audit 2026-11-18, L9).
@@ -934,7 +938,7 @@ internal sealed class BatchExecutor {
             } catch (OperationCanceledException) when (ct.IsCancellationRequested) {
                 // Stopped while waiting for it: still there, as asked.
                 results.Add(new DeleteResult(path, DeleteStatus.Cancelled, null));
-            } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException && !Exists(path)) {
+            } catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException && !Exists(path) && VolumeThere(path)) {
                 // Went between the look above and the delete.
                 _log.Info($"Permanent delete: {path} - already gone");
                 results.Add(new DeleteResult(path, DeleteStatus.Skipped, null));
@@ -1017,7 +1021,7 @@ internal sealed class BatchExecutor {
                 undoSteps.Add(new DeleteAction(_bin, handle));
                 _log.Info($"Delete (recycle): {path}");
                 results[allowed[n]] = new DeleteResult(path, DeleteStatus.Ok, null, report);
-            } else if (sent[n].Error is not null && !givenUp && !Exists(path)) {
+            } else if (sent[n].Error is not null && !givenUp && !Exists(path) && VolumeThere(path)) {
                 // Gone before the bin got to it - the second press of a double
                 // Delete: nothing to do, and nothing failed (audit 2026-11-18,
                 // L9). The bin says so two ways - "no such path" before its
@@ -1166,6 +1170,12 @@ internal sealed class BatchExecutor {
     }
 
     private bool Exists(string path) => _fs.FileExists(path) || _fs.DirectoryExists(path);
+
+    /// <summary>The root of the path's volume answers: a path missing from it is gone, not unreachable.</summary>
+    private bool VolumeThere(string path) {
+        // "\\?\C:" - a long path's root - asked as the folder "\\?\C:\".
+        return Path.GetPathRoot(path) is { Length: > 0 } root && _fs.DirectoryExists(root.EndsWith(':') ? root + @"\" : root);
+    }
 
     /// <summary>The number after the highest already there - the one rule, see <see cref="UniqueNames"/>.</summary>
     private string GenerateUniqueName(string desiredPath) {

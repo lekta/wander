@@ -102,6 +102,21 @@ public class ContentExtractorTests {
     }
 
 
+    [Fact]
+    public void ZipDocument_APartPastTheXmlLimit_StopsThere_AndTheOtherPartsStay() {
+        // Audit 2026-11-18, V7: one text node of a billion characters is a
+        // megabyte of zip, read whole before the text limit is looked at.
+        var fs = new FakeFileSystem();
+        fs.Files[@"C:\bomb.docx"] = Zip(
+            ("word/header1.xml", "<w:hdr xmlns:w='x'><w:p><w:t>Шапка</w:t></w:p></w:hdr>"),
+            ("word/document.xml", "<w:document xmlns:w='x'><w:t>" + new string('a', 5000) + "</w:t></w:document>"));
+
+        string? text = new ZipDocumentExtractor(fs, maxXmlChars: 1000).Extract(@"C:\bomb.docx", default);
+
+        Assert.Equal("Шапка\n", text);
+        Assert.Equal(32L * 1024 * 1024, ZipDocumentExtractor.MaxXmlChars);
+    }
+
     /// <summary>
     /// The preview pane shows this text (PLAN B5): a paragraph is a line,
     /// and a line break inside one is one too - not the whole document on

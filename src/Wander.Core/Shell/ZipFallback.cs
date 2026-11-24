@@ -145,6 +145,7 @@ public sealed class ZipFallback {
     /// when its CRC agrees (<see cref="IFileSystem.WriteFromStream"/>).
     /// </summary>
     public void CopyOut(IReadOnlyList<CopyOutItem> items, string targetFolder, IProgress<string>? progress, CancellationToken ct) {
+        var marks = new MarkCarrier(_fs, _log);
         foreach (var batch in items.GroupBy(item => ArchiveOf(item.Path).Archive, StringComparer.OrdinalIgnoreCase)) {
             using var stream = _fs.OpenRead(batch.Key);
             using var zip = ZipCatalog.Open(stream, _oemCodePage);
@@ -154,8 +155,9 @@ public sealed class ZipFallback {
                 string destination = Path.Combine(targetFolder, item.NewName ?? Path.GetFileName(source.Inner));
                 if (FileEntry(zip, source.Inner) is { } file) {
                     Write(file, destination, ct);
+                    marks.Carry(batch.Key, destination);
                 } else {
-                    CopyFolder(zip, source, destination, progress, ct);
+                    CopyFolder(zip, source, destination, marks, progress, ct);
                 }
                 progress?.Report(item.Path);
             }
@@ -173,7 +175,8 @@ public sealed class ZipFallback {
     /// files. A name Windows cannot hold is left behind, said in the log -
     /// the listing never showed it.
     /// </summary>
-    private void CopyFolder(ZipArchive zip, ArchivePath source, string destination, IProgress<string>? progress, CancellationToken ct) {
+    private void CopyFolder(
+        ZipArchive zip, ArchivePath source, string destination, MarkCarrier marks, IProgress<string>? progress, CancellationToken ct) {
         string prefix = source.Inner.Replace('\\', '/').Trim('/') + "/";
         var entries = zip.Entries.Where(e => ZipCatalog.PathOf(e).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
         if (entries.Count == 0 && CatalogOf(source)?.IsFolder(source.Inner) != true) {
@@ -201,6 +204,7 @@ public sealed class ZipFallback {
             _fs.CreateDirectory(isFolder ? target : Path.GetDirectoryName(target)!);
             if (!isFolder) {
                 Write(entry, target, ct);
+                marks.Carry(source.Archive, target);
                 progress?.Report(Path.Combine(source.Archive, source.Inner, Path.Combine(names)));
             }
         }
@@ -217,6 +221,23 @@ public sealed class ZipFallback {
 
         using var body = new CrcCheckedStream(entry.Open(), entry.Crc32, entry.Length);
         _fs.WriteFromStream(body, entry.Length, destination, entry.LastWriteTime.UtcDateTime, null, ct);
+    }
+
+    /// <summary>
+    /// The archive's mark of the internet onto each file written from it, as
+    /// Explorer carries it (audit 2026-11-18, V6): an .exe or a .docm out of
+    /// a downloaded zip keeps SmartScreen and Protected View. A volume that
+    /// keeps no streams is said once an extraction; the extraction goes on.
+    /// </summary>
+    private sealed class MarkCarrier(IFileSystem fs, ILogger log) {
+        private bool _refusalSaid;
+
+        public void Carry(string archive, string written) {
+            if (!fs.CopyZoneMark(archive, written) && !_refusalSaid) {
+                _refusalSaid = true;
+                log.Info($"Zip fallback: Zone.Identifier of {archive} not kept on {written} - the volume keeps no streams; the rest goes the same way");
+            }
+        }
     }
 
     /// <summary>The first file entry at <paramref name="inner"/>; null when there is none - a folder, or nothing.</summary>

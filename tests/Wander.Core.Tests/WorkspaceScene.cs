@@ -108,9 +108,9 @@ internal sealed class WorkspaceScene {
             WorkspaceEvent? answer = pending.Dequeue() switch {
                 ReadBranch read => new BranchRead(read.Pane, read.Path, Level(read.Path), read.Epoch),
                 ProbeChevrons probe => new ChevronsProbed(
-                    probe.Pane, probe.Paths.ToDictionary(p => p, HasChildren, StringComparer.OrdinalIgnoreCase)),
+                    probe.Pane, probe.Paths.ToDictionary(p => p, HasChildren, StringComparer.OrdinalIgnoreCase), probe.Probe),
                 ProbeMissing probe => new MissingProbed(
-                    probe.Paths.ToDictionary(p => p, p => !Exists(p), StringComparer.OrdinalIgnoreCase)),
+                    probe.Paths.ToDictionary(p => p, p => !Exists(p), StringComparer.OrdinalIgnoreCase), probe.Probe),
                 _ => null,
             };
             if (answer is null) {

@@ -11,8 +11,32 @@ internal class FakeFileSystem : IFileSystem {
     public List<string> CallLog { get; } = new();
 
 
+    /// <summary>Marked read-only: a delete of the file - or of a folder over it - is refused, as Windows refuses it.</summary>
+    public HashSet<string> ReadOnly { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Drive roots of volumes that are not there - a flash drive pulled out; every other root "C:\" is.</summary>
+    public HashSet<string> UnpluggedRoots { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+
     public bool DirectoryExists(string path) {
-        return Directories.Contains(path);
+        return Directories.Contains(path) || (IsDriveRoot(path) && !UnpluggedRoots.Contains(path));
+    }
+
+    /// <summary>"C:\" or "\\server\share" - what <c>Path.GetPathRoot</c> gives.</summary>
+    private static bool IsDriveRoot(string path) {
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) {
+            path = path[4..];
+        } else if (path.StartsWith(@"\\", StringComparison.Ordinal)) {
+            string[] parts = path[2..].TrimEnd('\\').Split('\\');
+
+            return parts.Length == 2 && parts.All(p => p.Length > 0);
+        }
+
+        return path.Length == 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\';
+    }
+
+    private static bool Under(string path, string folder) {
+        return path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
     }
 
     public bool FileExists(string path) {
@@ -40,7 +64,7 @@ internal class FakeFileSystem : IFileSystem {
         foreach (string f in Files.Keys) {
             string? parent = System.IO.Path.GetDirectoryName(f);
             if (string.Equals(parent, path, StringComparison.OrdinalIgnoreCase)) {
-                files.Add(new FileSystemEntry(System.IO.Path.GetFileName(f), f, EntryKind.File, Files[f].Length, DateTime.MinValue, false, false, false, false));
+                files.Add(new FileSystemEntry(System.IO.Path.GetFileName(f), f, EntryKind.File, Files[f].Length, DateTime.MinValue, false, ReadOnly.Contains(f), false, false));
             }
         }
 
@@ -62,7 +86,7 @@ internal class FakeFileSystem : IFileSystem {
         if (Files.TryGetValue(path, out var bytes)) {
             var modified = ModifiedTimes.TryGetValue(path, out var at) ? at : DateTime.MinValue;
 
-            return new FileSystemEntry(System.IO.Path.GetFileName(path), path, EntryKind.File, bytes.Length, modified, false, false, false, false);
+            return new FileSystemEntry(System.IO.Path.GetFileName(path), path, EntryKind.File, bytes.Length, modified, false, ReadOnly.Contains(path), false, false);
         }
         return null;
     }
@@ -120,6 +144,9 @@ internal class FakeFileSystem : IFileSystem {
 
     public void DeleteFile(string path) {
         CallLog.Add($"DeleteFile:{path}");
+        if (ReadOnly.Contains(path)) {
+            throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
+        }
         Files.Remove(path);
     }
 
@@ -137,6 +164,27 @@ internal class FakeFileSystem : IFileSystem {
 
             throw new IOException($"Delete stopped half-way: {path}");
         }
+        if (recursive && ReadOnly.FirstOrDefault(p => Under(p, path)) is { } held) {
+            throw new UnauthorizedAccessException($"Access to the path '{held}' is denied.");
+        }
+        Directories.Remove(path);
+    }
+
+    public void DeleteTreeForGood(string path) {
+        CallLog.Add($"DeleteTreeForGood:{path}");
+        if (DeleteDirectoryFailsAfter.TryGetValue(path, out string[]? went)) {
+            foreach (string p in went) {
+                Files.Remove(p);
+                Directories.Remove(p);
+            }
+
+            throw new IOException($"Delete stopped half-way: {path}");
+        }
+        ReadOnly.RemoveWhere(p => Under(p, path));
+        foreach (string file in Files.Keys.Where(p => Under(p, path)).ToList()) {
+            Files.Remove(file);
+        }
+        Directories.RemoveWhere(p => Under(p, path));
         Directories.Remove(path);
     }
 
@@ -167,8 +215,28 @@ internal class FakeFileSystem : IFileSystem {
         Files[path] = content;
     }
 
+    /// <summary>The <c>Zone.Identifier</c> stream of a file, by path: the mark of the internet.</summary>
+    public Dictionary<string, byte[]> ZoneMarks { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The volume written to keeps no streams (FAT): a mark does not go on.</summary>
+    public bool ZoneMarksRefused { get; set; }
+
+    public bool CopyZoneMark(string from, string to) {
+        CallLog.Add($"CopyZoneMark:{from}->{to}");
+        if (!ZoneMarks.TryGetValue(from, out byte[]? mark)) {
+            return true;
+        }
+        if (ZoneMarksRefused) {
+            return false;
+        }
+        ZoneMarks[to] = mark.ToArray();
+
+        return true;
+    }
+
     public void ClearReadOnly(string path) {
         CallLog.Add($"ClearReadOnly:{path}");
+        ReadOnly.Remove(path);
     }
 
     /// <summary>

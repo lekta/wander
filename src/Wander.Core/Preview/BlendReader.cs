@@ -37,23 +37,28 @@ internal static class BlendReader {
     private const int ShaderImageNode = 143;
     private const int LayerFloat2 = 49;
 
-    /// <summary>What a compressed file may unpack to: past this it is not a preview, or not a file of ours.</summary>
-    private const long MaxUnpackedSize = 1024L * 1024 * 1024;
+    /// <summary>
+    /// What a compressed file may unpack to: past this it is not a preview, or
+    /// not a file of ours. A few KB of zstd unpack to it, and four thumbnails
+    /// are drawn at once (audit 2026-11-18, V7: 1 GB, plus a copy, before).
+    /// </summary>
+    internal const long MaxUnpackedSize = 256L * 1024 * 1024;
 
     private const int ListLimit = 1_000_000;
 
 
     public static MeshData? Read(byte[] bytes, ModelTextures textures) {
+        int length = bytes.Length;
         if (bytes.Length > 4 && BinaryPrimitives.ReadUInt32LittleEndian(bytes) == 0xFD2FB528) {
-            bytes = Unpacked(bytes);
+            (bytes, length) = Unpacked(bytes);
         }
 
         // "BLENDER", pointer size '-' (8 bytes), endianness 'v' (little), version.
-        if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 9) != "BLENDER-v" || bytes[9] != (byte)'4') {
+        if (length < 12 || Encoding.ASCII.GetString(bytes, 0, 9) != "BLENDER-v" || bytes[9] != (byte)'4') {
             return null;
         }
 
-        var file = new BlendFile(bytes);
+        var file = new BlendFile(bytes, length);
         var shown = ShownObjects(file);
         var objects = new Dictionary<long, Matrix4x4>();
         var builder = new Builder();
@@ -78,20 +83,26 @@ internal static class BlendReader {
 
 
     /// <summary>The file as Blender wrote it, out of its zstd frames. A broken stream reads as a malformed file.</summary>
-    private static byte[] Unpacked(byte[] packed) {
+    /// <returns>
+    /// The unpacked bytes, in a buffer that may run past <c>Length</c>: no
+    /// second copy of up to <paramref name="limit"/> bytes for an exact one -
+    /// this is the thumbnail's path too, several at a time (audit 2026-11-18, V7).
+    /// </returns>
+    /// <exception cref="FormatException">The stream is broken, or unpacks past <paramref name="limit"/>.</exception>
+    internal static (byte[] Buffer, int Length) Unpacked(byte[] packed, long limit = MaxUnpackedSize) {
         try {
             using var source = new DecompressionStream(new MemoryStream(packed));
-            using var unpacked = new MemoryStream(packed.Length * 4);
+            using var unpacked = new MemoryStream((int)Math.Min(packed.Length * 4L, limit));
             var buffer = new byte[1024 * 1024];
             int read;
             while ((read = source.Read(buffer)) > 0) {
-                if (unpacked.Length + read > MaxUnpackedSize) {
+                if (unpacked.Length + read > limit) {
                     throw new FormatException("Blender file unpacks past the limit");
                 }
                 unpacked.Write(buffer, 0, read);
             }
 
-            return unpacked.ToArray();
+            return (unpacked.GetBuffer(), (int)unpacked.Length);
         } catch (ZstdException ex) {
             throw new FormatException("Blender file is not valid zstd", ex);
         }
@@ -397,28 +408,29 @@ internal static class BlendReader {
         private readonly Dictionary<string, int> _sizes = new();
 
 
-        public BlendFile(byte[] bytes) {
+        /// <param name="length">How much of <paramref name="bytes"/> is the file: an unpacked one sits in a buffer that may be longer.</param>
+        public BlendFile(byte[] bytes, int length) {
             Bytes = bytes;
             int p = HeaderSize;
             Block? dna = null;
-            while (p + BlockHeadSize <= bytes.Length) {
+            while (p + BlockHeadSize <= length) {
                 string code = Encoding.ASCII.GetString(bytes, p, 4);
-                int length = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(p + 4));
+                int size = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(p + 4));
                 long address = BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(p + 8));
                 if (code == "ENDB") {
                     break;
                 }
-                if (length < 0 || length > bytes.Length - p - BlockHeadSize) {
+                if (size < 0 || size > length - p - BlockHeadSize) {
                     throw new FormatException("Blender block out of bounds");
                 }
 
-                var block = new Block(code, p + BlockHeadSize, length, address);
+                var block = new Block(code, p + BlockHeadSize, size, address);
                 Blocks.Add(block);
                 _byAddress[address] = block;
                 if (code == "DNA1") {
                     dna = block;
                 }
-                p += BlockHeadSize + length;
+                p += BlockHeadSize + size;
             }
             if (dna is null) {
                 throw new FormatException("Blender file without DNA");

@@ -30,10 +30,28 @@ public class FileOperationServiceTests {
         var bin = new FakeRecycleBin(fs);
         var undo = new UndoService();
         var tracker = new OperationTracker();
-        var ops = new FileOperationService(fs, bin, undo, tracker, NullLogger.Instance);
+        var ops = new FileOperationService(fs, bin, undo, tracker, NullLogger.Instance, _ => VolumeKind.Fixed);
         return (ops, fs, bin, undo);
     }
 
+
+    [Fact]
+    public async Task CopyFromARemovableVolume_IsVerified_ByTheVolumeKindGiven() {
+        // Audit 2026-11-18, T5: the kind of the source's volume came from the
+        // locator, and without a provider the copy off a flash drive went
+        // unchecked; it is a parameter now.
+        var fs = new FakeFileSystem();
+        var ops = new FileOperationService(
+            fs, new FakeRecycleBin(fs), new UndoService(), new OperationTracker(), NullLogger.Instance,
+            path => path.StartsWith(@"E:\", StringComparison.OrdinalIgnoreCase) ? VolumeKind.Removable : VolumeKind.Fixed);
+        fs.Files[@"E:\DCIM\a.jpg"] = new byte[10];
+        fs.Files[FileA] = new byte[10];
+        fs.Directories.Add(DirDst);
+
+        var results = await ops.CopyManyAsync(new[] { @"E:\DCIM\a.jpg", FileA }, DirDst, new FakeConflictResolver());
+
+        Assert.Equal(new[] { true, false }, results.Select(r => r.Verified));
+    }
 
     [Fact]
     public void Copy_File_CallsCopyFile() {
@@ -102,8 +120,22 @@ public class FileOperationServiceTests {
 
         ops.PermanentDelete(DirX);
 
-        Assert.Contains($"DeleteDirectory:{DirX}:True", fs.CallLog);
+        Assert.Contains($"DeleteTreeForGood:{DirX}", fs.CallLog);
         Assert.Empty(bin.CallLog);
+    }
+
+    [Fact]
+    public void PermanentDelete_Directory_WithReadOnlyInside_GoesWhole() {
+        var (ops, fs, _, _) = Setup();
+        fs.Directories.Add(DirX);
+        string inside = Path.Combine(DirX, "ro.txt");
+        fs.Files[inside] = new byte[] { 1 };
+        fs.ReadOnly.Add(inside);
+
+        ops.PermanentDelete(DirX);
+
+        Assert.False(fs.DirectoryExists(DirX));
+        Assert.False(fs.FileExists(inside));
     }
 
     [Fact]
@@ -398,7 +430,7 @@ public class FileOperationServiceTests {
         var probe = new FakeBusyProbe();
         var pauses = new List<TimeSpan>();
         var held = new HeldPaths(new PathClaims(), probe, newWait: () => new BusyWait(pauses.Add));
-        var ops = new FileOperationService(fs, new FakeRecycleBin(fs), new UndoService(), new OperationTracker(), NullLogger.Instance, held);
+        var ops = new FileOperationService(fs, new FakeRecycleBin(fs), new UndoService(), new OperationTracker(), NullLogger.Instance, _ => VolumeKind.Fixed, held);
         fs.Files[FileA] = new byte[] { 1 };
         probe.HeldFor[FileA] = 1;
 
@@ -413,7 +445,7 @@ public class FileOperationServiceTests {
         var fs = new FakeFileSystem();
         var claims = new PathClaims();
         var ops = new FileOperationService(
-            fs, new FakeRecycleBin(fs), new UndoService(), new OperationTracker(), NullLogger.Instance, new HeldPaths(claims));
+            fs, new FakeRecycleBin(fs), new UndoService(), new OperationTracker(), NullLogger.Instance, _ => VolumeKind.Fixed, new HeldPaths(claims));
         fs.Files[FileA] = new byte[] { 1 };
         fs.Files[DirX + @"\c.txt"] = new byte[] { 2 };
         using var copy = claims.Claim(new[] { FileA }, ClaimKind.UserOperation, OperationVerbs.Copy);

@@ -215,6 +215,31 @@ public sealed class DeleteConfirmation {
     /// <summary>"Read-only: 2 - ..." - null when none is.</summary>
     public string? ReadOnlyLine => ReadOnly > 0 ? Fill("ConfirmDeleteReadOnly", ReadOnly) : null;
 
+    /// <summary>Read-only files inside the folders, counted so far.</summary>
+    public int ReadOnlyInside => _rows.Where(r => r.IsFolder).Sum(r => r.Inside?.ReadOnlyFiles ?? 0);
+
+    /// <summary>
+    /// "Read-only inside the folders: 12 - ..." for a delete past the bin
+    /// with folders in it: the "yes" covers them (decision of 2026-11-24).
+    /// There from the first moment - "counting", then the number or "none" -
+    /// so the window does not jump when the count comes in; null for the bin
+    /// and when no folder goes.
+    /// </summary>
+    public string? ReadOnlyInsideLine {
+        get {
+            if (!Permanent || !_rows.Any(r => r.IsFolder)) {
+                return null;
+            }
+            if (_rows.Any(r => r.IsFolder && r.IsCounting)) {
+                return Fill("ConfirmDeleteReadOnlyInside", Say("ConfirmDeleteCounting"));
+            }
+
+            return ReadOnlyInside > 0
+                ? Fill("ConfirmDeleteReadOnlyInsideSome", ReadOnlyInside)
+                : Fill("ConfirmDeleteReadOnlyInside", Say("ConfirmDeleteReadOnlyNone"));
+        }
+    }
+
     /// <summary>"The other 11 are in the bin already." - only after a refusal that left some in.</summary>
     public string? RestLine => Kind == DeleteQuestionKind.Refused && Recycled > 0 ? Fill("RecycleUnavailableRestRecycled", Recycled) : null;
 

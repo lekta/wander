@@ -35,6 +35,15 @@ public sealed class ZipDocumentExtractor : IContentExtractor {
     /// </summary>
     private const int MaxChars = 8 * 1024 * 1024;
 
+    /// <summary>
+    /// What one part may hold, markup included (<c>MaxCharactersInDocument</c>):
+    /// a text node is read whole before <see cref="MaxChars"/> is looked at,
+    /// and one node of a billion characters is a megabyte of zip (audit
+    /// 2026-11-18, V7). Four times the text: a large document's markup is
+    /// several times its prose, and it still reads to the text limit.
+    /// </summary>
+    internal const long MaxXmlChars = 4L * MaxChars;
+
     private const string XhtmlNamespace = "http://www.w3.org/1999/xhtml";
 
     private static readonly HashSet<string> _extensions = new(StringComparer.OrdinalIgnoreCase) {
@@ -56,10 +65,16 @@ public sealed class ZipDocumentExtractor : IContentExtractor {
     };
 
     private readonly IFileSystem _fs;
+    private readonly long _maxXmlChars;
 
 
-    public ZipDocumentExtractor(IFileSystem fs) {
+    public ZipDocumentExtractor(IFileSystem fs) : this(fs, MaxXmlChars) {
+    }
+
+    /// <param name="maxXmlChars">What one part may hold, markup included - smaller in a test than a real bomb.</param>
+    internal ZipDocumentExtractor(IFileSystem fs, long maxXmlChars) {
         _fs = fs;
+        _maxXmlChars = maxXmlChars;
     }
 
 
@@ -94,7 +109,7 @@ public sealed class ZipDocumentExtractor : IContentExtractor {
                 if (!CarriesText(entry.FullName)) {
                     continue;
                 }
-                ReadTextNodes(entry, text, token);
+                ReadTextNodes(entry, text, _maxXmlChars, token);
                 if (text.Length >= MaxChars) {
                     break;
                 }
@@ -165,7 +180,7 @@ public sealed class ZipDocumentExtractor : IContentExtractor {
     /// document without them is a single line of a hundred thousand
     /// characters; a search's snippet is the match's line, too.
     /// </summary>
-    private static void ReadTextNodes(ZipArchiveEntry entry, StringBuilder text, CancellationToken token) {
+    private static void ReadTextNodes(ZipArchiveEntry entry, StringBuilder text, long maxXmlChars, CancellationToken token) {
         // Ignore rather than prohibit: an EPUB chapter is XHTML, and nearly
         // every one opens with <!DOCTYPE html>, which Prohibit rejects -
         // the whole book came out empty. Ignore skips the DTD without
@@ -177,6 +192,7 @@ public sealed class ZipDocumentExtractor : IContentExtractor {
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
             CheckCharacters = false,
+            MaxCharactersInDocument = maxXmlChars,
         };
 
         try {

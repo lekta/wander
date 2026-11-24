@@ -138,7 +138,7 @@ public sealed class NavigationController : ObservableObject {
             }
             string trimmed = _nav.Current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             string name = Path.GetFileName(trimmed);
-            return string.IsNullOrEmpty(name) ? _nav.Current : name;
+            return NameShown.Of(string.IsNullOrEmpty(name) ? _nav.Current : name);
         }
     }
 
@@ -298,7 +298,8 @@ public sealed class NavigationController : ObservableObject {
         if (crumbs.Length > 0 && DevicePath.Is(current) && ResolveDisplayName(crumbs[0].Path) is { } device) {
             crumbs[0] = crumbs[0] with { Label = device };
         }
-        Breadcrumbs = crumbs;
+        // Direction marks shown (audit 2026-11-18, V11); the crumb's path is the real one.
+        Breadcrumbs = crumbs.Select(c => c with { Label = NameShown.Of(c.Label) }).ToArray();
     }
 
     private void NavigateToAddress() {

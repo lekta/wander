@@ -1,3 +1,4 @@
+using Wander.Core.FileSystem;
 using Wander.Core.Panels;
 using Wander.Core.Workspace;
 
@@ -41,6 +42,12 @@ public sealed class TreeNodeViewModel : ObservableObject {
 
     /// <summary>The label: the folder's name, or a bookmark's own title.</summary>
     public string Name => _row.Name;
+
+    /// <summary>The label as drawn: a name off the disk with its direction marks made visible (<see cref="NameShown"/>); a bookmark title of the user's own as typed.</summary>
+    public string ShownName => _row.Role == PanelRowRole.OwnBookmark ? _row.Name : NameShown.Of(_row.Name);
+
+    /// <summary>The path as the tip shows it (<see cref="NameShown"/>).</summary>
+    public string ShownPath => NameShown.Of(_row.Path);
 
     public PanelRowKind Kind => _row.Kind;
 
@@ -129,12 +136,14 @@ public sealed class TreeNodeViewModel : ObservableObject {
     private void RaiseRowChanges(PanelRow before, PanelRow after) {
         if (before.Path != after.Path) {
             Raise(nameof(FullPath));
+            Raise(nameof(ShownPath));
         }
         if ((before.IconPath ?? before.Path) != (after.IconPath ?? after.Path)) {
             Raise(nameof(IconPath));
         }
         if (before.Name != after.Name) {
             Raise(nameof(Name));
+            Raise(nameof(ShownName));
         }
         if (before.Kind != after.Kind) {
             Raise(nameof(Kind));

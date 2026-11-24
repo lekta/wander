@@ -59,9 +59,13 @@ public sealed class ShellShortcutService : IShortcutService {
             persist = (IPersistFile)link;
             persist.Load(shortcutPath, 0);
 
-            var sb = new StringBuilder(260);
+            // The raw path - nothing looked up, nothing resolved - is the
+            // way an installer wrote it, "%ProgramFiles%\..." as often as
+            // not: expanded here, or a live shortcut reads as broken; and as
+            // long as a long path gets, not cut at 260 (audit 2026-11-18, V12).
+            var sb = new StringBuilder(MaxPath);
             link.GetPath(sb, sb.Capacity, IntPtr.Zero, SLGP_RAWPATH);
-            string result = sb.ToString();
+            string result = Environment.ExpandEnvironmentVariables(sb.ToString());
             return string.IsNullOrEmpty(result) ? null : result;
         } catch {
             return null;
@@ -82,6 +86,9 @@ public sealed class ShellShortcutService : IShortcutService {
     // ReSharper disable InconsistentNaming
 
     private const int SLGP_RAWPATH = 0x4;
+
+    /// <summary>The longest path Windows has, in characters.</summary>
+    private const int MaxPath = 32_768;
 
     [ComImport]
     [Guid("00021401-0000-0000-C000-000000000046")]

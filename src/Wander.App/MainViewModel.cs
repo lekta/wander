@@ -117,6 +117,11 @@ public sealed class MainViewModel : ObservableObject {
     private const int EjectLateMs = 120_000;
 
     private readonly IFileSystem _fs;
+
+    // Required services, read once (audit 2026-11-18, T4): one the bootstrap
+    // forgot fails here, at the start, not quietly at the first use.
+    private readonly IVolumeInfoProvider _volumes = ServiceLocator.Get<IVolumeInfoProvider>();
+    private readonly IImageMetadataReader _imageMetadata = ServiceLocator.Get<IImageMetadataReader>();
     private readonly IShellLauncher _shell;
     private readonly IAppStateStore _stateStore;
     private readonly IFolderSettingsStore _folderStore;
@@ -407,7 +412,7 @@ public sealed class MainViewModel : ObservableObject {
         Ratings.StatusReported += (_, line) => Say(line.Text, line.Severity);
 
         Preview = new PreviewController(
-            ServiceLocator.TryGet<IImageMetadataReader>(),
+            _imageMetadata,
             companionMetadata,
             _claims,
             _tracker) {
@@ -429,7 +434,7 @@ public sealed class MainViewModel : ObservableObject {
         // The other half of a pair finds the search's text as the first one
         // does: both files are rows of the results.
         PreviewSecond = new PreviewController(
-            ServiceLocator.TryGet<IImageMetadataReader>(),
+            _imageMetadata,
             companionMetadata) {
             ShowFooter = false,
             ShowPictureBar = true,
@@ -912,7 +917,7 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     /// <param name="listing">What it decodes ahead from - the rows the window walks, for either half of a pair too.</param>
     public PreviewController NewPictureViewer(Func<IReadOnlyList<FileSystemEntry>>? listing) {
-        var viewer = new PreviewController(ServiceLocator.TryGet<IImageMetadataReader>(), _companionMetadata) {
+        var viewer = new PreviewController(_imageMetadata, _companionMetadata) {
             ShowFooter = false,
             ShowPictureBar = true,
             PictureBarSwitches = true,
@@ -1357,7 +1362,7 @@ public sealed class MainViewModel : ObservableObject {
     }
 
     private async Task ShowPairAsync(string first, string second, CancellationToken ct) {
-        var reader = ServiceLocator.TryGet<IImageMetadataReader>();
+        var reader = _imageMetadata;
         var read = Task.Run(() => (ShapeOf(first), ShapeOf(second)), ct);
         await Task.WhenAny(read, Task.Delay(PairShapesWaitMs, ct));
         if (ct.IsCancellationRequested) {
@@ -2518,13 +2523,8 @@ public sealed class MainViewModel : ObservableObject {
         _pinVolumesFresh = false;
         try {
             var volumes = await Task.Run(() => {
-                var provider = ServiceLocator.TryGet<IVolumeInfoProvider>();
-                if (provider is null) {
-                    return Array.Empty<PinVolume>();
-                }
-
                 return PinKeys.Snapshot(DriveInfo.GetDrives()
-                    .Select(d => provider.Describe(d.Name))
+                    .Select(d => _volumes.Describe(d.Name))
                     .OfType<VolumeInfo>());
             });
             if (read != _pinVolumesRead) {
@@ -3015,7 +3015,7 @@ public sealed class MainViewModel : ObservableObject {
     }
 
     private static VolumeKind VolumeKindOf(string path) {
-        return ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(path)?.Kind ?? VolumeKind.Unknown;
+        return ServiceLocator.Get<IVolumeInfoProvider>().Describe(path)?.Kind ?? VolumeKind.Unknown;
     }
 
     /// <summary>
@@ -3871,7 +3871,7 @@ public sealed class MainViewModel : ObservableObject {
             return false;
         }
 
-        return ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(Path.GetPathRoot(path)!)?.Kind != VolumeKind.Network;
+        return ServiceLocator.Get<IVolumeInfoProvider>().Describe(Path.GetPathRoot(path)!)?.Kind != VolumeKind.Network;
     }
 
     /// <summary>
@@ -4317,6 +4317,9 @@ public sealed class MainViewModel : ObservableObject {
         // line the user could have seen - including the ones a second
         // message replaced before the eye got to them. That is the whole
         // reason it exists.
+        // Every line that names a file or a path, with its direction marks
+        // shown (audit 2026-11-18, V11): one place, not each message.
+        text = NameShown.Of(text);
         if (entry is null) {
             Journal.Note(text, DateTime.Now, severity);
         } else {
@@ -4511,7 +4514,7 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     private static ShotFacts? ReadShotFacts(string path) {
         if (PreviewRouter.Route(path) is not PreviewRoute.Image
-            || ServiceLocator.TryGet<IImageMetadataReader>()?.Read(path) is not { } meta) {
+            || ServiceLocator.Get<IImageMetadataReader>().Read(path) is not { } meta) {
             return null;
         }
 
@@ -4751,7 +4754,9 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     private bool ReadsAsPictures(string folder) {
         try {
-            return DesktopIni.SaysPictures(_fs.ReadAllBytes(Path.Combine(folder, DesktopIni.FileName)));
+            using var file = _fs.OpenRead(Path.Combine(folder, DesktopIni.FileName));
+
+            return DesktopIni.SaysPictures(DesktopIni.Head(file));
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             return false;
         }
@@ -5822,7 +5827,9 @@ public sealed class MainViewModel : ObservableObject {
     private async void UndoLast() {
         try {
             Dictionary<string, string>? redirect = null;
-            if (_undo.Next is { } next) {
+            // The step asked about is the step undone (audit 2026-11-18, T6).
+            var asked = _undo.Next;
+            if (asked is { } next) {
                 // A folder the undo puts items back into is gone (PLAN K):
                 // where they go instead is the user's answer.
                 var gone = UndoDestinations.Missing(next, _fs.DirectoryExists);
@@ -5845,11 +5852,16 @@ public sealed class MainViewModel : ObservableObject {
             UndoOutcome? outcome;
             try {
                 outcome = await RunWithProgressDialogAsync(
-                    Strings.ProgressUndoing, ct => _undo.UndoAsync(_tracker, ct, _claims, _ops.UndoGate, redirect));
+                    Strings.ProgressUndoing, ct => _undo.UndoAsync(_tracker, ct, _claims, _ops.UndoGate, redirect, expected: asked));
             } finally {
                 RestorePreview();
             }
             if (outcome is null) {
+                if (asked is not null && !ReferenceEquals(_undo.Next, asked)) {
+                    _log.Info($"Undo refused: {asked.Description} is no longer on top - another step came in while it was asked about");
+                    Warn(string.Format(Strings.StatusUndoError, NamesOf(asked)));
+                }
+
                 return;
             }
 
@@ -6282,7 +6294,7 @@ public sealed class MainViewModel : ObservableObject {
             Settings.IntegrateCompanions ? _companions : null);
         var saved = _stateStore.Load();
         var vm = new BatchRenameViewModel(
-            items, context, ServiceLocator.TryGet<IImageMetadataReader>(),
+            items, context, _imageMetadata,
             saved.RenameRules ?? RenameRules.Default, saved.RenameTemplates);
 
         var dlg = new Wander.App.Views.BatchRenameWindow(vm) {
@@ -7374,13 +7386,13 @@ public sealed class MainViewModel : ObservableObject {
             case 112:   // ERROR_DISK_FULL
             case 39:    // ERROR_HANDLE_DISK_FULL
                 // Said by FAT with room to spare: the folder's entries ran out (PLAN K).
-                if (ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(destination ?? path) is { } volume
+                if (_volumes.Describe(destination ?? path) is { } volume
                     && !Containers.Inside(path) && _fs.GetEntry(path)?.Size is { } needed && volume.OutOfEntries(needed)) {
                     return string.Format(Strings.ErrorFatFolderFull, DriveOf(destination ?? path));
                 }
 
                 return string.Format(Strings.ErrorDiskFull, DriveOf(destination ?? path));
-            case 223 when ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(destination ?? path) is { FileSystem: "FAT32" }:
+            case 223 when _volumes.Describe(destination ?? path) is { FileSystem: "FAT32" }:
                 // ERROR_FILE_TOO_LARGE
                 return string.Format(Strings.ErrorFileTooLargeForFat32, DriveOf(destination ?? path));
             case 21:    // ERROR_NOT_READY
@@ -7399,7 +7411,7 @@ public sealed class MainViewModel : ObservableObject {
             case 0x80270032:    // COPYENGINE_E_DISK_FULL
             case 0x80270033:    // COPYENGINE_E_DISK_FULL_CLEAN
                 return string.Format(Strings.ErrorDiskFull, DriveOf(destination ?? path));
-            case 0x8027000D when ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(destination ?? path) is { FileSystem: "FAT32" }:
+            case 0x8027000D when _volumes.Describe(destination ?? path) is { FileSystem: "FAT32" }:
                 // COPYENGINE_E_FILE_TOO_LARGE
                 return string.Format(Strings.ErrorFileTooLargeForFat32, DriveOf(destination ?? path));
             case 0x8027003E:    // COPYENGINE_E_FAT_MAX_IN_ROOT
@@ -7586,7 +7598,7 @@ public sealed class MainViewModel : ObservableObject {
     private async Task ProbeEjectableAsync(OperationViewModel row, OperationRecord record) {
         try {
             string? root = await Task.Run(() => record.DriveRoots().FirstOrDefault(r =>
-                ServiceLocator.TryGet<IVolumeInfoProvider>()?.Describe(r) is { Kind: VolumeKind.Removable, IsReady: true }));
+                _volumes.Describe(r) is { Kind: VolumeKind.Removable, IsReady: true }));
             row.ShowEjectable(root);
         } catch (Exception ex) {
             _log.Error($"Operation {record.Id}: probing its drives failed", ex);
@@ -7690,7 +7702,7 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     private string? EjectRootOf(object? parameter) {
         return TargetRules.PropertiesOf(ResolveTarget(parameter).Target, openFolder: null) is { } path
-            && ServiceLocator.TryGet<IVolumeInfoProvider>()?.IsVolumeRoot(path) == true
+            && _volumes.IsVolumeRoot(path)
                 ? path
                 : null;
     }
@@ -7716,13 +7728,13 @@ public sealed class MainViewModel : ObservableObject {
     /// keeps its letter - is asked every two seconds only.
     /// </summary>
     private static bool WaitForVolumeGone(string root, int ms) {
-        var volumes = ServiceLocator.TryGet<IVolumeInfoProvider>();
+        var volumes = ServiceLocator.Get<IVolumeInfoProvider>();
         for (int waited = 250; waited <= ms; waited += 250) {
             Thread.Sleep(250);
             if (!Environment.GetLogicalDrives().Contains(root, StringComparer.OrdinalIgnoreCase)) {
                 return true;
             }
-            if (waited % 2000 == 0 && volumes?.Describe(root) is not { IsReady: true }) {
+            if (waited % 2000 == 0 && volumes.Describe(root) is not { IsReady: true }) {
                 return true;
             }
         }

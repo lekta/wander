@@ -1279,8 +1279,8 @@ public sealed class SettingsViewModel : ObservableObject {
         return ServiceLocator.TryGet<IKnownFolders>()?.GetDocuments();
     }
 
-    /// <summary>Where an action's program is; with no locator every program counts as there - nothing can say otherwise.</summary>
+    /// <summary>Where an action's program is.</summary>
     private static string? LocateProgram(string program) {
-        return ServiceLocator.TryGet<IToolLocator>() is { } locator ? locator.Locate(program) : program;
+        return ServiceLocator.Get<IToolLocator>().Locate(program);
     }
 }

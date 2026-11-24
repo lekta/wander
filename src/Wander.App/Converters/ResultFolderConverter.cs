@@ -17,7 +17,7 @@ public sealed class ResultFolderConverter : IValueConverter {
 
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) {
-        return value is FileSystemEntry entry ? ResultPath.Folder(Root(), entry.FullPath) : null;
+        return value is FileSystemEntry entry ? NameShown.Of(ResultPath.Folder(Root(), entry.FullPath)) : null;
     }
 
 

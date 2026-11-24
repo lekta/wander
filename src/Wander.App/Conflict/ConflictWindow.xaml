@@ -97,7 +97,7 @@
                     <Border Grid.Column="0" Margin="0,0,6,0" Padding="8"
                             Background="{DynamicResource ContentBackground}"
                             BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
-                            ToolTip="{Binding SourcePath}">
+                            ToolTip="{Binding ShownSourcePath}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Style.Triggers>
@@ -142,7 +142,7 @@
                     <Border Grid.Column="1" Margin="6,0,0,0" Padding="8"
                             Background="{DynamicResource ContentBackground}"
                             BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
-                            ToolTip="{Binding TargetPath}">
+                            ToolTip="{Binding ShownTargetPath}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Style.Triggers>

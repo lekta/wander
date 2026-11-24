@@ -435,6 +435,49 @@ public class PanelRulesTests {
     }
 
     /// <summary>
+    /// Audit 2026-11-18, P9: the probe of a bookmark's folder that hung on a
+    /// sleeping share lands after a newer one, and must not grey the
+    /// bookmark that came back.
+    /// </summary>
+    [Fact]
+    public void AnOlderMissingAnswer_AfterANewerOne_IsPassedOver() {
+        const string Share = @"\\nas\photos";
+        var s = Scene().Start();
+        s.Post(new BookmarksChanged(new[] { Bookmark(Share) }));
+        var older = Assert.Single(s.Asked<ProbeMissing>());
+        s.Post(new BookmarksChanged(new[] { Bookmark(Share) }));
+        var newer = Assert.Single(s.Asked<ProbeMissing>());
+
+        s.Post(new MissingProbed(new Dictionary<string, bool> { [Share] = false }, newer.Probe));
+        s.Post(new MissingProbed(new Dictionary<string, bool> { [Share] = true }, older.Probe));
+
+        Assert.False(Row(s, Share).IsMissing);
+    }
+
+    /// <summary>
+    /// The same for a chevron: probes ask about different rows, so the
+    /// answer that counts is the newest asked about that row.
+    /// </summary>
+    [Fact]
+    public void AnOlderChevronAnswer_AfterANewerOne_IsPassedOver_WhereANewerAsked() {
+        const string Share = @"\\nas\photos";
+        const string Other = @"D:\Other";
+        var s = Scene().Start();
+        s.Post(new BookmarksChanged(new[] { Bookmark(Share), Bookmark(Other) }));
+        var older = Assert.Single(s.Asked<ProbeChevrons>());
+        s.Post(new FolderChanged(Share));
+        var newer = Assert.Single(s.Asked<ProbeChevrons>());
+        Assert.Equal(new[] { Share }, newer.Paths);
+
+        s.Post(new ChevronsProbed(Pane.Bookmarks, new Dictionary<string, bool> { [Share] = true }, newer.Probe));
+        s.Post(new ChevronsProbed(Pane.Bookmarks, new Dictionary<string, bool> { [Share] = false, [Other] = true }, older.Probe));
+
+        Assert.True(Row(s, Share).HasChevron);
+        Assert.Equal(ChildrenKnown.Yes, Row(s, Other).Children);
+        Assert.Empty(s.State.Bookmarks.ChevronsAsked);
+    }
+
+    /// <summary>
     /// A built-in bookmark - "Документы" moved to a share that is offline -
     /// is asked about the same way and greyed, not looked for on the UI thread.
     /// </summary>

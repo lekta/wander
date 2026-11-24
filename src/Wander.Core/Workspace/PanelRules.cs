@@ -177,7 +177,7 @@ public static class PanelRules {
         panel = SettleGone(panel, read.Path, old, rows);
         state = state.WithPanel(read.Pane, panel);
 
-        Probe(state, read.Pane, rows, effects);
+        state = Probe(state, read.Pane, rows, effects);
         if (panel.OpenChildrenWhenRead.Contains(PanelPaths.Key(read.Path))) {
             state = OpenChildren(state, read.Pane, read.Path);
         }
@@ -185,10 +185,19 @@ public static class PanelRules {
         return ContinueReveal(state, read.Pane, effects);
     }
 
-    /// <summary>The disk said which rows have subfolders; a row whose level has been read knows better.</summary>
+    /// <summary>
+    /// The disk said which rows have subfolders; a row whose level has been
+    /// read knows better, and so does a newer probe of the row (P9): an
+    /// answer counts only for the rows it was the last question about.
+    /// </summary>
     private static WorkspaceState OnProbed(WorkspaceState state, ChevronsProbed probed) {
         var panel = state.Panel(probed.Pane);
         foreach (var (path, has) in probed.HasChildren) {
+            string key = PanelPaths.Key(path);
+            if (!panel.ChevronsAsked.TryGetValue(key, out int asked) || asked != probed.Probe) {
+                continue;
+            }
+            panel = panel with { ChevronsAsked = panel.ChevronsAsked.Remove(key) };
             if (panel.LevelOf(path).State == LevelState.Unread) {
                 panel = SetChildren(panel, path, has ? ChildrenKnown.Yes : ChildrenKnown.No);
             }
@@ -216,11 +225,14 @@ public static class PanelRules {
         panel = panel.WithLevel(PanelState.TopKey, new PanelLevel(LevelState.Loaded, rows, 0));
         panel = SettleGone(panel, PanelState.TopKey, old, rows);
         state = state with { Bookmarks = panel };
-        Probe(state, Pane.Bookmarks, rows, effects);
+        state = Probe(state, Pane.Bookmarks, rows, effects);
 
         var folders = rows.Where(r => IsBookmark(r) && r.Kind == PanelRowKind.Folder).Select(r => r.Path).ToArray();
         if (folders.Length > 0) {
-            effects.Add(new ProbeMissing(folders));
+            // Every bookmark's folder in one question: the newest answers for all.
+            int probe = state.Epoch + 1;
+            effects.Add(new ProbeMissing(folders, probe));
+            state = state with { Epoch = probe, MissingAsked = probe };
         }
 
         return state;
@@ -231,6 +243,12 @@ public static class PanelRules {
     /// with no chevron; one that came back has its chevron asked for.
     /// </summary>
     private static WorkspaceState OnMissingProbed(WorkspaceState state, MissingProbed probed, ICollection<WorkspaceEffect> effects) {
+        // Asked again since: a probe held up on a sleeping share would grey
+        // a bookmark the newer answer found (audit 2026-11-18, P9).
+        if (probed.Probe != state.MissingAsked) {
+            return state;
+        }
+
         var panel = state.Bookmarks;
         var rows = panel.Top;
         foreach (var (path, missing) in probed.Missing) {
@@ -245,7 +263,7 @@ public static class PanelRules {
 
         var back = rows.Where(r => !r.IsMissing && panel.Top.Any(o => o.IsMissing && PanelPaths.Same(o.Path, r.Path))).ToImmutableArray();
         state = state with { Bookmarks = panel.WithLevel(PanelState.TopKey, panel.LevelOf(PanelState.TopKey) with { Rows = rows }) };
-        Probe(state, Pane.Bookmarks, back, effects);
+        state = Probe(state, Pane.Bookmarks, back, effects);
 
         return state;
     }
@@ -314,7 +332,7 @@ public static class PanelRules {
                     state = state.WithPanel(pane, panel.WithLevel(changed.Path, PanelLevel.Unread));
                 }
                 if (panel.Find(changed.Path) is { IsProbed: true } row) {
-                    effects.Add(new ProbeChevrons(pane, new[] { row.Path }));
+                    state = AskChevrons(state, pane, new[] { row.Path }, effects);
                 }
             }
         }
@@ -529,7 +547,7 @@ public static class PanelRules {
                 }
             }
             if (probe.Count > 0) {
-                effects.Add(new ProbeChevrons(pane, probe));
+                state = AskChevrons(state, pane, probe, effects);
             }
         }
 
@@ -537,15 +555,32 @@ public static class PanelRules {
     }
 
     /// <summary>The rows whose level has not been read get their chevrons asked for.</summary>
-    private static void Probe(WorkspaceState state, Pane pane, ImmutableArray<PanelRow> rows, ICollection<WorkspaceEffect> effects) {
+    private static WorkspaceState Probe(WorkspaceState state, Pane pane, ImmutableArray<PanelRow> rows, ICollection<WorkspaceEffect> effects) {
         var panel = state.Panel(pane);
         var paths = rows
             .Where(r => r.IsProbed && panel.LevelOf(r.Path).State == LevelState.Unread)
             .Select(r => r.Path)
             .ToArray();
-        if (paths.Length > 0) {
-            effects.Add(new ProbeChevrons(pane, paths));
+
+        return AskChevrons(state, pane, paths, effects);
+    }
+
+    /// <summary>
+    /// The chevrons of <paramref name="paths"/> asked of the disk under the
+    /// next number, noted on each row: only the answer to the newest
+    /// question about a row is taken (audit 2026-11-18, P9).
+    /// </summary>
+    private static WorkspaceState AskChevrons(WorkspaceState state, Pane pane, IReadOnlyList<string> paths, ICollection<WorkspaceEffect> effects) {
+        if (paths.Count == 0) {
+            return state;
         }
+
+        int probe = state.Epoch + 1;
+        var panel = state.Panel(pane);
+        var asked = panel.ChevronsAsked.SetItems(paths.Select(p => KeyValuePair.Create(PanelPaths.Key(p), probe)));
+        effects.Add(new ProbeChevrons(pane, paths, probe));
+
+        return state.WithPanel(pane, panel with { ChevronsAsked = asked }) with { Epoch = probe };
     }
 
 

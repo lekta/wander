@@ -314,6 +314,9 @@ public sealed class PreviewController : ObservableObject {
     private string _summary = "";
     private string? _linkTarget;
     private bool _linkBroken;
+
+    // The shortcut points at a host of the network other than its own: not gone to (audit 2026-11-18, V3).
+    private bool _linkOnNetwork;
     // Who holds the file shut when nothing could be shown: the names, ""
     // when nobody can be named, null when the file is not held.
     private string? _lockedBy;
@@ -542,7 +545,7 @@ public sealed class PreviewController : ObservableObject {
     /// the full screen's bar says it (PreviewPane.BarPinned, 2026-10-07).
     /// It changes with the picture, not ahead of it.
     /// </summary>
-    public string PictureName => _pictureOf is { } shown ? Path.GetFileName(shown) : "";
+    public string PictureName => _pictureOf is { } shown ? NameShown.Of(Path.GetFileName(shown)) : "";
 
     /// <summary>
     /// The rows of the list in their order - where the pane finds the
@@ -853,7 +856,7 @@ public sealed class PreviewController : ObservableObject {
     /// <summary>What the program calls itself - its description, or the file name when it has none.</summary>
     public string ExecutableTitle {
         get => _executableTitle;
-        private set => SetField(ref _executableTitle, value);
+        private set => SetField(ref _executableTitle, NameShown.Of(value));
     }
 
     /// <summary>The card's lines: version, publisher, platform, signature - whichever the file has.</summary>
@@ -888,7 +891,7 @@ public sealed class PreviewController : ObservableObject {
     /// list.
     /// </summary>
     public string AudioTitle =>
-        _audio?.Title ?? (_primary is null ? "" : Path.GetFileNameWithoutExtension(_primary.Name));
+        _audio?.Title ?? (_primary is null ? "" : NameShown.Of(Path.GetFileNameWithoutExtension(_primary.Name)));
 
     public string AudioArtist => _audio?.Artist ?? "";
 
@@ -1079,7 +1082,7 @@ public sealed class PreviewController : ObservableObject {
     public bool HasWorkLine => _workLine.Length > 0;
 
     /// <summary>Target's file name, for the button caption.</summary>
-    public string LinkTargetName => _linkTarget is null ? "" : Path.GetFileName(_linkTarget.TrimEnd(Path.DirectorySeparatorChar));
+    public string LinkTargetName => _linkTarget is null ? "" : NameShown.Of(Path.GetFileName(_linkTarget.TrimEnd(Path.DirectorySeparatorChar)));
 
     /// <summary>Goes to the file the shortcut points at: its folder, selected and scrolled to.</summary>
     public RelayCommand GoToLinkTargetCommand { get; }
@@ -1279,6 +1282,7 @@ public sealed class PreviewController : ObservableObject {
     public string PlaceholderText =>
         _kind == PreviewKind.None ? Strings.PreviewSelectFile
         : _linkBroken ? Strings.PreviewLinkBroken
+        : _linkOnNetwork ? Strings.PreviewLinkOnNetwork
         // An entry too big to unpack for a look. Everything else inside an
         // archive is previewed off its scratch copy, and a format the pane
         // cannot read says so in the ordinary words.
@@ -1307,7 +1311,7 @@ public sealed class PreviewController : ObservableObject {
     /// <summary>Name of the folder being described.</summary>
     public string FolderTitle {
         get => _folderTitle;
-        private set => SetField(ref _folderTitle, value);
+        private set => SetField(ref _folderTitle, NameShown.Of(value));
     }
 
     /// <summary>Non-empty when the walk hit its budget and the numbers are a floor.</summary>
@@ -2167,13 +2171,20 @@ public sealed class PreviewController : ObservableObject {
                 // for: a target on a share that is not there - or the
                 // shortcut itself on one that dropped - held the window for
                 // seconds on an arrow key (audit 2026-11-18, P5).
-                var (resolved, isFolder, isFile) = await Task.Run(() => {
+                var (resolved, foreign, isFolder, isFile) = await Task.Run(() => {
                     string? target = ResolveShortcut(path);
                     if (target is null) {
-                        return ((string?)null, false, false);
+                        return ((string?)null, false, false, false);
+                    }
+                    // A target on another host is not looked at - not even
+                    // whether it is there: the look alone is an SMB call
+                    // that hands the host who is looking (audit 2026-11-18,
+                    // V3). Going there is the user's: Enter, "Go to original".
+                    if (NetworkPath.IsForeign(target, path, VolumeKindOf)) {
+                        return (target, true, false, false);
                     }
 
-                    return Directory.Exists(target) ? (target, true, false) : (target, false, File.Exists(target));
+                    return Directory.Exists(target) ? (target, false, true, false) : (target, false, false, File.Exists(target));
                 }, ct);
                 ct.ThrowIfCancellationRequested();
                 if (resolved is null) {
@@ -2182,6 +2193,12 @@ public sealed class PreviewController : ObservableObject {
                 }
 
                 LinkTarget = resolved;
+                if (foreign) {
+                    _linkOnNetwork = true;
+                    Kind = PreviewKind.Unsupported;
+                    Raise(nameof(PlaceholderText));
+                    return;
+                }
                 if (isFolder) {
                     await ShowFolderCensusAsync(resolved, ct);
                     return;
@@ -2356,12 +2373,12 @@ public sealed class PreviewController : ObservableObject {
             MissingCodec.WebMedia => "9N5TDP8VCMHS",
             _ => null,
         };
-        if (product is null || ServiceLocator.TryGet<IShellLauncher>() is not { } shell) {
+        if (product is null) {
             return;
         }
 
         try {
-            shell.Open("ms-windows-store://pdp/?ProductId=" + product);
+            ServiceLocator.Get<IShellLauncher>().Open("ms-windows-store://pdp/?ProductId=" + product);
         } catch (Exception ex) {
             Log.Warn($"Preview: the Microsoft Store did not open - {ex.Message}");
         }
@@ -2908,7 +2925,7 @@ public sealed class PreviewController : ObservableObject {
             ct.ThrowIfCancellationRequested();
             rows.Add(new ArchiveEntryRow(
                 LoadIcon(entry.FullPath),
-                entry.Name,
+                entry.ShownName,
                 entry.Size is { } size ? SizeFormatter.Format(size) : ""));
         }
 
@@ -2951,6 +2968,9 @@ public sealed class PreviewController : ObservableObject {
     /// Where a <c>.lnk</c> points, or null when there is no shortcut
     /// service registered or the file cannot be resolved.
     /// </summary>
+    /// <summary>The kind of a drive's volume - <c>GetDriveType</c>, which does not go out to the network.</summary>
+    private static VolumeKind VolumeKindOf(string root) => ServiceLocator.Get<IVolumeInfoProvider>().KindOf(root);
+
     private static string? ResolveShortcut(string path) {
         try {
             string? target = ServiceLocator.Get<IShortcutService>().Resolve(path);
@@ -3913,6 +3933,7 @@ public sealed class PreviewController : ObservableObject {
         DocumentPath = null;
         LinkTarget = null;
         _linkBroken = false;
+        _linkOnNetwork = false;
         _archiveEntryTooBig = false;
         _lockedBy = null;
         if (_missingCodec != MissingCodec.None) {
@@ -4299,7 +4320,7 @@ public sealed class PreviewController : ObservableObject {
         long biggestFolder = stats.Subfolders.Count > 0 ? Math.Max(1, stats.Subfolders[0].Size) : 1;
         foreach (var folder in stats.Subfolders) {
             FolderSubfolders.Add(new CensusRow(
-                folder.Name,
+                NameShown.Of(folder.Name),
                 string.Format(Strings.PreviewFolderTypeCount, folder.Files),
                 SizeFormatter.Format(folder.Size),
                 (double)folder.Size / biggestFolder,
@@ -4328,7 +4349,8 @@ public sealed class PreviewController : ObservableObject {
     /// is asked on the pool (audit 2026-11-18, P5).
     /// </summary>
     private static Task<VolumeInfo?> DescribeVolumeAsync(string folder, CancellationToken ct) {
-        if (ServiceLocator.TryGet<IVolumeInfoProvider>() is not { } volumes || !volumes.IsVolumeRoot(folder)) {
+        var volumes = ServiceLocator.Get<IVolumeInfoProvider>();
+        if (!volumes.IsVolumeRoot(folder)) {
             return Task.FromResult<VolumeInfo?>(null);
         }
 

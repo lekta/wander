@@ -44,6 +44,14 @@ public sealed record PanelState {
     public ImmutableHashSet<string> OpenChildrenWhenRead { get; init; } =
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// The probe a row's chevron was last asked of, by key: only its answer
+    /// is taken - an older one, held up on a sleeping share, would undo a
+    /// newer one (audit 2026-11-18, P9). Gone once answered.
+    /// </summary>
+    public ImmutableDictionary<string, int> ChevronsAsked { get; init; } =
+        ImmutableDictionary.Create<string, int>(StringComparer.OrdinalIgnoreCase);
+
 
     /// <summary>The panel's top rows: the drives, or the bookmarks.</summary>
     public ImmutableArray<PanelRow> Top => LevelOf(TopKey).Rows;

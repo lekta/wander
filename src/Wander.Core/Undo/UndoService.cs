@@ -138,14 +138,21 @@ public sealed class UndoService {
     /// (<see cref="UndoDestinations"/>); what is left of a stopped undo keeps
     /// the answer.
     /// </param>
+    /// <param name="expected">
+    /// The step the user was asked about (<see cref="Next"/> when asked):
+    /// another on top by now - pushed while the question was up - and
+    /// nothing is undone, null back (audit 2026-11-18, T6). Null takes the top.
+    /// </param>
     public async Task<UndoOutcome?> UndoAsync(
         OperationTracker tracker, CancellationToken ct = default, PathClaims? claims = null,
-        Func<IDisposable?, IUndoStepGate>? gates = null, IReadOnlyDictionary<string, string>? redirect = null) {
+        Func<IDisposable?, IUndoStepGate>? gates = null, IReadOnlyDictionary<string, string>? redirect = null,
+        IUndoableAction? expected = null) {
         IUndoableAction action;
         lock (_gate) {
-            if (_busy > 0 || !_stack.TryPop(out action!)) {
+            if (_busy > 0 || !_stack.TryPeek(out action!) || (expected is not null && !ReferenceEquals(action, expected))) {
                 return null;
             }
+            _stack.Pop();
             _busy++;
         }
         RaiseChanged();

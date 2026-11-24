@@ -1458,7 +1458,7 @@ public partial class MainWindow : Window {
     /// <summary>A shortcut's target, for the type its menu is about; null when the link cannot be read.</summary>
     private static string? ResolveShortcut(string path) {
         try {
-            return ServiceLocator.TryGet<IShortcutService>()?.Resolve(path);
+            return ServiceLocator.Get<IShortcutService>().Resolve(path);
         } catch (Exception) {
             // A link that will not open names no type; its menu still opens.
             return null;

@@ -77,8 +77,11 @@ public sealed record WorkspaceState {
     /// <summary>When the panels were last read again for the window's activation (P-24).</summary>
     public long? LastActivationRefreshMs { get; init; }
 
-    /// <summary>The last epoch handed to a read; every read gets the next one.</summary>
+    /// <summary>The last epoch handed to a read or a probe; every one gets the next.</summary>
     public int Epoch { get; init; }
+
+    /// <summary>The probe the bookmarks' folders were last asked of: only its answer is taken (audit 2026-11-18, P9).</summary>
+    public int MissingAsked { get; init; }
 
 
     public PanelState Panel(Pane pane) {

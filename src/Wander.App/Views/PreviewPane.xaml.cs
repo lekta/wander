@@ -452,6 +452,7 @@ public partial class PreviewPane : UserControl {
             case nameof(PreviewController.WebUri):
                 if (Controller.WebUri is { } uri && await EnsureWebViewReadyAsync()) {
                     WebPreview.DefaultBackgroundColor = System.Drawing.Color.White;
+                    _page = uri.AbsoluteUri;
                     try { WebPreview.Source = uri; } catch { /* webview not ready */ }
                 }
                 break;
@@ -462,6 +463,7 @@ public partial class PreviewPane : UserControl {
                     // theme, so the paper under it is too - no white frame
                     // before the page is drawn.
                     WebPreview.DefaultBackgroundColor = OwnPagePaper();
+                    _page = null;
                     try { WebPreview.NavigateToString(html); } catch { /* webview not ready */ }
                 }
                 break;
@@ -715,13 +717,21 @@ public partial class PreviewPane : UserControl {
             // content: a previewed page must not be able to redirect the
             // preview (or the whole session, via window.open) to the web.
             core.NewWindowRequested += (_, args) => args.Handled = true;
+            // A file:// with a host is a UNC path: another machine is asked
+            // for it over SMB, and told who is looking (audit 2026-11-18,
+            // V2). The share the page itself is on is the user's own; any
+            // other host - and every host, for a page built from a string -
+            // is cut, here and in the requests below (NetworkPath).
             core.NavigationStarting += (_, args) => {
                 bool local = Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri)
                     && uri.Scheme is "file" or "about" or "data";
-                if (!local) {
+                if (!local || NetworkPath.IsForeignAddress(args.Uri, _page)) {
                     args.Cancel = true;
                 }
             };
+            // A navigation to a local .exe would be handed to the browser's
+            // downloads: a pane that shows files saves none.
+            core.DownloadStarting += (_, args) => args.Cancel = true;
 
             // NavigationStarting only covers navigations. A previewed
             // .html could still reach the network through a tracking
@@ -731,7 +741,7 @@ public partial class PreviewPane : UserControl {
             // subresources are where the line gets drawn instead.
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, args) => {
-                if (IsRemoteUri(args.Request.Uri)) {
+                if (IsRemoteUri(args.Request.Uri) || NetworkPath.IsForeignAddress(args.Request.Uri, _page)) {
                     args.Response = core.Environment.CreateWebResourceResponse(
                         null, 403, "Blocked", "");
                 }
@@ -753,6 +763,9 @@ public partial class PreviewPane : UserControl {
 
     // One ERROR a session for the browser not starting, whichever pane asked (EnsureWebViewReadyAsync).
     private static bool _webFailureSaid;
+
+    // The address of the page on show, for whose host is its own; null for one built from a string.
+    private string? _page;
 
 
     /// <summary>

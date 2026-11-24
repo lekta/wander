@@ -252,8 +252,15 @@ elevated); (2) платформенные абстракции (`IFileSystem`, `
 `IAppStateStore`, `IRecycleBin`, `IShortcutService`, `IIconProvider`,
 `CompanionResolver`, `UndoService`, `OperationTracker`,
 `FileOperationService`, `IImageMetadataReader`, `IVolumeInfoProvider`, `IDialogs` (App, регистрируется в `App.OnStartup`
-рядом с `ITextSource`). Отсутствие — сломанный бутстраппер: падение на
-старте честнее работы вполсилы. **Необязательные** читаются `TryGet<T>()`,
+рядом с `ITextSource`), `IToolLocator`, `PathClaims`. Отсутствие — сломанный бутстраппер: падение на
+старте честнее работы вполсилы. Обязательный читается `Get` в поле
+конструктора, где экземпляр создаётся после бутстрапа (`MainViewModel`:
+`_volumes`, `_imageMetadata`); на вызов — в статических местах и где
+экземпляр старше регистрации (`FolderPictures`); `AsyncIcon` — статическим
+полем при первом обращении (аудит 2026-11-18, Т4). Исключение —
+`IProcessRunner` в обработчике падения (`App.xaml.cs`): `TryGet`, он
+работает и до бутстрапа. Core-сервис в локатор не ходит: вид тома у
+`FileOperationService` — параметром конструктора (Т5). **Необязательные** читаются `TryGet<T>()`,
 у каждого внятный ответ «нет»; примеры:
 
 | Сервис | Чего не будет |

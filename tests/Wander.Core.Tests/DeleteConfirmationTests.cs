@@ -23,6 +23,9 @@ public class DeleteConfirmationTests {
         ["RecycleUnavailableNoBin"] = "У этого диска нет корзины.",
         ["RecycleUnavailableRestRecycled"] = "Остальные {0} — уже в корзине.",
         ["ConfirmDeleteReadOnly"] = "Только для чтения: {0}",
+        ["ConfirmDeleteReadOnlyInside"] = "Только для чтения внутри папок: {0}",
+        ["ConfirmDeleteReadOnlyInsideSome"] = "Только для чтения внутри папок: {0} — пометка снимется",
+        ["ConfirmDeleteReadOnlyNone"] = "нет",
         ["ConfirmDeleteTotal"] = "Всего: {0}",
         ["ConfirmDeleteTotalCounting"] = "Всего: {0} — считается",
         ["ConfirmDeleteInside"] = "Внутри: {0}",
@@ -206,6 +209,48 @@ public class DeleteConfirmationTests {
         Assert.True(question.Rows[0].IsReadOnly);
         Assert.False(question.Rows[1].IsReadOnly);
         Assert.Null(Ask(fs, File(fs, "d.txt", 1)).ReadOnlyLine);
+    }
+
+    [Fact]
+    public async Task Permanent_ReadOnlyInsideTheFolders_IsCounted_AndTheLineStaysThroughTheCount() {
+        // Decision of 2026-11-24: the "yes" covers the read-only files inside,
+        // and the question says how many. The line is there from the start -
+        // the window does not jump when the count comes in.
+        var fs = Disk();
+        var folder = Dir(fs, "repo");
+        fs.Directories.Add(@"C:\x\repo\objects");
+        fs.Files[@"C:\x\repo\objects\1"] = new byte[1];
+        fs.Files[@"C:\x\repo\objects\2"] = new byte[1];
+        fs.Files[@"C:\x\repo\notes.txt"] = new byte[1];
+        fs.ReadOnly.Add(@"C:\x\repo\objects\1");
+        fs.ReadOnly.Add(@"C:\x\repo\objects\2");
+        var question = Ask(fs, DeleteQuestionKind.Permanent, folder, File(fs, "a.txt", 1));
+
+        Assert.Equal("Только для чтения внутри папок: считается", question.ReadOnlyInsideLine);
+
+        await question.CountAsync(_ => { }, CancellationToken.None);
+
+        Assert.Equal(2, question.ReadOnlyInside);
+        Assert.Equal("Только для чтения внутри папок: 2 — пометка снимется", question.ReadOnlyInsideLine);
+    }
+
+    [Fact]
+    public async Task Permanent_NothingReadOnlyInside_SaysNone() {
+        var fs = Disk();
+        var question = Ask(fs, DeleteQuestionKind.Permanent, Dir(fs, "export"));
+
+        await question.CountAsync(_ => { }, CancellationToken.None);
+
+        Assert.Equal("Только для чтения внутри папок: нет", question.ReadOnlyInsideLine);
+    }
+
+    [Fact]
+    public void ReadOnlyInside_IsNotAsked_ForTheBin_NorWithoutFolders() {
+        var fs = Disk();
+
+        Assert.Null(Ask(fs, DeleteQuestionKind.Recycle, Dir(fs, "a")).ReadOnlyInsideLine);
+        Assert.Null(Ask(fs, DeleteQuestionKind.Permanent, File(fs, "b.txt", 1)).ReadOnlyInsideLine);
+        Assert.NotNull(Ask(fs, DeleteQuestionKind.Refused, Dir(fs, "c")).ReadOnlyInsideLine);
     }
 
     [Fact]

@@ -663,6 +663,15 @@
   <data name="ConfirmDeleteReadOnly" xml:space="preserve">
     <value>Read-only: {0} — the flag is cleared and they go with the rest.</value>
   </data>
+  <data name="ConfirmDeleteReadOnlyInside" xml:space="preserve">
+    <value>Read-only inside the folders: {0}</value>
+  </data>
+  <data name="ConfirmDeleteReadOnlyInsideSome" xml:space="preserve">
+    <value>Read-only inside the folders: {0:N0} — the flag is cleared and they go with the rest.</value>
+  </data>
+  <data name="ConfirmDeleteReadOnlyNone" xml:space="preserve">
+    <value>none</value>
+  </data>
   <data name="CannotPasteTitle" xml:space="preserve">
     <value>Can't paste</value>
   </data>
@@ -961,10 +970,10 @@
     <value>No Recycle Bin</value>
   </data>
   <data name="ReplaceForGoodNoBin" xml:space="preserve">
-    <value>This drive has no Recycle Bin: the files being replaced will be deleted for good, starting with “{0}”. The answer holds for the whole operation.</value>
+    <value>This drive has no Recycle Bin: the files being replaced will be deleted for good, read-only ones included, starting with “{0}”. The answer holds for the whole operation.</value>
   </data>
   <data name="ReplaceForGoodTooLong" xml:space="preserve">
-    <value>The path is too long for the Recycle Bin: the files being replaced will be deleted for good, starting with “{0}”. The answer holds for the whole operation.</value>
+    <value>The path is too long for the Recycle Bin: the files being replaced will be deleted for good, read-only ones included, starting with “{0}”. The answer holds for the whole operation.</value>
   </data>
   <data name="ReplaceForGoodAction" xml:space="preserve">
     <value>Replace for good</value>
@@ -1418,6 +1427,9 @@
   </data>
   <data name="PreviewLinkBroken" xml:space="preserve">
     <value>Target not found: the shortcut leads nowhere</value>
+  </data>
+  <data name="PreviewLinkOnNetwork" xml:space="preserve">
+    <value>The shortcut points to the network: the pane does not go there</value>
   </data>
   <data name="PreviewVolumeUsage" xml:space="preserve">
     <value>{0} of {1} used</value>

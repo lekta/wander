@@ -29,6 +29,9 @@ public sealed record FolderStats(
 
     /// <summary>The folder itself could not be read - access denied, gone: the zeros say nothing about what is in it.</summary>
     public bool IsUnreadable { get; init; }
+
+    /// <summary>Files marked read-only, at any depth - what a delete for good clears the mark of (the delete question says how many).</summary>
+    public int ReadOnlyFiles { get; init; }
 }
 
 
@@ -111,6 +114,7 @@ public static class FolderStatistics {
         int files = 0;
         int folders = 0;
         long total = 0;
+        int readOnly = 0;
         bool truncated = false;
         bool unreadable = false;
         var byExtension = new Dictionary<string, (int Count, long Size)>(StringComparer.OrdinalIgnoreCase);
@@ -176,6 +180,9 @@ public static class FolderStatistics {
                 }
 
                 files++;
+                if (child.IsReadOnly) {
+                    readOnly++;
+                }
                 long size = child.Size ?? 0;
                 total += size;
                 if (top >= 0) {
@@ -211,6 +218,7 @@ public static class FolderStatistics {
         return new FolderStats(
             files, folders, total, TopTypes(byExtension, maxTypes), subfolders, tops.Count - subfolders.Count, truncated) {
             IsUnreadable = unreadable,
+            ReadOnlyFiles = readOnly,
         };
     }
 

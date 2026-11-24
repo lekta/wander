@@ -1408,7 +1408,7 @@ public partial class FileListView : UserControl {
         }
 
         // The name back, after a result's path took its place.
-        cell.SetCurrentValue(ToolTipProperty, entry.Name);
+        cell.SetCurrentValue(ToolTipProperty, entry.ShownName);
         if (ListVisuals.FindDescendant<TextBlock>(cell, "NameLabel") is { } label && !TrimmedToolTip.IsCut(label)) {
             e.Handled = true;
         }
@@ -1431,7 +1431,7 @@ public partial class FileListView : UserControl {
             return false;
         }
 
-        cell.SetCurrentValue(ToolTipProperty, ResultPath.Relative(root, entry.FullPath));
+        cell.SetCurrentValue(ToolTipProperty, NameShown.Of(ResultPath.Relative(root, entry.FullPath)));
 
         return true;
     }

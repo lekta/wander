@@ -203,7 +203,7 @@ internal sealed class FolderPictures {
         }
 
         int cards = FolderPicture.Cards(size, look.Grid);
-        var companions = ServiceLocator.TryGet<CompanionResolver>() ?? CompanionResolver.Default;
+        var companions = ServiceLocator.Get<CompanionResolver>();
 
         // Not on a far drive: every subfolder is a walk over the wire, and
         // none of them was opened.
@@ -256,7 +256,9 @@ internal sealed class FolderPictures {
     /// <summary>The folder's <c>desktop.ini</c> gives it an icon of its own.</summary>
     private static bool SetsIcon(string folder) {
         try {
-            return DesktopIni.SetsIcon(File.ReadAllBytes(Path.Combine(folder, DesktopIni.FileName)));
+            using var file = File.OpenRead(Path.Combine(folder, DesktopIni.FileName));
+
+            return DesktopIni.SetsIcon(DesktopIni.Head(file));
         } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
             return false;
         }
@@ -274,7 +276,7 @@ internal sealed class FolderPictures {
         string root = Path.GetPathRoot(folder) ?? "";
 
         return root.Length > 0 && _farRoots.GetOrAdd(root, r =>
-            ServiceLocator.TryGet<IVolumeInfoProvider>()?.KindOf(r) is VolumeKind.Network or VolumeKind.Removable or VolumeKind.Optical);
+            ServiceLocator.Get<IVolumeInfoProvider>().KindOf(r) is VolumeKind.Network or VolumeKind.Removable or VolumeKind.Optical);
     }
 
     /// <summary>

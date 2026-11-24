@@ -48,7 +48,7 @@ public sealed class InteractiveConflictResolver : IConflictResolver {
         string why = refusal.Reason == RecycleUnavailableReason.PathTooLong ? Strings.ReplaceForGoodTooLong : Strings.ReplaceForGoodNoBin;
 
         return new ChoiceRequest(
-            DialogKind.ReplaceForGood, Strings.ReplaceForGoodTitle, string.Format(why, name),
+            DialogKind.ReplaceForGood, Strings.ReplaceForGoodTitle, string.Format(why, NameShown.Of(name)),
             new[] { Strings.ReplaceForGoodAction }, ArmDelay: TimeSpan.FromMilliseconds(500));
     }
 }

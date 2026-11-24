@@ -904,7 +904,7 @@ public class BatchExecutorTests {
         Assert.Empty(bin.CallLog);                          // bin untouched
         Assert.Contains($"DeleteFile:{RootA}", fs.CallLog);
         Assert.Contains($"DeleteFile:{RootB}", fs.CallLog);
-        Assert.Contains($"DeleteDirectory:{RootDir}:True", fs.CallLog);
+        Assert.Contains($"DeleteTreeForGood:{RootDir}", fs.CallLog);
         Assert.Equal(1, undo.Depth);
         Assert.Equal("Rename to 'x'", undo.NextDescription);
     }
@@ -924,6 +924,58 @@ public class BatchExecutorTests {
         Assert.Equal(DeleteStatus.Failed, Assert.Single(results).Status);
         Assert.Equal(1, undo.Depth);
         Assert.Equal("Move 'stayed.txt'", undo.NextDescription);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Permanent_FolderWithReadOnlyInside_GoesWhole() {
+        // The "yes" to the folder is a "yes" to the read-only files in it
+        // (decision of 2026-11-24): it does not stay half-deleted (F3).
+        var (batch, fs, _, _, _) = Setup();
+        fs.Directories.Add(RootDir);
+        fs.Directories.Add(@"C:\dir\sub");
+        fs.Files[@"C:\dir\sub\ro.txt"] = new byte[] { 1 };
+        fs.ReadOnly.Add(@"C:\dir\sub\ro.txt");
+
+        var results = await batch.DeleteManyAsync(new[] { RootDir }, permanent: true, default);
+
+        Assert.Equal(DeleteStatus.Ok, Assert.Single(results).Status);
+        Assert.False(fs.DirectoryExists(RootDir));
+        Assert.False(fs.FileExists(@"C:\dir\sub\ro.txt"));
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Permanent_OnAnUnpluggedVolume_Fails_NotAlreadyGone() {
+        var (batch, fs, _, _, _) = Setup();
+        fs.UnpluggedRoots.Add(@"E:\");
+
+        var results = await batch.DeleteManyAsync(new[] { @"E:\a.txt" }, permanent: true, default);
+
+        Assert.Equal(DeleteStatus.Failed, Assert.Single(results).Status);
+        Assert.IsType<FileNotFoundException>(results[0].Error);
+    }
+
+    [Theory]
+    [InlineData(@"\\nas\photos", @"\\nas\photos\a.jpg", false)]
+    [InlineData(@"\\nas\photos", @"\\nas\other\a.jpg", true)]
+    [InlineData(@"E:\", @"\\?\C:\long\a.jpg", true)]               // a long path's root is "\\?\C:"
+    public async Task DeleteManyAsync_Permanent_OnAShare_IsAlreadyGone_OnlyWhileTheShareAnswers(string dropped, string path, bool skipped) {
+        var (batch, fs, _, _, _) = Setup();
+        fs.UnpluggedRoots.Add(dropped);
+
+        var results = await batch.DeleteManyAsync(new[] { path }, permanent: true, default);
+
+        Assert.Equal(skipped ? DeleteStatus.Skipped : DeleteStatus.Failed, Assert.Single(results).Status);
+    }
+
+    [Fact]
+    public async Task DeleteManyAsync_Recycle_OnAnUnpluggedVolume_Fails_NotAlreadyGone() {
+        var (batch, fs, bin, _, _) = Setup();
+        fs.UnpluggedRoots.Add(@"E:\");
+        bin.GoneBeforeTheRun.Add(@"E:\a.txt");
+
+        var results = await batch.DeleteManyAsync(new[] { @"E:\a.txt" }, permanent: false, default);
+
+        Assert.Equal(DeleteStatus.Failed, Assert.Single(results).Status);
     }
 
 
@@ -1630,7 +1682,7 @@ public class BatchExecutorTests {
         var undo = new UndoService();
         var tracker = new OperationTracker(TimeSpan.Zero);
         var ops = new FileOperationService(
-            fs, new FakeRecycleBin(fs), undo, tracker, NullLogger.Instance,
+            fs, new FakeRecycleBin(fs), undo, tracker, NullLogger.Instance, _ => VolumeKind.Fixed,
             new HeldPaths(new PathClaims(), newWait: () => new BusyWait(_ => { })));
         fs.Directories.Add(@"C:\src\shoot");
         fs.Directories.Add(@"E:\dst");

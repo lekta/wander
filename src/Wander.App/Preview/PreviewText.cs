@@ -210,10 +210,13 @@ internal static class PreviewText {
     /// FB2 — goes through here, so both look like the same application.
     /// Both schemes are in the stylesheet: the pane tells the browser which
     /// one the window is in (<c>PreferredColorScheme</c>), and the dark one
-    /// takes the dark theme's surface and text.
+    /// takes the dark theme's surface and text. No script runs in it: a
+    /// Markdown file may carry raw HTML, <c>&lt;script&gt;</c> included
+    /// (audit 2026-11-18, V2); the policy is in the head, where a second one
+    /// from the body could not loosen it. Pictures and raw HTML stay.
     /// </summary>
     public static string WrapHtml(string body, string extraCss = "") {
-        return $@"<!doctype html><html><head><meta charset='utf-8'><style>
+        return $@"<!doctype html><html><head><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=""script-src 'none'""><style>
             :root {{ color-scheme: light dark; }}
             body {{ font-family: 'Segoe UI', sans-serif; font-size: 13px; padding: 10px; color: #222; }}
             pre, code {{ font-family: Consolas, monospace; background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
