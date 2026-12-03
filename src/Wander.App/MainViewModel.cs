@@ -3975,6 +3975,7 @@ public sealed class MainViewModel : ObservableObject {
         using (PerfLog.Measure("ui.restore")) {
             PostLanding(before, ListingReason.Results, ArrivalDecision.None);
         }
+        Preview.RefreshResults();
     }
 
     /// <summary>
@@ -4543,6 +4544,7 @@ public sealed class MainViewModel : ObservableObject {
                         Refresh();
                     }
                 }
+                Preview.RefreshResults();
                 break;
 
             case nameof(ContentSearchController.FilterText):

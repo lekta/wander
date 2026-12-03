@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Wander: вложенное папки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.w{--chrome:#F3F3F3;--pane:#F8F8F8;--content:#FFFFFF;--sep:#DDDDDD;--text:#000000;--muted:#555555;--dim:#6E6E6E;--hover:#E5F3FB;--sel:#CCE8FF;--selb:#AFD9F2;--input:#FFFFFF;--inputb:#ABADB3;--ctlhover:#E5E5E5;--status:#F1EDED;--accent:#0067C0;--headline:#E5E5E5;--track:#E6E6E6;--wave:#9BB7D4;--tab:#EDEDED}
+.w.dark{--chrome:#202020;--pane:#1C1C1C;--content:#191919;--sep:#3A3A3A;--text:#F0F0F0;--muted:#BDBDBD;--dim:#999999;--hover:#2A2D30;--sel:#1E3F5C;--selb:#2F5D85;--input:#2B2B2B;--inputb:#5C5C5C;--ctlhover:#333333;--status:#202020;--accent:#60B0F0;--headline:#3A3A3A;--track:#2E2E2E;--wave:#4F6F92;--tab:#262626}
+.w{width:1180px;height:720px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--chrome);color:var(--text);font:12px "Segoe UI",system-ui,sans-serif;border:1px solid var(--sep);overflow:hidden}
+.w button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bar{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--sep)}
+.addr{flex:1;height:26px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--input);border:1px solid var(--inputb);color:var(--muted)}
+.body{flex:1;min-height:0;display:flex}
+.list{flex:1;min-width:0;background:var(--content);display:flex;flex-direction:column;border-right:1px solid var(--sep)}
+.th{height:24px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) 110px 90px;align-items:center;color:var(--muted);border-bottom:1px solid var(--headline)}
+.th span{padding:0 8px}
+.w .row{height:24px;display:grid;grid-template-columns:minmax(0,1fr) 110px 90px;align-items:center;border:1px solid transparent;box-sizing:border-box;width:100%}
+.w .row:hover{background:var(--hover)}
+.w .row.sel{background:var(--sel);border-color:var(--selb)}
+.row span{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm{display:flex;align-items:center;gap:6px}
+.fold{color:#C99A2E}
+.dim{color:var(--dim)}
+.pane{flex:none;background:var(--content);display:flex;flex-direction:column;min-height:0}
+.head{height:48px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--headline)}
+.head b{font-size:14px;font-weight:600}
+.area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;position:relative}
+.area.top{align-items:flex-start;justify-content:flex-start}
+.noframe{flex:1;min-height:0;display:flex;flex-direction:column}
+.frame{flex:1;min-height:0;margin:8px;display:flex;flex-direction:column;border:1px solid var(--sep);border-radius:6px;background:var(--tab)}
+.tabh{height:26px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;color:var(--muted)}
+.tabh b{color:var(--text);font-weight:600}
+.frame .area{background:var(--content);border-radius:0 0 5px 5px}
+.foot{height:64px;flex:none;border-top:1px solid var(--sep);padding:8px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;background:var(--content)}
+.foot .t{font-weight:600;display:flex;align-items:center;gap:6px}
+.tile{border-radius:2px;position:relative;overflow:hidden}
+.more{display:flex;align-items:center;justify-content:center;background:var(--track);color:var(--muted);font-weight:600;border-radius:2px}
+.dur{position:absolute;right:4px;bottom:3px;padding:0 4px;border-radius:2px;background:rgba(0,0,0,.6);color:#fff;font-size:10px}
+.playv{position:absolute;left:50%;top:50%;width:0;height:0;margin:-8px 0 0 -5px;border-left:12px solid rgba(255,255,255,.85);border-top:8px solid transparent;border-bottom:8px solid transparent}
+.tracks{width:100%;display:flex;flex-direction:column;gap:6px}
+.trk{display:grid;grid-template-columns:24px minmax(0,190px) minmax(0,1fr) 40px;align-items:center;gap:8px;height:34px}
+.w .pb{width:24px;height:24px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.w .pb:hover{background:var(--ctlhover)}
+.wave{height:28px;display:flex;align-items:center;gap:1px;overflow:hidden}
+.wave i{display:block;width:3px;flex:none;background:var(--wave);border-radius:1px}
+.trk.on .wave i{background:var(--accent)}
+.trk .tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.census{width:100%;max-width:460px}
+.census h4{margin:10px 0 6px;font-size:12px;font-weight:600}
+.cl{display:grid;grid-template-columns:minmax(0,1fr) 70px 70px;gap:4px;padding:2px 4px}
+.cl .bw{grid-column:1 / 4;height:3px;background:var(--track);border-radius:2px}
+.cl .bw i{display:block;height:3px;background:var(--accent);border-radius:2px}
+.status{height:22px;flex:none;display:flex;align-items:center;padding:0 8px;background:var(--status);border-top:1px solid var(--sep);color:var(--muted)}
+.big{border-radius:2px}
+</style>
+</helmet>
+<div class="w {{theme}}">
+<div class="bar">
+<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"></path></svg>
+<div class="addr"><svg class="ic fold" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"></path></svg>D:\Фото и музыка</div>
+</div>
+<div class="body">
+<div class="list">
+<div class="th"><span>Имя</span><span>Вложено</span><span>Тип</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<button class="{{r.cls}}" onClick="{{r.pick}}" aria-label="{{r.name}}">
+<span class="nm"><svg class="ic fold" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"></path></svg>{{r.name}}</span>
+<span class="dim">{{r.inside}}</span>
+<span class="dim">Папка</span>
+</button>
+</sc-for>
+</div>
+
+<div class="pane" style="width: {{paneW}}px">
+<sc-if value="{{isHead}}" hint-placeholder-val="{{ true }}">
+<div class="head">
+<svg class="ic fold" viewBox="0 0 16 16" aria-hidden="true" style="width: 20px; height: 20px"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"></path></svg>
+<b>{{f.name}}</b>
+<span class="dim">{{f.headline}}</span>
+<span class="dim" style="margin-left: auto">Изменена 21.11.2026 14:08</span>
+</div>
+</sc-if>
+
+<div class="{{frameCls}}">
+<sc-if value="{{isFrame}}" hint-placeholder-val="{{ false }}">
+<div class="tabh"><svg class="ic fold" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"></path></svg><b>{{f.name}}</b><span>{{f.headline}}</span></div>
+</sc-if>
+<div class="{{areaCls}}">
+
+<sc-if value="{{view.isSingle}}" hint-placeholder-val="{{ false }}">
+<div class="big" style="width: {{view.w}}px; height: {{view.h}}px; background: {{view.bg}}" role="img" aria-label="cover.jpg"></div>
+</sc-if>
+
+<sc-if value="{{view.isAudio}}" hint-placeholder-val="{{ false }}">
+<div class="tracks">
+<sc-for list="{{view.tracks}}" as="t" hint-placeholder-count="9">
+<div class="{{t.cls}}">
+<button class="pb" onClick="{{t.toggle}}" aria-label="Играть {{t.name}}">
+<sc-if value="{{t.idle}}" hint-placeholder-val="{{ true }}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor"></path></svg></sc-if>
+<sc-if value="{{t.playing}}" hint-placeholder-val="{{ false }}"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9"></path></svg></sc-if>
+</button>
+<span class="tn">{{t.name}}</span>
+<div class="wave" aria-hidden="true"><sc-for list="{{t.bars}}" as="b" hint-placeholder-count="40"><i style="height: {{b}}px"></i></sc-for></div>
+<span class="dim">{{t.dur}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{view.isTiles}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat({{view.cols}}, {{view.s}}px); gap: 4px">
+<sc-for list="{{view.tiles}}" as="t" hint-placeholder-count="36">
+<div class="tile" style="width: {{t.w}}px; height: {{t.h}}px; background: {{t.bg}}">
+<sc-if value="{{t.isVideo}}" hint-placeholder-val="{{ false }}"><span class="playv"></span><span class="dur">{{t.dur}}</span></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{view.hasMore}}" hint-placeholder-val="{{ false }}">
+<div class="more" style="width: {{view.s}}px; height: {{view.moreH}}px; font-size: 20px" title="{{view.moreHint}}">…</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{view.isCensus}}" hint-placeholder-val="{{ false }}">
+<div class="census">
+<sc-if value="{{view.showTitle}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 14px; font-weight: 600">{{view.title}}</div>
+<div class="dim" style="margin-top: 4px">{{view.headline}}</div>
+</sc-if>
+<h4>Что внутри</h4>
+<sc-for list="{{view.types}}" as="c" hint-placeholder-count="3">
+<div class="cl"><span>{{c.name}}</span><span class="dim">{{c.n}}</span><span class="dim">{{c.size}}</span><div class="bw"><i style="width: {{c.pct}}%"></i></div></div>
+</sc-for>
+<sc-if value="{{view.hasSubs}}" hint-placeholder-val="{{ false }}">
+<h4>Папки</h4>
+<sc-for list="{{view.subs}}" as="c" hint-placeholder-count="3">
+<div class="cl"><span>{{c.name}}</span><span class="dim">{{c.n}}</span><span class="dim">{{c.size}}</span><div class="bw"><i style="width: {{c.pct}}%"></i></div></div>
+</sc-for>
+</sc-if>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+<sc-if value="{{showFoot}}" hint-placeholder-val="{{ false }}">
+<div class="foot">
+<sc-if value="{{isFooter}}" hint-placeholder-val="{{ false }}">
+<div class="t"><svg class="ic fold" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"></path></svg>Папка «{{f.name}}»</div>
+<div class="dim">{{f.headline}}</div>
+<div class="dim">{{f.note}}</div>
+</sc-if>
+<sc-if value="{{notFooter}}" hint-placeholder-val="{{ true }}">
+<div class="t">{{f.name}}</div>
+<div class="dim">Изменена 21.11.2026 14:08</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+<div class="status">Выбрано: 1 папка</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"marker":{"editor":"enum","options":["head","footer","frame"],"default":"head","section":"Вид"},"dark":{"editor":"boolean","default":false,"section":"Вид"},"paneW":{"editor":"range","min":380,"max":720,"step":10,"default":600,"unit":"px","section":"Вид"},"minTile":{"editor":"int","min":40,"max":140,"default":64,"section":"Плитка"},"overflow":{"editor":"enum","options":["best","census"],"default":"best","section":"Плитка"},"bestCount":{"editor":"int","min":4,"max":40,"default":12,"section":"Плитка"},"footer":{"editor":"boolean","default":false,"section":"Вид"},"videoTiles":{"editor":"boolean","default":true,"section":"Плитка"},"$preview":{"width":1180,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'trip', playing: -1 };
+  }
+
+  renderVals() {
+    const marker = this.props.marker ?? 'head';
+    const dark = this.props.dark ?? false;
+    const paneW = this.props.paneW ?? 600;
+    const minTile = this.props.minTile ?? 64;
+    const overflow = this.props.overflow ?? 'best';
+    const bestCount = this.props.bestCount ?? 12;
+    const showFoot = marker === 'footer' || (this.props.footer ?? false);
+    const videoTiles = this.props.videoTiles ?? true;
+
+    const folders = [
+      { id: 'cover', name: 'Обложка', kind: 'single', count: 1, headline: '1 файл – 2,4 МБ', note: 'cover.jpg' },
+      { id: 'album', name: 'Альбом 1998', kind: 'audio', count: 9, headline: '9 файлов – 86 МБ', note: 'mp3' },
+      { id: 'trip', name: 'Поездка', kind: 'pics', count: 36, headline: '36 файлов – 214 МБ', note: 'jpg' },
+      { id: 'shoot', name: 'Съёмка 11-20', kind: 'pics', count: 120, headline: '120 файлов – 3,6 ГБ', note: 'cr3' },
+      { id: 'sprites', name: 'Sprites', kind: 'pics', count: 24, sidecars: true, headline: '48 файлов – 3,1 МБ', note: 'png' },
+      { id: 'clips', name: 'Ролики', kind: 'video', count: 5, headline: '5 файлов – 1,2 ГБ', note: 'mp4' },
+      { id: 'models', name: 'Модели', kind: 'models', count: 7, headline: '7 файлов – 40 МБ', note: 'fbx, obj' },
+      { id: 'proj', name: 'Проект', kind: 'other', count: 214, headline: '214 файлов, 31 папка – 18 МБ', note: 'вперемешку' },
+    ];
+    const f = folders.find(x => x.id === this.state.sel) ?? folders[2];
+
+    // Content box the pane has for the folder's inside.
+    const W = paneW - 16 - (marker === 'frame' ? 18 : 0);
+    const H = 658 - (showFoot ? 64 : 0) - 16 - (marker === 'head' ? 48 : 0) - (marker === 'frame' ? 44 : 0);
+    const gap = 4;
+    const best = (n, ratio) => {
+      let s = 0, cols = 1;
+      for (let c = 1; c <= n; c++) {
+        const rows = Math.ceil(n / c);
+        const byW = (W - (c - 1) * gap) / c;
+        const byH = ((H - (rows - 1) * gap) / rows) / ratio;
+        const t = Math.min(byW, byH);
+        if (t > s) { s = t; cols = c; }
+      }
+      return { s: Math.floor(s), cols };
+    };
+    const hue = (i, base) => (base + i * 37) % 360;
+    const tilesOf = (n, s, base, extra) => Array.from({ length: n }, (_, i) => ({
+      w: s, h: Math.round(s * (extra.ratio ?? 1)),
+      bg: extra.model
+        ? 'radial-gradient(circle at ' + (35 + (i * 13) % 30) + '% 38%, #E2DED8 0, #A8A39C 28%, #6E6A64 46%, transparent 47%), linear-gradient(#3A3D42, #26282C)'
+        : 'linear-gradient(135deg, hsl(' + hue(i, base) + ' 38% 62%), hsl(' + ((hue(i, base) + 40) % 360) + ' 32% 38%))',
+      dur: extra.durs ? extra.durs[i % extra.durs.length] : '',
+      isVideo: !!extra.durs,
+    }));
+
+    let view;
+    if (f.kind === 'single') {
+      view = { mode: 'single', w: Math.min(W, 520), h: Math.min(H, 390), bg: 'linear-gradient(160deg, hsl(200 45% 70%), hsl(28 50% 45%))' };
+    } else if (f.kind === 'audio') {
+      const names = ['Intro', 'Северный ветер', 'Пыль дорог', 'Утро', 'Без названия', 'Город', 'Шторм', 'Тишина', 'Outro'];
+      const durs = ['1:12', '4:05', '3:48', '5:20', '2:57', '4:41', '6:02', '3:15', '1:40'];
+      view = {
+        mode: 'audio',
+        tracks: names.map((n, i) => ({
+          name: (i + 1) + '. ' + n + '.mp3', dur: durs[i],
+          cls: this.state.playing === i ? 'trk on' : 'trk',
+          playing: this.state.playing === i, idle: this.state.playing !== i,
+          bars: Array.from({ length: 70 }, (_, k) => 4 + Math.round(22 * Math.abs(Math.sin((k + 1) * (i + 2) * 0.37) * Math.cos(k * 0.11 + i)))),
+          toggle: () => this.setState({ playing: this.state.playing === i ? -1 : i }),
+        })),
+      };
+    } else if (f.kind === 'pics' || f.kind === 'models' || (f.kind === 'video' && videoTiles)) {
+      const ratio = f.kind === 'video' ? 9 / 16 : 1;
+      const b = best(f.count, ratio);
+      const extra = f.kind === 'video' ? { ratio, durs: ['0:42', '12:07', '3:33', '1:05', '27:40'] } : { model: f.kind === 'models' };
+      if (b.s >= minTile) {
+        view = { mode: 'tiles', cols: b.cols, s: b.s, tiles: tilesOf(f.count, b.s, f.id.length * 40, extra), hasMore: false };
+      } else if (overflow === 'best') {
+        // Not all of them: the best rated, read on the pool, and "..." for the rest.
+        const shown = Math.min(bestCount, f.count) - 1;
+        const bb = best(shown + 1, ratio);
+        view = { mode: 'tiles', cols: bb.cols, s: bb.s, tiles: tilesOf(shown, bb.s, f.id.length * 40, extra), hasMore: true, moreHint: 'Показаны ' + shown + ' лучших по оценке из ' + f.count, moreH: Math.round(bb.s * ratio) };
+      } else {
+        view = null;
+      }
+    }
+    if (!view) {
+      const types = {
+        shoot: [['cr3', '120 шт.', '3,6 ГБ', 100]],
+        clips: [['mp4', '5 шт.', '1,2 ГБ', 100]],
+        models: [['fbx', '4 шт.', '31 МБ', 100], ['obj', '3 шт.', '9 МБ', 29]],
+        proj: [['cs', '160 шт.', '11 МБ', 100], ['png', '30 шт.', '5 МБ', 45], ['json', '20 шт.', '2 МБ', 18], ['md', '4 шт.', '40 КБ', 1]],
+      }[f.id] ?? [];
+      const subs = f.id === 'proj' ? [['src', '170 шт.', '13 МБ', 100], ['assets', '30 шт.', '5 МБ', 38], ['docs', '4 шт.', '40 КБ', 1]] : [];
+      const line = a => ({ name: a[0], n: a[1], size: a[2], pct: a[3] });
+      view = { mode: 'census', title: f.name, headline: f.headline, types: types.map(line), subs: subs.map(line), hasSubs: subs.length > 0 };
+    }
+
+    view.isSingle = view.mode === 'single';
+    view.isAudio = view.mode === 'audio';
+    view.isTiles = view.mode === 'tiles';
+    view.isCensus = view.mode === 'census';
+    view.showTitle = marker === 'footer';
+
+    return {
+      theme: dark ? 'dark' : '',
+      showFoot,
+      paneW,
+      f,
+      view,
+      areaCls: view.isTiles || view.isCensus || view.isAudio ? 'area top' : 'area',
+      isHead: marker === 'head',
+      isFrame: marker === 'frame',
+      frameCls: marker === 'frame' ? 'frame' : 'noframe',
+      isFooter: marker === 'footer',
+      notFooter: marker !== 'footer',
+      rows: folders.map(x => ({
+        name: x.name,
+        inside: x.headline.split(' – ')[0],
+        cls: x.id === f.id ? 'row sel' : 'row',
+        pick: () => this.setState({ sel: x.id, playing: -1 }),
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

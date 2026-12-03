@@ -185,6 +185,41 @@ public class FbxReaderTests {
     }
 
 
+    [Fact]
+    public void Text_ConcavePolygon_LeavesItsCutOutEmpty() {
+        // A plate with a notch, as a muzzle's half around the bore
+        // (2026-11-27): fanned from its first corner, triangles covered the
+        // notch and flickered against the faces behind it.
+        const string text = "; FBX 7.4.0 project file\n" +
+            "FBXHeaderExtension:  {\n  FBXVersion: 7400\n}\n" +
+            "Objects:  {\n" +
+            "  Geometry: 100, \"Geometry::Plate\", \"Mesh\" {\n" +
+            "    Vertices: *24 {\n      a: 0,0,0,3,0,0,3,2,0,2,2,0,2,1,0,1,1,0,1,2,0,0,2,0\n    }\n" +
+            "    PolygonVertexIndex: *8 {\n      a: 0,1,2,3,4,5,6,-8\n    }\n" +
+            "  }\n" +
+            "  Model: 200, \"Model::Plate\", \"Mesh\" {\n  }\n" +
+            "}\n" +
+            "Connections:  {\n  C: \"OO\",100,200\n  C: \"OO\",200,0\n}\n";
+
+        var mesh = MeshFile.Read(Temp("notch.fbx", Encoding.ASCII.GetBytes(text)))!;
+
+        Assert.Equal(6, mesh.TriangleCount);
+        float area = 0;
+        foreach (int[] t in mesh.Parts.SelectMany(p => p.Indices.Chunk(3))) {
+            float ax = mesh.Positions[t[0] * 3], ay = mesh.Positions[t[0] * 3 + 1];
+            float bx = mesh.Positions[t[1] * 3], by = mesh.Positions[t[1] * 3 + 1];
+            float cx = mesh.Positions[t[2] * 3], cy = mesh.Positions[t[2] * 3 + 1];
+            float signedArea = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2;
+            // The polygon's own winding: counter-clockwise, seen from +Z.
+            Assert.True(signedArea > 0);
+            area += signedArea;
+            float mx = (ax + bx + cx) / 3, my = (ay + by + cy) / 3;
+            Assert.False(mx > 1 && mx < 2 && my > 1, $"a triangle in the notch at ({mx}, {my})");
+        }
+        Assert.Equal(5, area, 3);
+    }
+
+
     private static (float, float, float) Corner(MeshData mesh, float x, float y, float z) {
         return (x, y, z);
     }

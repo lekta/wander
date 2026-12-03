@@ -111,6 +111,24 @@ public static partial class Strings {
     /// <summary>Папка пуста</summary>
     public static string PreviewFolderEmpty => Get(nameof(PreviewFolderEmpty));
 
+    /// <summary>Найдено в {0}</summary>
+    public static string PreviewResultsTitle => Get(nameof(PreviewResultsTitle));
+
+    /// <summary>Ничего не найдено</summary>
+    public static string PreviewResultsEmpty => Get(nameof(PreviewResultsEmpty));
+
+    /// <summary>{0:N0} файлов – {1}</summary>
+    public static string PreviewInsideHeadline => Get(nameof(PreviewInsideHeadline));
+
+    /// <summary>1 файл – {0}</summary>
+    public static string PreviewInsideHeadlineOne => Get(nameof(PreviewInsideHeadlineOne));
+
+    /// <summary>Показаны {0:N0} лучших по оценке из {1:N0}</summary>
+    public static string PreviewInsideMore => Get(nameof(PreviewInsideMore));
+
+    /// <summary>…</summary>
+    public static string PreviewInsideMoreMark => Get(nameof(PreviewInsideMoreMark));
+
     /// <summary>Архив: {0:N0} файлов, {1:N0} папок - {2}</summary>
     public static string PreviewArchiveHeadline => Get(nameof(PreviewArchiveHeadline));
 

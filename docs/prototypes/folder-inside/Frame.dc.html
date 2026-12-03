@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Wander: вложенное в рамке папки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<dc-import name="Main" marker="frame" dark="{{dark}}" pane-w="{{paneW}}" min-tile="{{minTile}}" overflow="{{overflow}}" video-tiles="{{videoTiles}}" hint-size="1180px,720px"></dc-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"paneW":{"editor":"range","min":380,"max":720,"step":10,"default":600,"unit":"px"},"minTile":{"editor":"int","min":40,"max":140,"default":64},"overflow":{"editor":"enum","options":["best","census"],"default":"best"},"videoTiles":{"editor":"boolean","default":true},"$preview":{"width":1180,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      dark: this.props.dark ?? false,
+      paneW: this.props.paneW ?? 600,
+      minTile: this.props.minTile ?? 64,
+      overflow: this.props.overflow ?? 'best',
+      videoTiles: this.props.videoTiles ?? true,
+    };
+  }
+}
+</script>
+</body>
+</html>

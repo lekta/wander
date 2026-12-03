@@ -218,6 +218,18 @@ public sealed class PreviewController : ObservableObject {
     private string? _currentFolderPath;
     private string _currentFolderName = "";
     private string? _censusFolder;
+    // The census on show is the search's results', not a folder's (ShowResultsCensus).
+    private bool _showingResults;
+    private bool _insideShown;
+    // The sound stack on show is a folder's, not a selection's (StackInsideSounds).
+    private bool _insideSounds;
+    private bool _isInsideLoading;
+    private string? _insideFolderPath;
+    private string _insideTitle = "";
+    private string _insideHeadline = "";
+    private string _insideDate = "";
+    private string _insideMoreHint = "";
+    private string _folderEmptyText = Strings.PreviewFolderEmpty;
     private string _folderHeadline = "";
     private string _folderTitle = "";
     private string _folderNote = "";
@@ -1326,6 +1338,12 @@ public sealed class PreviewController : ObservableObject {
 
     public bool HasFolderNote => _folderNote.Length > 0;
 
+    /// <summary>What an empty census says: the folder is empty, or the search found nothing.</summary>
+    public string FolderEmptyText {
+        get => _folderEmptyText;
+        private set => SetField(ref _folderEmptyText, value);
+    }
+
     /// <summary>Biggest file types first, with a bar proportional to their share.</summary>
     public ObservableCollection<CensusRow> FolderTypes { get; } = new();
 
@@ -1836,6 +1854,12 @@ public sealed class PreviewController : ObservableObject {
     /// what is shown.
     /// </summary>
     public void SetSounds(IReadOnlyList<FileSystemEntry>? sounds) {
+        // A selected folder's own sounds are the pane's (StackInsideSounds):
+        // the list's "no sounds selected" is not about them.
+        if (sounds is null && _insideSounds) {
+            return;
+        }
+        _insideSounds = false;
         if (sounds is null && Sounds is null) {
             return;
         }
@@ -1854,7 +1878,12 @@ public sealed class PreviewController : ObservableObject {
         var cts = new CancellationTokenSource();
         _soundsCts = cts;
         var paths = sounds.Select(e => e.FullPath).ToList();
-        _ = Task.Run(() => paths.Select(ReadLength).ToList(), cts.Token).ContinueWith(read => {
+        // The token checked per file: a stack walked away from stops reading its headers.
+        _ = Task.Run(() => paths.Select(p => {
+            cts.Token.ThrowIfCancellationRequested();
+
+            return ReadLength(p);
+        }).ToList(), cts.Token).ContinueWith(read => {
             if (cts.IsCancellationRequested || read.Status != TaskStatus.RanToCompletion) {
                 return;
             }
@@ -2061,6 +2090,8 @@ public sealed class PreviewController : ObservableObject {
             && _primary is { Kind: EntryKind.File } next
             && PreviewRouter.Route(next.FullPath) is PreviewRoute.Image;
         string? loadingFor = _primary?.FullPath;
+        _showingResults = false;
+        FolderEmptyText = Strings.PreviewFolderEmpty;
         ClearPreviewContent(keepImage: pictureToPicture);
         _pictureFactsStale = pictureToPicture;
         // Decided up front, not cleared with the content: from one SVG to the
@@ -2084,11 +2115,22 @@ public sealed class PreviewController : ObservableObject {
         // from its own directory, any other archive gets the shell's
         // listing of the folder - the same one an archive file gets when it
         // is selected from outside (LoadArchiveAsync).
+        string? insideFile = null;
         if (_primary is null || _primary.Kind != EntryKind.File) {
+            // Nothing selected among search results: what was found, not the
+            // folder the search started in.
+            if (_primary is null && ResultsRoot?.Invoke() is { } resultsRoot) {
+                ResetInside();
+                IsLoading = false;
+                ShowResultsCensus(resultsRoot);
+
+                return;
+            }
             string? folder = _primary?.Kind == EntryKind.Directory && _primary.OriginalLocation is null
                 ? _primary.FullPath
                 : _primary is null ? _currentFolderPath : null;
             if (folder is not null && Archives.Contains(folder)) {
+                ResetInside();
                 IsLoading = true;
                 try {
                     await LoadArchiveAsync(folder, ct);
@@ -2108,7 +2150,33 @@ public sealed class PreviewController : ObservableObject {
             if (folder is not null && ServiceLocator.TryGet<IShellNamespace>() is { } shell && shell.IsShellPath(folder)) {
                 folder = null;
             }
-            if (folder is not null) {
+            if (folder is null) {
+                ResetInside();
+                Kind = PreviewKind.None;
+                IsLoading = false;
+                return;
+            }
+
+            // A selected folder shown by what it holds (FolderInside): its
+            // tiles here; its one file or its sounds through the file's way
+            // below, under the folder's head.
+            if (_primary is { Kind: EntryKind.Directory } && await ReadInsideAsync(folder, ct) is { } inside) {
+                if (ct.IsCancellationRequested) {
+                    return;
+                }
+                if (inside.Kind == FolderInsideKind.Tiles) {
+                    IsLoading = false;
+                    await ShowInsideTilesAsync(folder, inside, ct);
+                    return;
+                }
+                ShowInsideHead(folder, inside);
+                StackInsideSounds(inside.Kind == FolderInsideKind.Sounds ? inside.Files : null);
+                insideFile = inside.Files[0].FullPath;
+            } else {
+                if (ct.IsCancellationRequested) {
+                    return;
+                }
+                ResetInside();
                 // A slow load this selection overtook never lowers its
                 // veil (it was cancelled), and the census has a spinner of
                 // its own.
@@ -2116,15 +2184,13 @@ public sealed class PreviewController : ObservableObject {
                 await ShowFolderCensusAsync(folder, ct);
                 return;
             }
-
-            Kind = PreviewKind.None;
-            IsLoading = false;
-            return;
+        } else {
+            ResetInside();
         }
 
         bool finished = false;
         RaiseVeilWhenSlowAsync().Forget(Log.Current, "RaiseVeilWhenSlow");
-        string path = _primary.FullPath;
+        string path = insideFile ?? _primary.FullPath;
         try {
 
             // A file inside an archive has no bytes anyone but the shell
@@ -4282,6 +4348,210 @@ public sealed class PreviewController : ObservableObject {
         }
 
         ShowCensus(stats, FormatHeadline(stats.Files, stats.Folders, stats.TotalSize), folder, typesFilter: true);
+    }
+
+
+    /// <summary>
+    /// The search's rows came or went with nothing selected: the summary of
+    /// them is counted again in place, or the pane goes back to the folder.
+    /// </summary>
+    public void RefreshResults() {
+        if (!_isVisible || _primary is not null) {
+            return;
+        }
+        if (_showingResults && ResultsRoot?.Invoke() is { } root) {
+            ShowResultsCensus(root);
+
+            return;
+        }
+        if (_showingResults || ResultsRoot?.Invoke() is not null) {
+            SchedulePreviewUpdate();
+        }
+    }
+
+    /// <summary>The census of the search's results (<see cref="ResultsCensus"/>): in memory, at most a few thousand rows.</summary>
+    private void ShowResultsCensus(string root) {
+        var stats = ResultsCensus.Of(Listing?.Invoke() ?? Array.Empty<FileSystemEntry>(), root);
+        _censusFolder = null;
+        _showingResults = true;
+        FolderTitle = string.Format(Strings.PreviewResultsTitle, CensusTitle(root));
+        FolderEmptyText = Strings.PreviewResultsEmpty;
+        FolderNote = "";
+        ClearCensusRows();
+        SetVolume(null);
+        Kind = PreviewKind.Folder;
+        Raise(nameof(ShowsHelperSwitches));
+        ShowCensus(stats, FormatHeadline(stats.Files, stats.Folders, stats.TotalSize), root, typesFilter: false);
+    }
+
+    // --- A folder by what it holds (FolderInside) ------------------------
+
+    /// <summary>True while the pane shows a selected folder's inside under the folder's head (decision 2026-11-27).</summary>
+    public bool IsInsideShown {
+        get => _insideShown;
+        private set {
+            if (SetField(ref _insideShown, value)) {
+                Raise(nameof(FooterShown));
+            }
+        }
+    }
+
+    /// <summary>The footer, unless the folder's head says it all: name, count, weight, time.</summary>
+    public bool FooterShown => ShowFooter && !_insideShown;
+
+    /// <summary>The folder whose inside is shown: its icon in the head.</summary>
+    public string? InsideFolderPath {
+        get => _insideFolderPath;
+        private set => SetField(ref _insideFolderPath, value);
+    }
+
+    public string InsideTitle {
+        get => _insideTitle;
+        private set => SetField(ref _insideTitle, NameShown.Of(value));
+    }
+
+    /// <summary>"36 files - 214 MB".</summary>
+    public string InsideHeadline {
+        get => _insideHeadline;
+        private set => SetField(ref _insideHeadline, value);
+    }
+
+    public string InsideDate {
+        get => _insideDate;
+        private set => SetField(ref _insideDate, value);
+    }
+
+    /// <summary>The tiles wait for the ratings their best are chosen by.</summary>
+    public bool IsInsideLoading {
+        get => _isInsideLoading;
+        private set => SetField(ref _isInsideLoading, value);
+    }
+
+    /// <summary>Every tile, in name order: shown when all of them fit (<see cref="InsideTiles.Lay"/>).</summary>
+    public IReadOnlyList<string> InsideTilesAll { get; private set; } = Array.Empty<string>();
+
+    /// <summary>The best rated, for when they do not all fit; "..." follows them.</summary>
+    public IReadOnlyList<string> InsideTilesBest { get; private set; } = Array.Empty<string>();
+
+    /// <summary>What "..." says under the mouse: how many of how many are shown.</summary>
+    public string InsideMoreHint {
+        get => _insideMoreHint;
+        private set => SetField(ref _insideMoreHint, value);
+    }
+
+    /// <summary>A tile clicked: into the folder, with its file under the caret.</summary>
+    public void ChooseInsideTile(string path) {
+        RevealRequested?.Invoke(this, path);
+    }
+
+    /// <summary>
+    /// The folder's first level, companions folded into their files, and
+    /// what it amounts to; null for the census - a drive's root, a folder on
+    /// a device, one that cannot be read.
+    /// </summary>
+    private static async Task<FolderInside?> ReadInsideAsync(string folder, CancellationToken ct) {
+        if (Containers.Inside(folder) || ServiceLocator.Get<IVolumeInfoProvider>().IsVolumeRoot(folder)) {
+            return null;
+        }
+
+        try {
+            var inside = await Task.Run(() => {
+                var children = ServiceLocator.Get<IFileSystem>().Enumerate(folder, ct: ct);
+                if (ServiceLocator.TryGet<CompanionResolver>() is { } companions) {
+                    children = companions.Collapse(children);
+                }
+
+                return FolderInside.Of(children);
+            }, ct);
+
+            return inside.Kind == FolderInsideKind.None ? null : inside;
+        } catch (OperationCanceledException) {
+            return null;
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+    }
+
+    private void ShowInsideHead(string folder, FolderInside inside) {
+        InsideFolderPath = folder;
+        InsideTitle = CensusTitle(folder);
+        long size = inside.Files.Sum(f => f.Size ?? 0);
+        InsideHeadline = inside.Files.Count == 1
+            ? string.Format(Strings.PreviewInsideHeadlineOne, SizeFormatter.Format(size))
+            : string.Format(Strings.PreviewInsideHeadline, inside.Files.Count, SizeFormatter.Format(size));
+        InsideDate = _primary is { } shown ? TimeFormat.FromUtc(shown.ModifiedUtc) : "";
+        IsInsideShown = true;
+    }
+
+    /// <summary>The folder's sounds as a stack, the way selected ones are (<see cref="SetSounds"/>); null takes a stack of a folder's away.</summary>
+    private void StackInsideSounds(IReadOnlyList<FileSystemEntry>? sounds) {
+        if (sounds is null) {
+            if (_insideSounds) {
+                _insideSounds = false;
+                SetSounds(null);
+            }
+
+            return;
+        }
+
+        _insideSounds = false;
+        SetSounds(sounds);
+        _insideSounds = true;
+    }
+
+    /// <summary>Nothing of a folder's inside on show: its head, its sounds and its tiles go.</summary>
+    private void ResetInside() {
+        StackInsideSounds(null);
+        IsInsideShown = false;
+        IsInsideLoading = false;
+        if (InsideTilesAll.Count > 0 || InsideTilesBest.Count > 0) {
+            InsideTilesAll = Array.Empty<string>();
+            InsideTilesBest = Array.Empty<string>();
+            Raise(nameof(InsideTilesAll));
+            Raise(nameof(InsideTilesBest));
+        }
+    }
+
+    /// <summary>
+    /// A folder of pictures, clips or models as tiles. When there are more
+    /// than the best places, the best are chosen by their stars, read on the
+    /// pool first; the tiles come up once, with them (no reshuffle).
+    /// </summary>
+    private async Task ShowInsideTilesAsync(string folder, FolderInside inside, CancellationToken ct) {
+        StackInsideSounds(null);
+        ShowInsideHead(folder, inside);
+        Kind = PreviewKind.Tiles;
+        var files = inside.Files;
+        var best = files;
+        if (files.Count >= FolderInside.BestSlots) {
+            // Not the last folder's tiles under the spinner.
+            InsideTilesAll = Array.Empty<string>();
+            InsideTilesBest = Array.Empty<string>();
+            Raise(nameof(InsideTilesAll));
+            Raise(nameof(InsideTilesBest));
+            IsInsideLoading = true;
+            var metadata = _companionMetadata;
+            try {
+                var ranks = await Task.Run(() => files.Take(FolderInside.MaxRated).Select(f => {
+                    ct.ThrowIfCancellationRequested();
+
+                    return metadata?.ReadRatingFor(f)?.Rank;
+                }).ToArray(), ct);
+                best = FolderInside.Best(files, ranks);
+            } catch (OperationCanceledException) {
+                return;
+            }
+            if (ct.IsCancellationRequested) {
+                return;
+            }
+            IsInsideLoading = false;
+        }
+
+        InsideMoreHint = string.Format(Strings.PreviewInsideMore, best.Count, files.Count);
+        InsideTilesAll = files.Select(f => f.FullPath).ToArray();
+        InsideTilesBest = best.Select(f => f.FullPath).ToArray();
+        Raise(nameof(InsideTilesAll));
+        Raise(nameof(InsideTilesBest));
     }
 
 

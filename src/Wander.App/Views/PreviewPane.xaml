@@ -692,8 +692,36 @@
                     <ColumnDefinition x:Name="SecondColumn" Width="0"/>
                 </Grid.ColumnDefinitions>
 
+                <!--
+                    A selected folder shown by what it holds (FolderInside):
+                    its head over the content says it is the folder's
+                    inside, not the files themselves (decision 2026-11-27),
+                    and carries what the footer would - so the footer goes.
+                -->
+                <DockPanel x:Name="PaneBody" Grid.Row="0">
+                <Border DockPanel.Dock="Top"
+                        Background="{Binding ContentPalette.Background}"
+                        Visibility="{Binding IsInsideShown, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <DockPanel Margin="12,8,12,7">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding InsideDate}"
+                                       Style="{StaticResource PaneDim}" FontSize="11"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            <controls:AsyncIcon DockPanel.Dock="Left" IconPath="{Binding InsideFolderPath}" IconSize="Normal"
+                                                Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding InsideTitle}"
+                                       Style="{StaticResource PaneText}" FontSize="14" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding InsideHeadline}" Style="{StaticResource PaneDim}"
+                                       Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <Rectangle Height="1" Opacity="0.35"
+                                   Fill="{Binding DataContext.ContentPalette.Dim, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Content area -->
-                <Grid x:Name="ContentArea" Grid.Row="0" SizeChanged="ContentArea_SizeChanged"
+                <Grid x:Name="ContentArea" SizeChanged="ContentArea_SizeChanged"
                       ScrollViewer.ScrollChanged="ContentArea_ScrollChanged"
                       MouseMove="ContentArea_MouseMove" MouseLeave="ContentArea_MouseLeave">
                     <!--
@@ -716,7 +744,7 @@
                         not a dark page.
                     -->
                     <Border Background="{Binding ContentPalette.Background}"
-                            Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Image|Gif|Audio|Folder|Archive|Executable|None|Unsupported}"/>
+                            Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Image|Gif|Audio|Folder|Tiles|Archive|Executable|None|Unsupported}"/>
                     <!--
                         Image preview. The fitted image stays in ImgFit; a
                         transparent canvas overlays it for the FastStone-style
@@ -1345,6 +1373,53 @@
                                   DefaultBackgroundColor="White"/>
 
                     <!--
+                        A folder's pictures, clips or models as tiles
+                        (FolderInside): all of them when they fit, else the
+                        best rated and "..." (InsideTiles.Lay, laid in
+                        LayInsideTiles). A click goes into the folder with
+                        that file under the caret.
+                    -->
+                    <Grid x:Name="InsideTilesHost" Margin="8"
+                          Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Tiles}"
+                          SizeChanged="InsideTilesHost_SizeChanged">
+                        <controls:Spinner Width="20" Height="20" StrokeThickness="2"
+                                          Stroke="{DynamicResource AccentStroke}"
+                                          Visibility="{Binding IsInsideLoading, Converter={StaticResource BoolToVisibility}}"/>
+                        <ItemsControl x:Name="InsideTilesList" HorizontalAlignment="Left" VerticalAlignment="Top" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="{Binding Size}" Height="{Binding Size}" Margin="0,0,4,4">
+                                        <Button Click="InsideTile_Click" Cursor="Hand" ToolTip="{Binding Hint}"
+                                                Focusable="False" Background="Transparent" BorderThickness="0" Padding="0"
+                                                Visibility="{Binding IsMore, Converter={StaticResource InverseBoolToVisibility}}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <ContentPresenter/>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <controls:AsyncIcon IconPath="{Binding Path}" IconSize="Large" Stretch="Uniform"
+                                                                RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Button>
+                                        <Border ToolTip="{Binding Hint}"
+                                                Background="{Binding DataContext.ContentPalette.Dim, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Opacity="0.25"
+                                                Visibility="{Binding IsMore, Converter={StaticResource BoolToVisibility}}"/>
+                                        <TextBlock Text="{x:Static res:Strings.PreviewInsideMoreMark}" Style="{StaticResource PaneText}"
+                                                   FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="{Binding IsMore, Converter={StaticResource BoolToVisibility}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+
+                    <!--
                         Folder census (B2). Shown when the selection is a
                         folder, or when nothing is selected: "what is in
                         here and what is eating the space" is the question
@@ -1449,7 +1524,7 @@
                                            Visibility="{Binding IsCensusLoading, Converter={StaticResource InverseBoolToVisibility}}"/>
 
                                 <!-- Empty folder: say so instead of leaving a blank panel. -->
-                                <TextBlock Text="{x:Static res:Strings.PreviewFolderEmpty}">
+                                <TextBlock Text="{Binding FolderEmptyText}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource PaneDim}">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -1852,6 +1927,7 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                </DockPanel>
 
                 <!--
                     The other half of a split: under the content or beside
@@ -1864,7 +1940,7 @@
                 <Border Grid.Row="2" Grid.ColumnSpan="2"
                         BorderBrush="{DynamicResource Separator}" BorderThickness="0,1,0,0"
                         Padding="8,6" Background="{DynamicResource ChromeBackground}"
-                        Visibility="{Binding ShowFooter, Converter={StaticResource BoolToVisibility}}">
+                        Visibility="{Binding FooterShown, Converter={StaticResource BoolToVisibility}}">
                     <!--
                         The file's details on the left, the chart of levels
                         on the right (RAWHELPERS): taller than a line, inside

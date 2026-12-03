@@ -51,6 +51,9 @@ public partial class PreviewPane : UserControl {
     // keyboard when it comes (TakeKeyboard).
     private bool _keyboardWanted;
 
+    // How the folder's tiles were last laid (LayInsideTiles).
+    private (bool All, int Columns, double Size) _insideLaid;
+
     public PreviewPane() {
         InitializeComponent();
         TrackShape.StartRequested += TrackShape_StartRequested;
@@ -297,7 +300,7 @@ public partial class PreviewPane : UserControl {
     /// (SplitOrientation).
     /// </summary>
     public Size PairArea() {
-        var grid = (Grid)ContentArea.Parent;
+        var grid = (Grid)PaneBody.Parent;
         double footer = grid.RowDefinitions[2].ActualHeight;
 
         return new Size(grid.ActualWidth, Math.Max(0, grid.ActualHeight - footer));
@@ -399,6 +402,49 @@ public partial class PreviewPane : UserControl {
             (ContentArea.ActualHeight - margin.Top - margin.Bottom) * dpi.DpiScaleY);
     }
 
+    private void InsideTilesHost_SizeChanged(object sender, SizeChangedEventArgs e) {
+        LayInsideTiles();
+    }
+
+    /// <summary>
+    /// The folder's tiles in the room they have: all of them, or the best
+    /// and "..." (<see cref="InsideTiles.Lay"/>). Laid again only when the
+    /// answer changes - a resize by a pixel keeps the pictures as they are.
+    /// </summary>
+    private void LayInsideTiles() {
+        if (DataContext is not PreviewController controller || controller.InsideTilesAll is not { Count: > 0 } all) {
+            InsideTilesList.ItemsSource = null;
+            _insideLaid = default;
+
+            return;
+        }
+        double width = InsideTilesHost.ActualWidth, height = InsideTilesHost.ActualHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+
+        // Each tile carries the gap after it, the last one's too.
+        var lay = InsideTiles.Lay(all.Count, width + InsideTiles.Gap, height + InsideTiles.Gap);
+        if (lay == _insideLaid) {
+            return;
+        }
+        _insideLaid = lay;
+
+        var shown = lay.All ? all : controller.InsideTilesBest;
+        var tiles = shown.Select(path => new InsideTile(path, lay.Size, Path.GetFileName(path), false)).ToList();
+        if (shown.Count < all.Count) {
+            tiles.Add(new InsideTile(null, lay.Size, controller.InsideMoreHint, true));
+        }
+        InsideTilesList.Width = lay.Columns * (lay.Size + InsideTiles.Gap);
+        InsideTilesList.ItemsSource = tiles;
+    }
+
+    private void InsideTile_Click(object sender, RoutedEventArgs e) {
+        if (DataContext is PreviewController controller && (sender as FrameworkElement)?.DataContext is InsideTile { Path: { } path }) {
+            controller.ChooseInsideTile(path);
+        }
+    }
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) {
         if (e.OldValue is PreviewController old) {
             old.PropertyChanged -= OnPreviewPropertyChanged;
@@ -439,6 +485,12 @@ public partial class PreviewPane : UserControl {
         Justification = "A PropertyChanged handler is void by contract. It runs on the dispatcher, so an exception lands in App.HookCrashLogging (DispatcherUnhandledException): logged and offered as a report, not fatal.")]
     private async void OnPreviewPropertyChanged(object? sender, PropertyChangedEventArgs e) {
         switch (e.PropertyName) {
+            case nameof(PreviewController.InsideTilesAll):
+            case nameof(PreviewController.InsideTilesBest):
+                _insideLaid = default;
+                LayInsideTiles();
+                break;
+
             case nameof(PreviewController.Text):
                 ForgetMatches();
                 break;

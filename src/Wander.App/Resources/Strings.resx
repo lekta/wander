@@ -210,6 +210,30 @@
   <data name="PreviewFolderEmpty" xml:space="preserve">
     <value>Папка пуста</value>
   </data>
+  <data name="PreviewResultsTitle" xml:space="preserve">
+    <value>Найдено в {0}</value>
+    <comment>Заголовок сводки результатов поиска в панели просмотра, ничего не выделено; {0} — папка поиска</comment>
+  </data>
+  <data name="PreviewResultsEmpty" xml:space="preserve">
+    <value>Ничего не найдено</value>
+    <comment>Сводка результатов поиска: результатов нет</comment>
+  </data>
+  <data name="PreviewInsideHeadline" xml:space="preserve">
+    <value>{0:N0} файлов – {1}</value>
+    <comment>Шапка папки над её вложенным в панели просмотра: {0} — файлов, {1} — вес</comment>
+  </data>
+  <data name="PreviewInsideHeadlineOne" xml:space="preserve">
+    <value>1 файл – {0}</value>
+    <comment>Шапка папки с одним файлом: {0} — вес</comment>
+  </data>
+  <data name="PreviewInsideMore" xml:space="preserve">
+    <value>Показаны {0:N0} лучших по оценке из {1:N0}</value>
+    <comment>Подсказка плитки «…»: не все файлы папки влезли</comment>
+  </data>
+  <data name="PreviewInsideMoreMark" xml:space="preserve">
+    <value>…</value>
+    <comment>Последняя плитка папки: показано не всё</comment>
+  </data>
   <data name="PreviewCopyGuid" xml:space="preserve">
     <value>Скопировать GUID</value>
   </data>

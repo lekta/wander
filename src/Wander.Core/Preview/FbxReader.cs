@@ -9,8 +9,8 @@ namespace Wander.Core.Preview;
 /// parents. A model's place is FBX's own formula - translation, rotation
 /// offset and pivot, pre-rotation, rotation in its Euler order,
 /// post-rotation, scaling offset and pivot, scaling - and the geometric
-/// transform under it, which children do not inherit. Polygons are fanned
-/// into triangles; colour is the diffuse of the material each polygon
+/// transform under it, which children do not inherit. Polygons are cut
+/// into triangles (<see cref="PolygonTriangles"/>); colour is the diffuse of the material each polygon
 /// names (<c>LayerElementMaterial</c>), picture - the <c>Texture</c> wired
 /// to the material's <c>DiffuseColor</c> ("OP"), its <c>Video</c>'s
 /// embedded bytes or the file it names (<see cref="MeshFile.FindTexture"/>),
@@ -293,6 +293,9 @@ internal static class FbxReader {
         private readonly List<float> _uvs = new();
         private readonly List<int> _plain = new();
         private readonly Dictionary<Look, List<int>> _looks = new();
+        // One polygon's corners and its triangles, reused polygon to polygon.
+        private readonly List<Vector3> _shape = new();
+        private readonly List<int> _cut = new();
         private int _triangles;
 
 
@@ -358,8 +361,24 @@ internal static class FbxReader {
                 var list = look.Color is null && look.Texture is null
                     ? _plain
                     : _looks.TryGetValue(look, out var found) ? found : _looks[look] = new List<int>();
-                for (int k = 2; k < polygon.Count; k++) {
-                    int a = polygon[0], b = polygon[k - 1], d = polygon[k];
+                // A corner past the points drops the triangles it is in; the
+                // rest of such a polygon is fanned, there is no shape to go by.
+                _cut.Clear();
+                if (polygon.Count > 3 && !polygon.Contains(-1)) {
+                    _shape.Clear();
+                    foreach (int vertex in polygon) {
+                        _shape.Add(new Vector3(_positions[vertex * 3], _positions[vertex * 3 + 1], _positions[vertex * 3 + 2]));
+                    }
+                    PolygonTriangles.Cut(_shape, _cut);
+                } else {
+                    for (int k = 2; k < polygon.Count; k++) {
+                        _cut.Add(0);
+                        _cut.Add(k - 1);
+                        _cut.Add(k);
+                    }
+                }
+                for (int t = 0; t + 2 < _cut.Count; t += 3) {
+                    int a = polygon[_cut[t]], b = polygon[_cut[t + 1]], d = polygon[_cut[t + 2]];
                     if (a < 0 || b < 0 || d < 0) {
                         continue;
                     }

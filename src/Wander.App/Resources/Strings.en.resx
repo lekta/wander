@@ -180,6 +180,30 @@
   <data name="PreviewFolderEmpty" xml:space="preserve">
     <value>This folder is empty</value>
   </data>
+  <data name="PreviewResultsTitle" xml:space="preserve">
+    <value>Found in {0}</value>
+    <comment>Search results summary title in the preview, nothing selected; {0} is the folder searched</comment>
+  </data>
+  <data name="PreviewResultsEmpty" xml:space="preserve">
+    <value>Nothing found</value>
+    <comment>Search results summary: no results</comment>
+  </data>
+  <data name="PreviewInsideHeadline" xml:space="preserve">
+    <value>{0:N0} files – {1}</value>
+    <comment>Folder head over its contents in the preview: {0} files, {1} size</comment>
+  </data>
+  <data name="PreviewInsideHeadlineOne" xml:space="preserve">
+    <value>1 file – {0}</value>
+    <comment>Folder head, one file: {0} size</comment>
+  </data>
+  <data name="PreviewInsideMore" xml:space="preserve">
+    <value>The {0:N0} best rated of {1:N0} shown</value>
+    <comment>Tooltip of the "…" tile: not all of the folder fits</comment>
+  </data>
+  <data name="PreviewInsideMoreMark" xml:space="preserve">
+    <value>…</value>
+    <comment>Last tile of a folder: not all shown</comment>
+  </data>
   <data name="PreviewCopyGuid" xml:space="preserve">
     <value>Copy GUID</value>
   </data>
