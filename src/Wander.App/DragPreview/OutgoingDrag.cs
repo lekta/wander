@@ -32,6 +32,9 @@ namespace Wander.App.DragPreview;
 /// </para>
 /// </summary>
 public sealed class OutgoingDrag {
+    /// <summary>What a drag off a device carries instead of files: a format only Wander knows.</summary>
+    private const string DeviceDragFormat = "Wander.DeviceDrag";
+
     private readonly DropTargetController _drops;
     private readonly Action _clearBookmarkTarget;
 
@@ -108,11 +111,19 @@ public sealed class OutgoingDrag {
             // reads the file list and is not handed an icon.png.meta it can
             // only refuse. Our own drop side finds the sidecars on disk
             // again (GroupPathsWithCompanions) and needs nothing more.
-            bool fromArchive = payload.Any(Containers.Inside);
-            var shell = fromArchive ? ShellPayload(payload)
+            //
+            // Off a phone or a camera nothing goes out at all: the shell's
+            // object over a big folder there takes minutes to build, on this
+            // thread (FILEOPS, decision 2026-12-06). The drag carries a
+            // format nobody else reads, and lands only in Wander, by
+            // InFlightPaths.
+            bool fromDevice = payload.Any(DevicePath.Is);
+            bool fromArchive = !fromDevice && payload.Any(Containers.Inside);
+            var shell = fromDevice ? new DataObject(DeviceDragFormat, string.Empty)
+                : fromArchive ? ShellPayload(payload)
                 : payload.Length > paths.Length ? ShellPayload(payload, fileList: paths)
                 : null;
-            bool withoutFileList = fromArchive && shell is not null;
+            bool withoutFileList = fromDevice || (fromArchive && shell is not null);
             var data = shell ?? new DataObject(DataFormats.FileDrop, payload);
             var effects = withoutFileList
                 ? DragDropEffects.Copy

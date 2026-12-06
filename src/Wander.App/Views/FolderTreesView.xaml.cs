@@ -1135,7 +1135,7 @@ public partial class FolderTreesView : UserControl {
     /// </summary>
     private void AddDroppedBookmarks(DragEventArgs e) {
         // The drag's own paths where its data cannot say them - a folder of
-        // a phone travels as the shell's object (PayloadPaths).
+        // a phone travels under a format of Wander's own (PayloadPaths).
         if (DropTargetController.PayloadPaths(e.Data) is not { } paths) {
             return;
         }

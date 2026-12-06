@@ -77,6 +77,17 @@ public interface ISystemClipboard {
     bool SetShellObject(object dataObject);
 
     /// <summary>
+    /// Puts <paramref name="paths"/> on the clipboard under Wander's own
+    /// format and nothing else: other programs find nothing to paste, and
+    /// <see cref="GetFiles"/> - here or in another Wander - reads them back
+    /// as its paths. For files on a phone or a camera, which no file list
+    /// can name and whose shell object takes minutes to build (decision
+    /// 2026-12-06).
+    /// </summary>
+    /// <returns>False if the clipboard could not be written.</returns>
+    bool SetOwnPaths(IReadOnlyList<string> paths);
+
+    /// <summary>
     /// What the clipboard holds right now, or <c>null</c> when it could not
     /// be read at all. The distinction matters: an unreadable clipboard must
     /// leave Wander's own copy/cut state alone, while a readable one that

@@ -115,11 +115,10 @@ public sealed class WindowsShellNamespace : IShellNamespace {
 
     public object? CreateDataObject(IReadOnlyList<string> paths, IReadOnlyList<string>? fileList = null) {
         if (paths.Count > 0 && DevicePath.Is(paths[0])) {
-            // The shell's own names for them: whoever takes the drop - Explorer,
-            // a photo editor - asks the shell for the bytes.
-            var shellPaths = paths.Select(p => _devices?.ShellPathOf(p)).ToList();
-
-            return shellPaths.Any(p => p is null) ? null : ShellDataObject.Create(shellPaths!, _logger);
+            // None: the shell finds a file on a device by its display name,
+            // which lists the folder through MTP - minutes for a camera roll,
+            // on the caller's thread (decision 2026-12-06).
+            return null;
         }
 
         return ShellDataObject.Create(paths, _logger, fileList);

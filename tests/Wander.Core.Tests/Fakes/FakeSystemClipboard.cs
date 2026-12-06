@@ -65,6 +65,20 @@ internal sealed class FakeSystemClipboard : ISystemClipboard {
         return true;
     }
 
+    /// <summary>Wander's own format: the paths read back, as the real clipboard reads them.</summary>
+    public bool SetOwnPaths(IReadOnlyList<string> paths) {
+        CallLog.Add($"SetOwn:{string.Join(";", paths)}");
+        if (Fails) {
+            LastError = "busy";
+            return false;
+        }
+
+        LastError = null;
+        Content = new ClipboardFiles(paths.ToList(), false, HasAnything: true);
+
+        return true;
+    }
+
     public ClipboardFiles? GetFiles() {
         CallLog.Add("Get");
         if (Fails) {

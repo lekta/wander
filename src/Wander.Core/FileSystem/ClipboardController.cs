@@ -102,6 +102,15 @@ public sealed class ClipboardController {
     }
 
     /// <summary>
+    /// A copy only Wander can paste: the paths go out under its own format
+    /// (<see cref="ISystemClipboard.SetOwnPaths"/>), and other programs
+    /// find nothing. For files on a phone or a camera.
+    /// </summary>
+    public void CopyWithinWander(IEnumerable<string> paths) {
+        Capture(paths, isCut: false, ownOnly: true);
+    }
+
+    /// <summary>
     /// Capture paths for a future move-paste. Same shape as <see cref="Copy"/>
     /// but flips <see cref="IsCut"/>. After a successful paste the caller is
     /// expected to call <see cref="Clear"/> so a re-paste doesn't re-cut the
@@ -234,7 +243,7 @@ public sealed class ClipboardController {
     }
 
 
-    private void Capture(IEnumerable<string> paths, bool isCut, object? systemObject = null) {
+    private void Capture(IEnumerable<string> paths, bool isCut, object? systemObject = null, bool ownOnly = false) {
         _paths = paths?.ToList() ?? new List<string>();
         IsCut = isCut;
         LastSystemIssue = null;
@@ -245,8 +254,8 @@ public sealed class ClipboardController {
         HasAnything = _paths.Count > 0;
 
         if (_system is not null && _paths.Count > 0) {
-            bool shared = systemObject is null
-                ? _system.SetFiles(_paths, isCut)
+            bool shared = ownOnly ? _system.SetOwnPaths(_paths)
+                : systemObject is null ? _system.SetFiles(_paths, isCut)
                 : _system.SetShellObject(systemObject);
             if (shared) {
                 _sharedShellObject = systemObject is not null;

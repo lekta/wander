@@ -339,6 +339,21 @@ public class ClipboardControllerTests {
     }
 
     [Fact]
+    public void CopyWithinWander_SendsOwnFormatOnly_AndSurvivesSync() {
+        var system = new FakeSystemClipboard();
+        var clip = new ClipboardController(system);
+        string photo = @"device:Phone\Storage\DCIM\a.jpg";
+
+        clip.CopyWithinWander(new[] { photo });
+
+        Assert.Equal(new[] { $"SetOwn:{photo}" }, system.CallLog);
+        Assert.False(clip.SyncFromSystem());
+        Assert.Equal(new[] { photo }, clip.Paths);
+        Assert.False(clip.IsCut);
+        Assert.Null(clip.LastSystemIssue);
+    }
+
+    [Fact]
     public void Sync_FiresChanged_SoPasteCanRefresh() {
         var system = new FakeSystemClipboard {
             Content = new ClipboardFiles(new[] { FileC }, IsCut: false),

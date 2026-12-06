@@ -615,6 +615,15 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
   Объект выбирает `MainViewModel` и передаёт в `ClipboardController.Copy`
   — обратная зависимость `Core/FileSystem` → `Core/Shell` дала бы цикл;
   свой список путей остаётся для вставки внутри Wander (`_sharedShellObject`).
+  **С устройства наружу — ничего** (решение человека 2026-12-06):
+  шелл находит файл устройства только по display name, а это листинг
+  папки через MTP на UI-потоке (393 файла из Camera в 7644 — зависание
+  на минуты). Перетаскивание несёт свой формат `Wander.DeviceDrag`
+  (только `Copy`, пути — `InFlightPaths`), `Ctrl+C` —
+  `ClipboardController.CopyWithinWander` → `ISystemClipboard.SetOwnPaths`
+  (формат `Wander.Paths`, пути построчно; `GetFiles` читает их назад, в
+  том числе в другом Wander); `CreateDataObject` для пути устройства —
+  `null`. Наружу — PLAN «Первым делом», Y4c.
 - **Панель просмотра и миниатюры внутри архива** — PREVIEW («Маршруты»,
   «Миниатюры мимо шелла»).
 - **Телефон и камера** (Y4). Путь —

@@ -148,6 +148,31 @@ public sealed class WindowsClipboard : ISystemClipboard {
     }
 
 
+    public bool SetOwnPaths(IReadOnlyList<string> paths) {
+        if (paths.Count == 0) {
+            return true;
+        }
+
+        return WithClipboard(nameof(SetOwnPaths), () => {
+            uint format = RegisterClipboardFormat(OwnPathsFormat);
+            if (format == 0 || !EmptyClipboard()) {
+                return false;
+            }
+
+            IntPtr text = BuildUnicode(string.Join('\n', paths));
+            if (text == IntPtr.Zero) {
+                return false;
+            }
+            if (SetClipboardData(format, text) == IntPtr.Zero) {
+                GlobalFree(text);
+                return false;
+            }
+
+            return true;
+        });
+    }
+
+
     public ClipboardFiles? GetFiles() {
         ClipboardFiles? result = null;
 
@@ -166,7 +191,11 @@ public sealed class WindowsClipboard : ISystemClipboard {
             if (!IsClipboardFormatAvailable(CF_HDROP)) {
                 // Text, a bitmap, or an attachment that only exists inside
                 // the other application — either way, no paths to paste.
-                result = new ClipboardFiles(Array.Empty<string>(), false, virtualFiles, text, image, anything);
+                // Unless they are Wander's own, off a device (SetOwnPaths).
+                IReadOnlyList<string> own = ReadGlobal(RegisterClipboardFormat(OwnPathsFormat)) is { } bytes
+                    ? UnicodeUntilNull(bytes).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    : Array.Empty<string>();
+                result = new ClipboardFiles(own, false, virtualFiles, text, image, anything);
                 return true;
             }
 
@@ -431,6 +460,30 @@ public sealed class WindowsClipboard : ISystemClipboard {
     }
 
 
+    /// <summary>A null-terminated wide string in a block the clipboard can take. Caller holds the clipboard.</summary>
+    private static IntPtr BuildUnicode(string text) {
+        byte[] bytes = System.Text.Encoding.Unicode.GetBytes(text + '\0');
+        IntPtr mem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
+        if (mem == IntPtr.Zero) {
+            return IntPtr.Zero;
+        }
+
+        IntPtr block = GlobalLock(mem);
+        if (block == IntPtr.Zero) {
+            GlobalFree(mem);
+            return IntPtr.Zero;
+        }
+
+        try {
+            Marshal.Copy(bytes, 0, block, bytes.Length);
+        } finally {
+            GlobalUnlock(mem);
+        }
+
+        return mem;
+    }
+
+
     // ------------------------------------------------------------------
     // Text and pictures
     // ------------------------------------------------------------------
@@ -561,6 +614,9 @@ public sealed class WindowsClipboard : ISystemClipboard {
     private const string PreferredDropEffect = "Preferred DropEffect";
     private const string FileGroupDescriptorW = "FileGroupDescriptorW";
     private const string FileGroupDescriptorA = "FileGroupDescriptor";
+
+    /// <summary>Wander's own format: paths only Wander can paste, one per line (<see cref="SetOwnPaths"/>).</summary>
+    private const string OwnPathsFormat = "Wander.Paths";
 
     /// <summary>The registered format browsers, Office and the snipping tool put a picture's PNG under.</summary>
     private const string PngFormat = "PNG";

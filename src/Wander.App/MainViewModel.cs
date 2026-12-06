@@ -6775,8 +6775,14 @@ public sealed class MainViewModel : ObservableObject {
         // could open, so what goes out to the system is the shell's own
         // data object over the same entries - the one Explorer puts there
         // when you copy out of a zip. Wander's own paste keeps working off
-        // the paths either way.
-        _clipboard.Copy(paths, ArchiveDataObject(paths));
+        // the paths either way. Off a phone or a camera nothing goes out
+        // but Wander's own format: the shell's object over a big folder
+        // there takes minutes to build (FILEOPS, decision 2026-12-06).
+        if (place.IsDevice) {
+            _clipboard.CopyWithinWander(paths);
+        } else {
+            _clipboard.Copy(paths, ArchiveDataObject(paths));
+        }
 
         if (ClipboardWriteIssue() is { } issue) {
             Warn(issue);

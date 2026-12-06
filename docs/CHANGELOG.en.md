@@ -11,6 +11,10 @@ Versions follow [SemVer](https://semver.org/), dates in ISO format. From
 matters; before that, [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 sections.
 
+## [Unreleased]
+
+- Fixed: **a freeze when dragging files off a phone**; dragging and `Ctrl+C` from a device work inside Wander only
+
 ## [0.6.1-beta] — 2026-11-09
 
 Folder thumbnails, sound previews, text compare via git, the delete question as a table, textures on 3D models, a bookmarks page
