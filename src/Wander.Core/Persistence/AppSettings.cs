@@ -4,6 +4,7 @@ using Wander.Core.Companions;
 using Wander.Core.FileSystem;
 using Wander.Core.Folders;
 using Wander.Core.Localization;
+using Wander.Core.Pins;
 
 namespace Wander.Core.Persistence;
 
@@ -104,6 +105,14 @@ public sealed record AppSettings {
     /// user to clear. A disk that is not plugged in keeps its pins either way.
     /// </summary>
     public bool RemoveGonePins { get; init; } = true;
+
+    /// <summary>
+    /// The key that puts a pin on and takes it off (PLAN, "Pins": a choice
+    /// from a list). <c>\</c> by default - an assumption to be decided in the
+    /// live app (2026-12-03): it is not allowed in a name, so it never meets
+    /// type-ahead.
+    /// </summary>
+    public PinHotkey PinKey { get; init; } = PinHotkey.Backslash;
 
 
     // --- Safety --------------------------------------------------------

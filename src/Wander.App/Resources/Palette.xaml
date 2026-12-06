@@ -57,6 +57,8 @@
     <!-- The rating badge in a corner of a thumbnail: dark plate, light figure. -->
     <SolidColorBrush x:Key="BadgeBackground" Color="#33000000"/>
     <SolidColorBrush x:Key="BadgeRating" Color="#FFD37A"/>
+    <!-- A pin on the same dark plate, and on the picture's bar full screen. -->
+    <SolidColorBrush x:Key="BadgePin" Color="#7CC4FA"/>
 
     <!-- The five colour labels, in the order they are numbered. -->
     <SolidColorBrush x:Key="ColorLabel1" Color="#D9534F"/>

@@ -272,4 +272,10 @@ public static partial class Strings {
 
     /// <summary>Alt (держать)</summary>
     public static string HotkeyGestureFullscreenPeek => Get(nameof(HotkeyGestureFullscreenPeek));
+
+    /// <summary>\ — или выбранная в настройках</summary>
+    public static string HotkeyGesturePin => Get(nameof(HotkeyGesturePin));
+
+    /// <summary>Поставить или снять пин выделенным файлам</summary>
+    public static string HotkeyPin => Get(nameof(HotkeyPin));
 }

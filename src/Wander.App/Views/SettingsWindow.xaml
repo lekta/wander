@@ -244,6 +244,18 @@
                 <CheckBox Content="{x:Static res:Strings.SettingsAutoRefresh}"
                           ToolTip="{x:Static res:Strings.SettingsAutoRefreshHint}"
                           IsChecked="{Binding Owner.AutoRefresh}"/>
+
+                <!-- The pin key (PLAN, "Pins": a choice from a list), an option a line. -->
+                <TextBlock Text="{x:Static res:Strings.SettingsPinKeyGroup}" Style="{StaticResource GroupTitle}"/>
+                <RadioButton GroupName="PinKey"
+                             Content="{x:Static res:Strings.SettingsPinKeyBackslash}"
+                             IsChecked="{Binding Owner.PinKey, Converter={StaticResource EnumEquals}, ConverterParameter=Backslash}"/>
+                <RadioButton GroupName="PinKey"
+                             Content="{x:Static res:Strings.SettingsPinKeyBacktick}"
+                             IsChecked="{Binding Owner.PinKey, Converter={StaticResource EnumEquals}, ConverterParameter=Backtick}"/>
+                <RadioButton GroupName="PinKey"
+                             Content="{x:Static res:Strings.SettingsPinKeyInsert}"
+                             IsChecked="{Binding Owner.PinKey, Converter={StaticResource EnumEquals}, ConverterParameter=Insert}"/>
             </StackPanel>
         </DataTemplate>
 

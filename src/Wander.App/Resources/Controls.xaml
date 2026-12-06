@@ -97,6 +97,28 @@
     <StreamGeometry x:Key="StarShape">M6,1.91 L7.06,4.97 L10.3,5.03 L7.72,6.99 L8.66,10.09 L6,8.24 L3.34,10.09 L4.28,6.99 L1.7,5.03 L4.94,4.97 Z</StreamGeometry>
 
     <!--
+        A pin (PLAN, "Pins"): the prototype's push pin, its 16 px box
+        (docs/prototypes/pins), the head closed - filled when the pin is
+        there - and the needle a line. One shape for the row, the badge,
+        the strip's button and the picture's bar; the colour is theirs.
+    -->
+    <StreamGeometry x:Key="PinShape">M10,2 L14,6 L11.6,6.7 L9.4,8.9 L9.8,11.9 L8,13.7 L2.3,8 L4,6.2 L7,6.6 L9.2,4.4 Z M5,11 L2,14</StreamGeometry>
+
+    <!-- The pin drawn at 12 px: the brush is set by who draws it, as Stroke and, for a pin that is there, Fill. -->
+    <Style x:Key="PinGlyph" TargetType="Path">
+        <Setter Property="Data" Value="{StaticResource PinShape}"/>
+        <Setter Property="Width" Value="12"/>
+        <Setter Property="Height" Value="12"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="StrokeThickness" Value="1.2"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!--
         One star of a rating widget: five in the preview footer, five more
         on the filter strip, the same alphabet in both places. A cell of 12,
         as a swatch is, so the two rows share a middle and a pace. Filled

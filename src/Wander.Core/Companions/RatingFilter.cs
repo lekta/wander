@@ -32,7 +32,11 @@ namespace Wander.Core.Companions;
 /// Bit <c>i</c> set means colour label <c>i</c> passes, 1…5. Zero means the
 /// colours are not filtering at all.
 /// </param>
-public sealed record RatingFilter(int Ranks, int Colors) {
+/// <param name="Pins">
+/// Only the pinned rows pass (PLAN, "Pins", step 5) - with stars or colours
+/// set too, a row has to pass both. Folders stay, as they do for the stars.
+/// </param>
+public sealed record RatingFilter(int Ranks, int Colors, bool Pins = false) {
     /// <summary>Highest star count, mirroring <see cref="Pp3Sidecar.MaxRank"/>.</summary>
     public const int MaxRank = 5;
 
@@ -44,7 +48,7 @@ public sealed record RatingFilter(int Ranks, int Colors) {
 
 
     /// <summary>True when this filter actually removes anything.</summary>
-    public bool IsActive => Ranks != 0 || Colors != 0;
+    public bool IsActive => Ranks != 0 || Colors != 0 || Pins;
 
     /// <summary>Whether star number <paramref name="rank"/> reads as lit in the filter bar.</summary>
     public bool HasRank(int rank) {
@@ -95,9 +99,18 @@ public sealed record RatingFilter(int Ranks, int Colors) {
     }
 
 
+    /// <summary>The strip's pin button: only the pinned rows, or all of them again.</summary>
+    public RatingFilter TogglePins() {
+        return this with { Pins = !Pins };
+    }
+
+
     public bool Matches(FileSystemEntry entry) {
         if (!IsActive) {
             return true;
+        }
+        if (Pins && !entry.IsPinned) {
+            return false;
         }
 
         var rating = entry.Rating;

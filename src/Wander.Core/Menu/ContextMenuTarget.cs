@@ -86,6 +86,9 @@ public sealed record ContextMenuTarget {
     /// <summary>The order is the folder's own (<see cref="FolderRecord.Sort"/>) rather than the default one.</summary>
     public bool SortPinned { get; init; }
 
+    /// <summary>A row on screen carries a pin: the empty space offers to select them (PLAN, "Pins", step 5).</summary>
+    public bool HasPins { get; init; }
+
 
     /// <summary>Exactly one item under the cursor — the precondition for Rename / Properties.</summary>
     public bool IsSingle => Selection.Count == 1;

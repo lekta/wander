@@ -569,4 +569,16 @@ public static partial class Strings {
 
     /// <summary>Если папки телефона или камеры читаются с ошибками: как в Проводнике — медленнее и без миниатюр устройства</summary>
     public static string SettingsDevicesThroughShellHint => Get(nameof(SettingsDevicesThroughShellHint));
+
+    /// <summary>Клавиша пина</summary>
+    public static string SettingsPinKeyGroup => Get(nameof(SettingsPinKeyGroup));
+
+    /// <summary>\</summary>
+    public static string SettingsPinKeyBackslash => Get(nameof(SettingsPinKeyBackslash));
+
+    /// <summary>` (в русской раскладке — ё)</summary>
+    public static string SettingsPinKeyBacktick => Get(nameof(SettingsPinKeyBacktick));
+
+    /// <summary>Insert</summary>
+    public static string SettingsPinKeyInsert => Get(nameof(SettingsPinKeyInsert));
 }

@@ -356,6 +356,16 @@ public class ContextMenuBuilderTests {
 
     // --- Background menu ------------------------------------------------
 
+    /// <summary>The bridge from the pins to the operations (PLAN, "Pins", step 5): only where a row carries one.</summary>
+    [Fact]
+    public void BackgroundMenu_SelectsThePins_OnlyWhenThereAreSome() {
+        var without = ContextMenuBuilder.Build(Background(), ContextMenuSettings.Default);
+        var with = ContextMenuBuilder.Build(Background() with { HasPins = true }, ContextMenuSettings.Default);
+
+        Assert.DoesNotContain(without, e => e.Id == MenuCommandId.SelectPinned);
+        Assert.Contains(with, e => e.Id == MenuCommandId.SelectPinned);
+    }
+
     [Fact]
     public void BackgroundMenu_LeadsWithTheNewSubmenu() {
         var menu = ContextMenuBuilder.Build(Background(), ContextMenuSettings.Default);

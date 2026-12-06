@@ -735,6 +735,16 @@ public partial class MainWindow : Window {
             return;
         }
 
+        // The pin key with the keyboard in the preview pane (PLAN, "Pins",
+        // step 4): about the file on show, as its stars. The list's own
+        // handler takes it when the keyboard is there.
+        if (Vm.IsPinKey(e.Key) && !e.IsRepeat
+            && (Preview.TryRequestPin() || _previewSecond?.TryRequestPin() == true)) {
+            e.Handled = true;
+
+            return;
+        }
+
         // Ctrl+L: focus the address bar (parity with browsers / Explorer).
         if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control) {
             BeginAddressEdit();
@@ -1452,6 +1462,7 @@ public partial class MainWindow : Window {
             ViewReason = vm.ViewReason,
             Sort = vm.CurrentSort,
             SortPinned = vm.IsSortPinned,
+            HasPins = vm.PinCount > 0 && !vm.IsSearchResults,
         };
     }
 
@@ -1568,6 +1579,7 @@ public partial class MainWindow : Window {
             [MenuCommandId.SortAuto] = new(vm.SetSortAutoCommand),
             [MenuCommandId.MakeDefaultSort] = new(vm.MakeDefaultSortCommand),
 
+            [MenuCommandId.SelectPinned] = new(new RelayCommand(_ => FileList.SelectPinned())),
             [MenuCommandId.Eject] = new(vm.EjectDriveCommand),
             [MenuCommandId.Properties] = new(vm.PropertiesCommand),
 

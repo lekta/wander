@@ -182,6 +182,40 @@
         </Style>
 
         <!--
+            The strip's "only pins" (PLAN, "Pins", step 5): the prototype's
+            strip button - the pin and a count, the checked fill and a frame
+            when on. Not a Tab stop, as the stars beside it are not.
+        -->
+        <Style x:Key="PinsOnlyButton" TargetType="ToggleButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue=''}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="3" Padding="6,0" SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlChecked}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
             A row of the type list under the filter field. Lit as the
             selection of a focused list: the keyboard stays in the field,
             and the stock item would draw the pick as an inactive grey.
@@ -441,6 +475,9 @@
             <Border Background="{StaticResource BadgeBackground}" CornerRadius="2"
                     Padding="3,0" Margin="2">
                 <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource PinGlyph}" Width="10" Height="10" Margin="0,0,3,0"
+                          Stroke="{StaticResource BadgePin}" Fill="{StaticResource BadgePin}"
+                          Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}"/>
                     <Ellipse Width="7" Height="7" Margin="0,0,3,0"
                              VerticalAlignment="Center"
                              Visibility="{Binding Rating, Converter={StaticResource RatingBadge}, ConverterParameter=Color}"
@@ -466,6 +503,9 @@
                     BorderThickness="1" CornerRadius="2" Padding="3,0" Margin="2"
                     HorizontalAlignment="Left" VerticalAlignment="Bottom">
                 <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource PinGlyph}" Width="10" Height="10" Margin="0,0,3,0"
+                          Stroke="{DynamicResource PinMark}" Fill="{DynamicResource PinMark}"
+                          Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisibility}}"/>
                     <Ellipse Width="7" Height="7" Margin="0,0,3,0"
                              VerticalAlignment="Center"
                              Visibility="{Binding Rating, Converter={StaticResource RatingBadge}, ConverterParameter=Color}"
@@ -779,6 +819,25 @@
                                  ToolTip="{x:Static res:Strings.GalleryBackgroundDark}"/>
                 </StackPanel>
 
+                <!--
+                    "Only pins" (PLAN, "Pins", step 5; the prototype's strip
+                    button): the pin and how many the folder has, up with
+                    the first pin - an assumption to be decided in the live
+                    app. Pressed, the list shows the pinned rows only; with
+                    stars set too, the rows have to pass both.
+                -->
+                <ToggleButton Style="{StaticResource PinsOnlyButton}"
+                              IsChecked="{Binding IsPinsOnly, Mode=OneWay}"
+                              Command="{Binding TogglePinsOnlyCommand}"
+                              ToolTip="{x:Static res:Strings.PinsOnlyHint}"
+                              Visibility="{Binding HasPinButton, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource PinGlyph}"
+                              Stroke="{DynamicResource PinMark}" Fill="{DynamicResource PinMark}"/>
+                        <TextBlock Text="{Binding PinCount}" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </ToggleButton>
+
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             Visibility="{Binding HasRatings, Converter={StaticResource BoolToVisibility}}">
                 <Button Style="{StaticResource FilterUnratedStar}" CommandParameter="0"/>
@@ -837,6 +896,33 @@
                   Sorting="Details_Sorting"
                   RowHeight="{Binding Settings.DetailsRowHeight}">
             <DataGrid.Columns>
+                <!--
+                    The pin (PLAN, "Pins", step 4; docs/prototypes/pins): a
+                    narrow column first, left of the name. Empty on a row
+                    without one, its outline under the cursor; a click on it
+                    sets or takes off that row's pin (List_PreviewMouseLeftButtonDown,
+                    by the element's name). Fixed first, as the icon after it.
+                -->
+                <DataGridTemplateColumn x:Name="PinColumn" Header="" Width="22" MinWidth="22" IsReadOnly="True"
+                                        CanUserSort="False" CanUserResize="False" CanUserReorder="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Border x:Name="PinMark" Background="Transparent" ToolTip="{x:Static res:Strings.PinSet}">
+                                <Path x:Name="Pin" Style="{StaticResource PinGlyph}" HorizontalAlignment="Center"/>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                    <Setter TargetName="Pin" Property="Stroke" Value="{DynamicResource PinMarkHover}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                    <Setter TargetName="Pin" Property="Stroke" Value="{DynamicResource PinMark}"/>
+                                    <Setter TargetName="Pin" Property="Fill" Value="{DynamicResource PinMark}"/>
+                                    <Setter TargetName="PinMark" Property="ToolTip" Value="{x:Static res:Strings.PinRemove}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <!--
                     Row height and icon size are this view's own settings;
                     Ctrl + wheel writes the same two fields, so
@@ -1176,6 +1262,11 @@
                             <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
                             <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource IconsRatingBadge}"/>
                         </DataTrigger>
+                        <!-- A pin rides the same plate, left of the stars (PLAN, "Pins", step 4). -->
+                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                            <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
+                            <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource IconsRatingBadge}"/>
+                        </DataTrigger>
                         <!--
                             Every cell but the selected one: the name is cut
                             to the three lines the grid budgets for it
@@ -1334,6 +1425,10 @@
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding Rating, Converter={StaticResource RatingBadge}, ConverterParameter=Badge}"
                                      Value="Visible">
+                            <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
+                            <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource GalleryRatingBadge}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
                             <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
                             <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource GalleryRatingBadge}"/>
                         </DataTrigger>

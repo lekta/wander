@@ -75,6 +75,7 @@ public static class ContextMenuCatalog {
 
         [MenuCommandId.Eject] = "MenuCmdEject",
         [MenuCommandId.Properties] = "MenuCmdProperties",
+        [MenuCommandId.SelectPinned] = "MenuCmdSelectPinned",
 
         [MenuCommandId.DropExtractHere] = "MenuCmdDropExtractHere",
         [MenuCommandId.DropCopyHere] = "MenuCmdDropCopyHere",

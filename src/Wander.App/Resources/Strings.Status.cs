@@ -449,4 +449,13 @@ public static partial class Strings {
 
     /// <summary>файла больше нет на устройстве — телефон обновил список файлов: обновите папку (F5)</summary>
     public static string ErrorDeviceFileGone => Get(nameof(ErrorDeviceFileGone));
+
+    /// <summary>Пин поставлен — файлов: {0}</summary>
+    public static string StatusPinSet => Get(nameof(StatusPinSet));
+
+    /// <summary>Пин снят — файлов: {0}</summary>
+    public static string StatusPinRemoved => Get(nameof(StatusPinRemoved));
+
+    /// <summary>Пинов показано: {0} из {1}</summary>
+    public static string StatusPinFilterMatches => Get(nameof(StatusPinFilterMatches));
 }

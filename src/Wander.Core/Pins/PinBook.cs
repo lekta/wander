@@ -129,6 +129,37 @@ public sealed class PinBook {
         return found;
     }
 
+    /// <summary>
+    /// <paramref name="rows"/> with <see cref="FileSystemEntry.IsPinned"/>
+    /// as the book has it now: what a row on screen shows. The book is asked
+    /// once a folder, not once a row. The same instance back when no row
+    /// changes - the common case of a folder without pins.
+    /// </summary>
+    public IReadOnlyList<FileSystemEntry> Mark(IReadOnlyList<FileSystemEntry> rows) {
+        var byFolder = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        List<FileSystemEntry>? marked = null;
+        for (int i = 0; i < rows.Count; i++) {
+            var row = rows[i];
+            bool pinned = false;
+            if (_byFolder.Count > 0 && Path.GetDirectoryName(Normalize(row.FullPath)) is { Length: > 0 } folder) {
+                if (!byFolder.TryGetValue(folder, out var names)) {
+                    names = new HashSet<string>(NamesIn(folder), StringComparer.OrdinalIgnoreCase);
+                    byFolder[folder] = names;
+                }
+                pinned = names.Contains(Path.GetFileName(Normalize(row.FullPath)));
+            }
+            if (pinned == row.IsPinned) {
+                marked?.Add(row);
+                continue;
+            }
+
+            marked ??= new List<FileSystemEntry>(rows.Take(i));
+            marked.Add(row with { IsPinned = pinned });
+        }
+
+        return marked ?? rows;
+    }
+
     /// <summary>Takes every pin off, the hidden ones too. Returns how many went.</summary>
     public int UnpinAll() {
         int count = Count;

@@ -317,7 +317,7 @@ public sealed class FolderSession {
     /// </summary>
     public RatingFilter FilterFor(string? folder) {
         return RestoresFilter && folder is not null && _places.TryGetValue(folder, out var left)
-            ? new RatingFilter(left.FilterRanks, left.FilterColors)
+            ? new RatingFilter(left.FilterRanks, left.FilterColors, left.FilterPins)
             : RatingFilter.None;
     }
 
@@ -397,7 +397,7 @@ public sealed class FolderSession {
             now = now with { Place = new ListPlace { Row = selectedPath } };
         }
         if (filter is not null) {
-            now = now with { FilterRanks = filter.Ranks, FilterColors = filter.Colors };
+            now = now with { FilterRanks = filter.Ranks, FilterColors = filter.Colors, FilterPins = filter.Pins };
         }
         Note(now);
     }

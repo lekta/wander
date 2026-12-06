@@ -48,7 +48,11 @@ public sealed record FileSystemEntry(
     // table's cell asks Listing/FolderSizes itself, and a row replaced for a
     // number in it would be a row rebuilt (Listing/SizedListing). null on
     // everything else, and until the folder has been weighed.
-    long? ContentSize = null) {
+    long? ContentSize = null,
+    // A pin is on it (Pins/PinBook): put on the row from the book as the
+    // rows land, and changed in place when the book changes - the row is
+    // replaced, never the listing rebuilt.
+    bool IsPinned = false) {
 
     /// <summary>The name as the rows and tips show it - direction marks made visible (<see cref="NameShown"/>); everything else uses <see cref="Name"/>.</summary>
     public string ShownName => NameShown.Of(Name);
@@ -76,7 +80,7 @@ public sealed record FileSystemEntry(
     /// This row with what <paramref name="fresh"/> - the file read again -
     /// says now about it on disk: its size, its date, its attributes. The
     /// rest is the listing's and its passes' - companions, rating, search
-    /// snippet, sharpness, folder size, volume, former place - and stays
+    /// snippet, sharpness, folder size, volume, former place, pin - and stays
     /// (audit 2026-11-18, P3: a file another program writes kept the size
     /// and the date it had when the folder was listed).
     /// </summary>
@@ -118,6 +122,7 @@ public sealed record FileSystemEntry(
             && Sharpness == other.Sharpness
             && Volume == other.Volume
             && ContentSize == other.ContentSize
+            && IsPinned == other.IsPinned
             && SameCompanions(Companions, other.Companions);
     }
 

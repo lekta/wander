@@ -200,6 +200,13 @@ public sealed class MainViewModel : ObservableObject {
     // one's key.
     private bool _pinVolumesFresh;
 
+    // How many rows of the folder on screen carry a pin - the count on the
+    // filter strip's pin button (PinCount).
+    private int _pinCount;
+
+    // A run of pins set or taken off at once: the rows show them once, after.
+    private bool _pinsBatch;
+
     // Renames and moves Wander itself made lately: the watcher reports them
     // again, and following a pin twice along a swap would undo what
     // FollowPins already did. Only the exact pair is skipped (audit
@@ -431,6 +438,7 @@ public sealed class MainViewModel : ObservableObject {
         Preview.RatingRequested += (_, request) =>
             request.Rating = ApplyRatingFromPane(request, wholeSelection: !IsPreviewSplit);
         Preview.RevealRequested += (_, path) => RevealPath(path);
+        Preview.PinRequested += (_, entry) => TogglePinFromPane(entry, wholeSelection: !IsPreviewSplit);
         // The other half of a pair finds the search's text as the first one
         // does: both files are rows of the results.
         PreviewSecond = new PreviewController(
@@ -445,6 +453,7 @@ public sealed class MainViewModel : ObservableObject {
         PreviewSecond.RatingRequested += (_, request) =>
             request.Rating = ApplyRatingFromPane(request, wholeSelection: false);
         PreviewSecond.RevealRequested += (_, path) => RevealPath(path);
+        PreviewSecond.PinRequested += (_, entry) => TogglePin(entry);
         // One RAW switch for both halves: it lives in the footer, and the
         // footer belongs to the selection, not to the upper picture.
         Preview.PropertyChanged += (_, e) => {
@@ -578,6 +587,7 @@ public sealed class MainViewModel : ObservableObject {
         SetRankForSelectionCommand = new RelayCommand(p => SetRankForSelection(p as string));
         SetFilterColorCommand = new RelayCommand(SetFilterColor);
         ClearRatingFilterCommand = new RelayCommand(_ => ClearRatingFilter(), _ => HasRatingFilter);
+        TogglePinsOnlyCommand = new RelayCommand(_ => _search.RatingFilter = _search.RatingFilter.TogglePins());
         SetSortKeyCommand = new RelayCommand(p => SetSortKey(ArgumentOf(p)));
         ToggleSortAscendingCommand = new RelayCommand(_ => PinSort(CurrentSort with { Ascending = !CurrentSort.Ascending }));
         ToggleGroupFoldersFirstCommand = new RelayCommand(_ => PinSort(CurrentSort with { GroupFoldersFirst = !CurrentSort.GroupFoldersFirst }));
@@ -704,6 +714,8 @@ public sealed class MainViewModel : ObservableObject {
             if (e.PropertyName == nameof(SearchController.RatingFilter)) {
                 Raise(nameof(RatingFilter));
                 Raise(nameof(FilterIncludesUnrated));
+                Raise(nameof(IsPinsOnly));
+                Raise(nameof(HasPinButton));
                 SyncFilterChoices();
                 // Kept for the folder: a window closed right after is
                 // written with it (FlushState writes an armed save).
@@ -834,6 +846,12 @@ public sealed class MainViewModel : ObservableObject {
     /// status bar and says a warning or an error itself.
     /// </summary>
     public event EventHandler<StatusLine>? StatusSaid;
+
+    /// <summary>
+    /// The rows took the book's pins again (<see cref="ShowPins"/>): a window
+    /// holding rows of its own - full screen - reads them again.
+    /// </summary>
+    public event EventHandler? PinsShown;
 
 
     public BulkObservableCollection<FileSystemEntry> Entries { get; }
@@ -2534,6 +2552,9 @@ public sealed class MainViewModel : ObservableObject {
             _pins.SetVolumes(volumes);
             _pinVolumesFresh = true;
             _log.Info($"Pin volumes: {volumes.Count}, removable {volumes.Count(v => v.IsRemovable)}");
+            // A folder on a stick listed before the snapshot was in showed
+            // no pins: they are its now.
+            ShowPins();
         } catch (Exception ex) {
             _log.Warn($"Pin volumes not read: {ex.Message}");
         }
@@ -2828,6 +2849,7 @@ public sealed class MainViewModel : ObservableObject {
         _pins.Changed += (_, _) => {
             _pinsDirty = true;
             SaveState();
+            ShowPins();
         };
         _log.Info($"Pins loaded: {_pins.Count} in {_pins.FolderCount} folders{(_pinStore.IsReadOnly ? " (read-only)" : "")}");
         RefreshPinVolumesAsync().Forget(_log, "RefreshPinVolumes");
@@ -3512,6 +3534,7 @@ public sealed class MainViewModel : ObservableObject {
             }
             if (!work.IsCompleted) {
                 _hiddenCount = 0;
+                PinCount = 0;
                 string beforeClear = Status;
                 _search.SetSource(Array.Empty<FileSystemEntry>());
                 // The clear counts its empty list into the status line. That
@@ -3816,7 +3839,8 @@ public sealed class MainViewModel : ObservableObject {
         AsyncIcon.DropStale(items);
         // Rows listed or rated before the sharpness pass came round would
         // wash its answers out of the list; they are put back here.
-        _search.SetSource(_sharpness.Decorate(OrderedByFolderSizes(items)), rearranged);
+        _search.SetSource(_sharpness.Decorate(OrderedByFolderSizes(MarkPins(items))), rearranged);
+        UpdatePinCount(landed: true);
     }
 
     /// <summary>
@@ -3971,7 +3995,7 @@ public sealed class MainViewModel : ObservableObject {
     /// the selection off.
     /// </summary>
     private void LandResults(IReadOnlyList<FileSystemEntry> rows) {
-        var before = LayDown(rows, results: true);
+        var before = LayDown(MarkPins(rows), results: true);
         using (PerfLog.Measure("ui.restore")) {
             PostLanding(before, ListingReason.Results, ArrivalDecision.None);
         }
@@ -4288,6 +4312,186 @@ public sealed class MainViewModel : ObservableObject {
     }
 
 
+    // --- Pins -----------------------------------------------------------
+
+    /// <summary>How many rows of the folder on screen carry a pin - the count on the strip's pin button.</summary>
+    public int PinCount {
+        get => _pinCount;
+        private set {
+            if (SetField(ref _pinCount, value)) {
+                Raise(nameof(HasPinButton));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The strip's "only pins" button is up: from the first pin in the folder
+    /// (PLAN, "Pins", step 5 - an assumption to be decided in the live app).
+    /// </summary>
+    public bool HasPinButton => PinCount > 0 || IsPinsOnly;
+
+    /// <summary>The list shows the pinned rows only (<see cref="RatingFilter.Pins"/>).</summary>
+    public bool IsPinsOnly => _search.RatingFilter.Pins;
+
+    /// <summary>
+    /// Pins can be set and shown here: a folder on a disk, or the results of
+    /// a search started in one. Not a shell place, an archive or a device.
+    /// </summary>
+    public bool CanPinHere => !IsCurrentShellNamespace && CurrentArchive is null && CurrentDevice is null
+        && _nav.Current is { } here && Path.IsPathFullyQualified(here);
+
+    public RelayCommand TogglePinsOnlyCommand { get; }
+
+    /// <summary>
+    /// The pin key on the list: the selection, or the current row alone,
+    /// gets a pin, or loses it when every one of them has one (<see cref="PinToggle"/>).
+    /// </summary>
+    public void TogglePinsForSelection() {
+        TogglePins(_selectedEntries.Count > 0
+            ? _selectedEntries
+            : _selectedEntry is { } single ? new[] { single } : Array.Empty<FileSystemEntry>());
+    }
+
+    /// <summary>
+    /// One file's pin: a click on a row's pin in the table, the pin key over
+    /// a picture shown on its own - full screen, a half of the split pane -
+    /// as its stars.
+    /// </summary>
+    public void TogglePin(FileSystemEntry entry) {
+        TogglePins(new[] { entry });
+    }
+
+    /// <summary>
+    /// The pin key with the keyboard in the preview pane: the whole selection
+    /// when the pane shows one of its files (<paramref name="wholeSelection"/>),
+    /// the pane's own file otherwise - as the footer's stars.
+    /// </summary>
+    private void TogglePinFromPane(FileSystemEntry entry, bool wholeSelection) {
+        bool inSelection = _selectedEntries.Any(e => PathsEqual(e.FullPath, entry.FullPath));
+        TogglePins(wholeSelection && inSelection && _selectedEntries.Count > 1 ? _selectedEntries : new[] { entry });
+    }
+
+    /// <summary>
+    /// Whether <paramref name="key"/>, pressed with no modifier, is the pin
+    /// key the settings chose (<see cref="AppSettings.PinKey"/>). By the
+    /// physical key: the one left of 1 is the Cyrillic yo in the Russian layout.
+    /// </summary>
+    public bool IsPinKey(Key key) {
+        if (Keyboard.Modifiers != ModifierKeys.None) {
+            return false;
+        }
+
+        return Settings.PinKey switch {
+            PinHotkey.Backslash => key == Key.Oem5,
+            PinHotkey.Backtick => key == Key.Oem3,
+            PinHotkey.Insert => key == Key.Insert,
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    /// The pins go on, or come off, <paramref name="targets"/> (PinToggle),
+    /// and the rows show it once for the lot. Only where the sweep sweeps: a
+    /// folder on a disk and the results of a search in one - not a shell
+    /// place, an archive or a device. Not before the volume snapshot is in:
+    /// a pin on a stick would be keyed by its letter.
+    /// </summary>
+    private void TogglePins(IReadOnlyList<FileSystemEntry> targets) {
+        if (targets.Count == 0 || !CanPinHere) {
+            return;
+        }
+        if (!_pinVolumesFresh) {
+            _log.Info("Pin key before the volume snapshot - nothing done");
+
+            return;
+        }
+
+        bool pin = PinToggle.Pins(targets.Select(e => _pins.IsPinned(e.FullPath)));
+        var now = DateTime.UtcNow;
+        int done = 0;
+        _pinsBatch = true;
+        try {
+            foreach (var entry in targets) {
+                if (pin ? _pins.Pin(entry.FullPath, now) : _pins.Unpin(entry.FullPath)) {
+                    done++;
+                }
+            }
+        } finally {
+            _pinsBatch = false;
+        }
+        if (done == 0) {
+            return;
+        }
+
+        string more = targets.Count > 1 ? $" and {targets.Count - 1} more" : "";
+        _log.Info($"Pins {(pin ? "set" : "taken off")}: {done} - {targets[0].FullPath}{more}");
+        ShowPins();
+        Say(string.Format(pin ? Strings.StatusPinSet : Strings.StatusPinRemoved, done), StatusSeverity.Info);
+    }
+
+    /// <summary>The rows with the book's pins on them, where pins are shown at all.</summary>
+    private IReadOnlyList<FileSystemEntry> MarkPins(IReadOnlyList<FileSystemEntry> rows) {
+        return CanPinHere ? _pins.Mark(rows) : rows;
+    }
+
+    /// <summary>
+    /// The book changed - the key, a move, the sweep, the volumes read: the
+    /// rows whose pin changed are replaced in place, nothing re-listed. Under
+    /// "only pins" a row that lost its pin drops out (the filter's own pass).
+    /// </summary>
+    private void ShowPins() {
+        if (_pinsBatch) {
+            return;
+        }
+
+        if (ContentSearch.IsShowingResults) {
+            var rows = Entries.ToList();
+            var changed = ChangedRows(rows, MarkPins(rows));
+            if (changed.Count > 0) {
+                ReplaceRows(changed);
+            }
+        } else {
+            var source = _search.Source;
+            _search.Replace(ChangedRows(source, MarkPins(source)));
+            // Between a walk in and its landing the rows are not the
+            // folder's: the count waits for them (PublishRows).
+            if (_session.ListedPath is not null) {
+                UpdatePinCount(landed: false);
+            }
+        }
+        PinsShown?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The count on the pin button. The last pin taken off, "only pins" goes
+    /// off by itself; so it does in a folder that lands without one
+    /// (<paramref name="landed"/>) - walked back into, its pins gone meanwhile.
+    /// </summary>
+    private void UpdatePinCount(bool landed) {
+        int was = PinCount;
+        PinCount = _search.Source.Count(e => e.IsPinned);
+        if (PinCount == 0 && _search.RatingFilter.Pins && (landed || was > 0)) {
+            _search.RatingFilter = _search.RatingFilter with { Pins = false };
+        }
+    }
+
+    /// <summary>The rows of <paramref name="marked"/> that are not the ones of <paramref name="rows"/>.</summary>
+    private static List<FileSystemEntry> ChangedRows(IReadOnlyList<FileSystemEntry> rows, IReadOnlyList<FileSystemEntry> marked) {
+        var changed = new List<FileSystemEntry>();
+        if (ReferenceEquals(rows, marked)) {
+            return changed;
+        }
+
+        for (int i = 0; i < marked.Count; i++) {
+            if (!ReferenceEquals(rows[i], marked[i])) {
+                changed.Add(marked[i]);
+            }
+        }
+
+        return changed;
+    }
+
+
     /// <summary>
     /// The status line, without a journal entry. For the messages that
     /// describe what the list <em>is</em> rather than report an event —
@@ -4358,7 +4562,9 @@ public sealed class MainViewModel : ObservableObject {
     /// count of what is in it belongs to the folder, not to a moment.
     /// </summary>
     private void UpdateFilterStatus(int shown, int total) {
-        if (_search.HasRatingFilter && !_search.HasQuery) {
+        if (_search.RatingFilter is { Pins: true, Ranks: 0, Colors: 0 } && !_search.HasQuery) {
+            SetStatusQuietly(string.Format(Strings.StatusPinFilterMatches, shown, total));
+        } else if (_search.HasRatingFilter && !_search.HasQuery) {
             SetStatusQuietly(string.Format(Strings.StatusRatingFilterMatches, shown, total));
         } else if (_search.HasQuery) {
             SetStatusQuietly(total > 0

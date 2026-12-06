@@ -18,6 +18,34 @@ drop, слежение за папкой, поиск и фильтры, гале
   `FollowRelocated`, а мимо него — `MainViewModel.FollowPins`; удаление —
   `DropOrHidePins`, чистка — `SweepPins` из `RefreshFolderAsync`.
 
+Правки (пины, шаги 4–5):
+- хочу правило клавиши над несколькими → `Core/Pins/PinToggle`, тест
+  `PinToggleTests`; цели и где пин можно ставить —
+  `MainViewModel.TogglePins`, `CanPinHere`;
+- хочу пин на новой строке или в новом месте показа → `PinBook.Mark` из
+  `MainViewModel.MarkPins` (`PublishRows`, `LandResults`); подмена после
+  правки книги — `ShowPins`;
+- хочу другую клавишу или умолчание → `Core/Pins/PinHotkey`,
+  `AppSettings.PinKey`, привязка к `Key` — `MainViewModel.IsPinKey`;
+  ловят `FileListView.List_PreviewKeyDown`, `MainWindow.OnPreviewKeyDown`
+  (панель просмотра → `PreviewController.PinRequested`),
+  `FullscreenWindow.OnPreviewKeyDown`;
+- хочу другой вид значка → `PinShape` и `PinGlyph` в
+  `Resources/Controls.xaml`, кисти `PinMark`, `PinMarkHover` (обе
+  темы), `BadgePin` (`Palette.xaml`); место — `PinColumn`, бейджи
+  `GalleryRatingBadge`, `IconsRatingBadge` в `FileListView.xaml`, полоса
+  картинки в `PreviewPane.xaml`;
+- хочу другое слово → `PinSet`, `PinRemove`, `PinsOnlyHint`,
+  `StatusPin*`, `SettingsPinKey*`, `HotkeyPin`, `MenuCmdSelectPinned` в
+  обоих resx;
+- хочу фильтр иначе → `RatingFilter.Pins` (предикат — `Matches`, память —
+  `FolderPlace.FilterPins`); кнопка — `PinsOnlyButton` в
+  `FileListView.xaml`, её видимость — `MainViewModel.HasPinButton`, сам
+  выключается — `UpdatePinCount`;
+- хочу «Выделить пины» в другом месте → `MenuCommandId.SelectPinned` в
+  `ContextMenuBuilder.BuildBackground` (`ContextMenuTarget.HasPins`),
+  исполняет `FileListView.SelectPinned`.
+
 ## Сессия папки — `Wander.Core/Listing/`
 
 Машина **решений** без ввода-вывода (O11): факты на входе («навигация в
@@ -586,3 +614,24 @@ volumes`, `Pins follow`, `Pins swept`, `Pins of deleted items`.
   книга изменилась (`PinBook.Version`), перечитан снимок томов или он ещё
   не свежий, шла операция или переименование — имена могли опоздать к
   переносу пина.
+- **Пин в строке** — `FileSystemEntry.IsPinned`, входит в
+  `SaysTheSameAs`. Ставит книга (`PinBook.Mark`, книга спрашивается раз на
+  папку) в единственных точках посадки: `PublishRows` и `LandResults`;
+  только где `CanPinHere` — путь на диске и поиск из него, не места
+  оболочки, архив, устройство. Книга изменилась (клавиша, следование,
+  чистка, пришёл снимок томов) — `ShowPins`: строки, у которых пин стал
+  другим, подменяются `SearchController.Replace` (в результатах поиска —
+  `ReplaceRows`), без пересборки; серия пинов — одна подмена после.
+  Полный экран перечитывает строки по `PinsShown`.
+- **Клавиша** — `AppSettings.PinKey` (`\`, `` ` ``, `Insert`; по
+  физической клавише `Oem5`, `Oem3`, `Insert`), без модификаторов.
+  Цели — выделение (`PinToggle`: все с пином — снять, иначе поставить);
+  щелчок по колонке, полный экран, половина сплита — один файл; панель
+  просмотра — как её звёзды. До свежего снимка томов клавиша ничего не
+  делает (строка в лог). Нажатие обработано — WPF не шлёт символ в
+  type-ahead.
+- **Только пины** — признак `RatingFilter.Pins` в предикате
+  `SearchController` вместе со звёздами («и»), папки остаются; помнится
+  по папке (`FolderPlace.FilterPins`) при «Запоминать фильтр». Снят
+  последний пин папки — фильтр выключается сам (`UpdatePinCount`); к
+  результатам поиска фильтр не применяется, как и звёзды.

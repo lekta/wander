@@ -345,6 +345,9 @@ public sealed record FolderPlace {
 
     /// <summary>The colour labels the filter let through, <c>RatingFilter.Colors</c>; 0 - no filter by labels.</summary>
     public int FilterColors { get; init; }
+
+    /// <summary>Only the pinned rows, <c>RatingFilter.Pins</c>.</summary>
+    public bool FilterPins { get; init; }
 }
 
 

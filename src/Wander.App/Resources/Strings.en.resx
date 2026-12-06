@@ -3273,4 +3273,43 @@
   <data name="FileTypeRaw" xml:space="preserve">
     <value>RAW</value>
   </data>
+  <data name="PinSet" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="PinRemove" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="PinsOnlyHint" xml:space="preserve">
+    <value>Show only this folder's pins. Click again for all files</value>
+  </data>
+  <data name="StatusPinSet" xml:space="preserve">
+    <value>Pinned, files: {0}</value>
+  </data>
+  <data name="StatusPinRemoved" xml:space="preserve">
+    <value>Unpinned, files: {0}</value>
+  </data>
+  <data name="StatusPinFilterMatches" xml:space="preserve">
+    <value>Pins shown: {0} of {1}</value>
+  </data>
+  <data name="SettingsPinKeyGroup" xml:space="preserve">
+    <value>Pin key</value>
+  </data>
+  <data name="SettingsPinKeyBackslash" xml:space="preserve">
+    <value>\</value>
+  </data>
+  <data name="SettingsPinKeyBacktick" xml:space="preserve">
+    <value>` (the key left of 1)</value>
+  </data>
+  <data name="SettingsPinKeyInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="HotkeyGesturePin" xml:space="preserve">
+    <value>\ or the one chosen in the settings</value>
+  </data>
+  <data name="HotkeyPin" xml:space="preserve">
+    <value>Pin or unpin the selected files</value>
+  </data>
+  <data name="MenuCmdSelectPinned" xml:space="preserve">
+    <value>Select pinned</value>
+  </data>
 </root>

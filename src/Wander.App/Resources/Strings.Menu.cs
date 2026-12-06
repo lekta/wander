@@ -458,4 +458,7 @@ public static partial class Strings {
 
     /// <summary>папка не найдена</summary>
     public static string BookmarksStateGone => Get(nameof(BookmarksStateGone));
+
+    /// <summary>Выделить пины</summary>
+    public static string MenuCmdSelectPinned => Get(nameof(MenuCmdSelectPinned));
 }

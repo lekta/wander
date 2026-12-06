@@ -3555,4 +3555,43 @@
   <data name="FileTypeRaw" xml:space="preserve">
     <value>RAW</value>
   </data>
+  <data name="PinSet" xml:space="preserve">
+    <value>Поставить пин</value>
+  </data>
+  <data name="PinRemove" xml:space="preserve">
+    <value>Снять пин</value>
+  </data>
+  <data name="PinsOnlyHint" xml:space="preserve">
+    <value>Показать только пины этой папки. Повторный щелчок — все файлы</value>
+  </data>
+  <data name="StatusPinSet" xml:space="preserve">
+    <value>Пин поставлен — файлов: {0}</value>
+  </data>
+  <data name="StatusPinRemoved" xml:space="preserve">
+    <value>Пин снят — файлов: {0}</value>
+  </data>
+  <data name="StatusPinFilterMatches" xml:space="preserve">
+    <value>Пинов показано: {0} из {1}</value>
+  </data>
+  <data name="SettingsPinKeyGroup" xml:space="preserve">
+    <value>Клавиша пина</value>
+  </data>
+  <data name="SettingsPinKeyBackslash" xml:space="preserve">
+    <value>\</value>
+  </data>
+  <data name="SettingsPinKeyBacktick" xml:space="preserve">
+    <value>` (в русской раскладке — ё)</value>
+  </data>
+  <data name="SettingsPinKeyInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="HotkeyGesturePin" xml:space="preserve">
+    <value>\ — или выбранная в настройках</value>
+  </data>
+  <data name="HotkeyPin" xml:space="preserve">
+    <value>Поставить или снять пин выделенным файлам</value>
+  </data>
+  <data name="MenuCmdSelectPinned" xml:space="preserve">
+    <value>Выделить пины</value>
+  </data>
 </root>

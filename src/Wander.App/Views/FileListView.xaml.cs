@@ -330,9 +330,9 @@ public partial class FileListView : UserControl {
             }
         }
 
-        // After the icon, which stays first; a column the saved order does
-        // not know keeps its place after the ones it does.
-        int index = 1;
+        // After the pin and the icon, which stay first; a column the saved
+        // order does not know keeps its place after the ones it does.
+        int index = 2;
         foreach (string id in _columns.Order.Distinct()) {
             if (_namedColumns.FirstOrDefault(c => c.Id == id).Column is { } column) {
                 column.DisplayIndex = index++;
@@ -399,9 +399,10 @@ public partial class FileListView : UserControl {
         }
     }
 
-    /// <summary>A column dragged to another place. The icon belongs to the name's row and stays first.</summary>
+    /// <summary>A column dragged to another place. The pin and the icon belong to the name's row and stay first.</summary>
     private void OnColumnReordered(object? sender, DataGridColumnEventArgs e) {
-        IconColumn.DisplayIndex = 0;
+        PinColumn.DisplayIndex = 0;
+        IconColumn.DisplayIndex = 1;
         NoteColumns();
     }
 
@@ -419,7 +420,7 @@ public partial class FileListView : UserControl {
                 .Where(c => c.Visibility == Visibility.Visible && c.DisplayIndex < column.DisplayIndex)
                 .MaxBy(c => c.DisplayIndex)
             : column;
-        if (target is not null && !ReferenceEquals(target, IconColumn)) {
+        if (target is not null && !ReferenceEquals(target, IconColumn) && !ReferenceEquals(target, PinColumn)) {
             FitColumns(new[] { target });
         }
     }
@@ -446,7 +447,7 @@ public partial class FileListView : UserControl {
     private void ShowColumnsMenu(object originalSource) {
         var clicked = ListVisuals.Ancestors(originalSource).OfType<DataGridColumnHeader>().FirstOrDefault()?.Column;
         var menu = new ContextMenu { PlacementTarget = DetailsView, Placement = PlacementMode.MousePoint };
-        if (clicked is not null && !ReferenceEquals(clicked, IconColumn)) {
+        if (clicked is not null && !ReferenceEquals(clicked, IconColumn) && !ReferenceEquals(clicked, PinColumn)) {
             menu.Items.Add(ColumnsMenuItem(Strings.ColumnsFit, () => FitColumns(new[] { clicked })));
         }
         menu.Items.Add(ColumnsMenuItem(Strings.ColumnsFitAll, () => FitColumns(
@@ -861,6 +862,21 @@ public partial class FileListView : UserControl {
     }
 
 
+    /// <summary>
+    /// "Select pinned": the rows with a pin become the selection, the
+    /// keyboard on the first of them (PLAN, "Pins", step 5).
+    /// </summary>
+    public void SelectPinned() {
+        var pinned = Vm.Entries.Where(e => e.IsPinned).ToList();
+        if (pinned.Count == 0 || ActiveList() is not { } host) {
+            return;
+        }
+
+        SetListSelection(host, pinned);
+        TakeRow(pinned[0]);
+    }
+
+
     /// <summary>The container backing the current view mode.</summary>
     private ItemsControl? ActiveList() {
         return Vm.ViewMode switch {
@@ -1206,6 +1222,16 @@ public partial class FileListView : UserControl {
             return;
         }
 
+        // The table's pin cell: that row's pin set or taken off, the
+        // selection left as it is (PLAN, "Pins", step 4).
+        if (ListVisuals.Ancestors(e.OriginalSource).OfType<FrameworkElement>().Any(hit => hit.Name == "PinMark")
+            && ListVisuals.EntryAt(e.OriginalSource) is { } pinned) {
+            Vm.TogglePin(pinned);
+            e.Handled = true;
+
+            return;
+        }
+
         CommitRenameOnClickAway(e.OriginalSource);
 
         var clicked = ListVisuals.EntryAt(e.OriginalSource);
@@ -1502,6 +1528,18 @@ public partial class FileListView : UserControl {
         }
 
         if (TryRateFromKeyboard(e.Key)) {
+            e.Handled = true;
+
+            return;
+        }
+
+        // The pin key, in every view: handled, so its character does not
+        // go on to type-ahead. Not while a name is being edited, nor where
+        // no pin goes - there the key is type-ahead's ("yo" as a letter).
+        if (Vm.IsPinKey(e.Key) && Vm.CanPinHere && Vm.RenamingPath is null && !ListVisuals.IsInsideTextBox(e.OriginalSource)) {
+            if (!e.IsRepeat) {
+                Vm.TogglePinsForSelection();
+            }
             e.Handled = true;
 
             return;

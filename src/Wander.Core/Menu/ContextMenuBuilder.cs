@@ -280,6 +280,11 @@ public static class ContextMenuBuilder {
             MenuEntry.Divider,
         };
         items.AddRange(ShowRows(t));
+        // The bridge from the pins to the operations, which go by the
+        // selection only (PLAN, "Pins"): no key of its own, so a row here.
+        if (t.HasPins) {
+            items.Add(Cmd(MenuCommandId.SelectPinned));
+        }
         items.AddRange(new[] {
             MenuEntry.Divider,
             Cmd(MenuCommandId.OpenInTerminal, fs),

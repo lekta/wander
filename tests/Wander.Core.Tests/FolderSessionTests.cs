@@ -485,6 +485,16 @@ public class FolderSessionTests {
         Assert.Equal(RatingFilter.None, session.FilterFor(@"C:\elsewhere"));
     }
 
+    [Fact]
+    public void PinsOnly_ComesBackWithItsFolder() {
+        var session = new FolderSession { RestoresFilter = true };
+        var pins = RatingFilter.None.PickRank(2).TogglePins();
+        session.NoteListed(@"C:\folder");
+        session.OnNavigating(@"C:\elsewhere", null, filter: pins);
+
+        Assert.Equal(pins, session.FilterFor(@"C:\folder"));
+    }
+
     /// <summary>The next session starts with what this one remembered, the folder left last first.</summary>
     [Fact]
     public void Places_RoundTrip_NewestFirst() {

@@ -434,4 +434,53 @@ public class PinBookTests {
         Assert.Equal(1, book.Count);
         Assert.Equal(_tuesday, book.Snapshot()[0].Pins[0].PinnedUtc);
     }
+
+
+    // --- Mark (step 4) ---
+
+    private static FileSystemEntry Row(string path, bool pinned = false) {
+        return new FileSystemEntry(
+            Name: Path.GetFileName(path), FullPath: path, Kind: EntryKind.File, Size: 0,
+            ModifiedUtc: DateTime.MinValue, IsHidden: false, IsReadOnly: false, IsSystem: false,
+            LinksToDirectory: false, IsPinned: pinned);
+    }
+
+    [Fact]
+    public void Mark_PutsTheBooksPinsOnTheRows_FromAnyFolder() {
+        var book = new PinBook();
+        book.Pin(@"D:\shoot\a.jpg", _monday);
+        book.Pin(@"D:\other\c.jpg", _monday);
+        var rows = new[] { Row(@"D:\shoot\a.jpg"), Row(@"D:\shoot\b.jpg"), Row(@"D:\other\C.JPG") };
+
+        var marked = book.Mark(rows);
+
+        Assert.Equal(new[] { true, false, true }, marked.Select(r => r.IsPinned));
+        Assert.Same(rows[1], marked[1]);
+    }
+
+    [Fact]
+    public void Mark_TakesOffWhatTheBookNoLongerHas() {
+        var book = new PinBook();
+        var rows = new[] { Row(@"D:\shoot\a.jpg", pinned: true) };
+
+        Assert.False(book.Mark(rows)[0].IsPinned);
+    }
+
+    [Fact]
+    public void Mark_NothingToChange_GivesTheSameList() {
+        var book = new PinBook();
+        book.Pin(@"D:\shoot\a.jpg", _monday);
+        var rows = new[] { Row(@"D:\shoot\a.jpg", pinned: true), Row(@"D:\shoot\b.jpg") };
+
+        Assert.Same(rows, book.Mark(rows));
+    }
+
+    [Fact]
+    public void Mark_PinInTheBin_IsNotShown() {
+        var book = new PinBook();
+        book.Pin(@"D:\shoot\a.jpg", _monday);
+        book.MarkRecycled(@"D:\shoot\a.jpg");
+
+        Assert.False(book.Mark(new[] { Row(@"D:\shoot\a.jpg") })[0].IsPinned);
+    }
 }

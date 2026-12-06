@@ -95,6 +95,8 @@ public enum MenuCommandId {
     SortAuto,
     /// <summary>The order on screen becomes the default one.</summary>
     MakeDefaultSort,
+    /// <summary>The rows with a pin become the selection (PLAN, "Pins", step 5): only while the folder has one.</summary>
+    SelectPinned,
 
     // --- Drives ---------------------------------------------------------
     /// <summary>A drive the shell offers to eject: Wander lets go of it first, then asks the shell (E, 2026-10-19).</summary>

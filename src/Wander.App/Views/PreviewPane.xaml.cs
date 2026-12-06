@@ -254,6 +254,19 @@ public partial class PreviewPane : UserControl {
     }
 
     /// <summary>
+    /// The pin key with the keyboard in here (PLAN, "Pins", step 4): the
+    /// file on show goes to the host. Not from a field one types into - the
+    /// find box, a text being read with a caret in it. False when not taken.
+    /// </summary>
+    public bool TryRequestPin() {
+        if (!IsKeyboardFocusWithin || Keyboard.FocusedElement is TextBox or RichTextBox || CodeEditor.IsKeyboardFocusWithin) {
+            return false;
+        }
+
+        return Controller.RequestPin();
+    }
+
+    /// <summary>
     /// Lets go of the browser behind the pane on the way out, so its
     /// <c>msedgewebview2</c> processes neither outlive Wander nor keep the
     /// profile folder locked. Only when one was ever started: a web view

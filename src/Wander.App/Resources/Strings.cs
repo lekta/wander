@@ -457,4 +457,13 @@ public static partial class Strings {
 
     /// <summary>{0}: ждёт устройство</summary>
     public static string OperationPaused => Get(nameof(OperationPaused));
+
+    /// <summary>Поставить пин</summary>
+    public static string PinSet => Get(nameof(PinSet));
+
+    /// <summary>Снять пин</summary>
+    public static string PinRemove => Get(nameof(PinRemove));
+
+    /// <summary>Показать только пины этой папки. Повторный щелчок — все файлы</summary>
+    public static string PinsOnlyHint => Get(nameof(PinsOnlyHint));
 }

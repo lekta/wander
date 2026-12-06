@@ -107,6 +107,8 @@ public partial class FullscreenWindow : Window {
         UpdateTitle();
         vm.Entries.CollectionChanged += OnEntriesChanged;
         vm.Ratings.CompanionsChanged += OnRatingsWritten;
+        // A pin set or taken off is a row replaced, as a star written.
+        vm.PinsShown += OnRatingsWritten;
         vm.StatusSaid += OnStatusSaid;
 
         // Maximised on the monitor it was placed on: the owner's. Not in a
@@ -122,6 +124,7 @@ public partial class FullscreenWindow : Window {
             _closed = true;
             vm.Entries.CollectionChanged -= OnEntriesChanged;
             vm.Ratings.CompanionsChanged -= OnRatingsWritten;
+            vm.PinsShown -= OnRatingsWritten;
             vm.StatusSaid -= OnStatusSaid;
             _noticeTimer?.Stop();
             _cursorTimer.Stop();
@@ -171,6 +174,16 @@ public partial class FullscreenWindow : Window {
             return;
         }
         if (TryRate(e.Key)) {
+            e.Handled = true;
+
+            return;
+        }
+        // The pin key: the picture a digit would rate (PLAN, "Pins", step 4).
+        if (_vm.IsPinKey(e.Key) && _vm.CanPinHere) {
+            if (!e.IsRepeat && KeyTarget() is { } pinned) {
+                _vm.TogglePin(pinned.Picture);
+                pinned.Pane.FlashBar();
+            }
             e.Handled = true;
 
             return;

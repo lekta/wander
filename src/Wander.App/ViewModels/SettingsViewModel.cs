@@ -13,6 +13,7 @@ using Wander.Core.Layout;
 using Wander.Core.Localization;
 using Wander.Core.Menu;
 using Wander.Core.Persistence;
+using Wander.Core.Pins;
 using Wander.Core.Shell;
 
 namespace Wander.App.ViewModels;
@@ -167,6 +168,13 @@ public sealed class SettingsViewModel : ObservableObject {
     public bool RemoveGonePins {
         get => _removeGonePins;
         set => SetField(ref _removeGonePins, value);
+    }
+
+    private PinHotkey _pinKey;
+    /// <summary>The key that puts a pin on and takes it off - see <see cref="AppSettings.PinKey"/>.</summary>
+    public PinHotkey PinKey {
+        get => _pinKey;
+        set => SetField(ref _pinKey, value);
     }
 
     private bool _visibleFirstLoading;
@@ -810,6 +818,7 @@ public sealed class SettingsViewModel : ObservableObject {
         RememberFolderPlace = s.RememberFolderPlace;
         RememberFolderFilter = s.RememberFolderFilter;
         RemoveGonePins = s.RemoveGonePins;
+        PinKey = s.PinKey;
         VisibleFirstLoading = s.VisibleFirstLoading;
         ShowFolderSizes = s.ShowFolderSizes;
         ShowHidden = s.ShowHidden;
@@ -1075,6 +1084,7 @@ public sealed class SettingsViewModel : ObservableObject {
             RememberFolderPlace = RememberFolderPlace,
             RememberFolderFilter = RememberFolderFilter,
             RemoveGonePins = RemoveGonePins,
+            PinKey = PinKey,
             VisibleFirstLoading = VisibleFirstLoading,
             ShowFolderSizes = ShowFolderSizes,
             ShowHidden = ShowHidden,

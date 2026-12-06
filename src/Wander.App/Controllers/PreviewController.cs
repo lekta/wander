@@ -480,6 +480,13 @@ public sealed class PreviewController : ObservableObject {
     public event EventHandler<RatingRequestedEventArgs>? RatingRequested;
 
     /// <summary>
+    /// The pin key with the keyboard in the pane (PLAN, "Pins", step 4): the
+    /// file on show is handed over, and whether it is about that file alone
+    /// or the selection is the host's call, as for the stars.
+    /// </summary>
+    public event EventHandler<FileSystemEntry>? PinRequested;
+
+    /// <summary>
     /// The user wants to be taken to this path — navigate to its folder,
     /// select it, scroll it into view. Navigation is the host's, so the
     /// pane only says which path the button pointed at.
@@ -1520,6 +1527,9 @@ public sealed class PreviewController : ObservableObject {
 
     public bool HasSharpnessScore => _sharpnessScore is not null;
 
+    /// <summary>The file on show carries a pin - the pin on the picture's bar, full screen and in the split.</summary>
+    public bool IsPrimaryPinned => _primary?.IsPinned == true;
+
     public string SharpnessText => _sharpnessScore is { } score ? score.ToString("0") : "";
 
     public string SharpnessTip => _sharpnessScore is { } score
@@ -1728,6 +1738,7 @@ public sealed class PreviewController : ObservableObject {
         }
         _primary = entry;
         Raise(nameof(IsPlaceholderVisible));
+        Raise(nameof(IsPrimaryPinned));
         RaiseRatingOthers();
         UpdateWorkLine();
         if (sameFile) {
@@ -1820,6 +1831,18 @@ public sealed class PreviewController : ObservableObject {
     /// <summary>The surround's colours changed - see <see cref="ContentPalette"/>.</summary>
     public void SetPalette(GalleryPalette palette) {
         ContentPalette = palette;
+    }
+
+
+    /// <summary>The pin key over the pane: the file on show goes to the host. False with nothing on show.</summary>
+    public bool RequestPin() {
+        if (PinRequested is not { } pin || _primary is null) {
+            return false;
+        }
+
+        pin(this, _primary);
+
+        return true;
     }
 
 

@@ -1785,6 +1785,9 @@
                                         <DataTrigger Binding="{Binding HasSharpnessScore}" Value="True">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsPrimaryPinned}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
@@ -1798,6 +1801,14 @@
                                     gets no empty line.
                                 -->
                                 <StackPanel Orientation="Horizontal">
+                                    <!--
+                                        The pin on the file on show (PLAN, "Pins",
+                                        step 4): on the bar with the stars - an
+                                        assumption to be decided in the live app.
+                                    -->
+                                    <Path Style="{StaticResource PinGlyph}" Margin="0,0,8,2"
+                                          Stroke="{StaticResource BadgePin}" Fill="{StaticResource BadgePin}"
+                                          Visibility="{Binding IsPrimaryPinned, Converter={StaticResource BoolToVisibility}}"/>
                                     <!--
                                         Full screen, the picture's name (BarPinned
                                         shows it): quieter than the controls - it

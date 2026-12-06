@@ -385,6 +385,61 @@ public class SearchControllerTests {
     }
 
     [Fact]
+    public async Task PinsOnly_KeepsThePinnedFiles_AndTheFolders() {
+        var pinned = Photo("pinned.jpg") with { IsPinned = true };
+        var plain = Photo("plain.jpg");
+        var folder = Photo("selects", kind: EntryKind.Directory);
+        var sc = new SearchController();
+        sc.SetSource(new[] { folder, pinned, plain });
+
+        var next = WaitForNextFilteredAsync(sc);
+        sc.RatingFilter = RatingFilter.None.TogglePins();
+
+        Assert.Equal(new[] { folder, pinned }, await next);
+    }
+
+    [Fact]
+    public async Task PinsOnlyWithStars_BothApply() {
+        var both = Photo("both.jpg", rank: 4) with { IsPinned = true };
+        var starsOnly = Photo("stars.jpg", rank: 4);
+        var pinOnly = Photo("pin.jpg", rank: 1) with { IsPinned = true };
+        var sc = new SearchController();
+        sc.SetSource(new[] { both, starsOnly, pinOnly });
+
+        var next = WaitForNextFilteredAsync(sc);
+        sc.RatingFilter = RatingFilter.None.PickRank(4).TogglePins();
+
+        Assert.Equal(new[] { both }, await next);
+    }
+
+    [Fact]
+    public async Task PinsOnly_APinTakenOff_TheRowDropsOut() {
+        var a = Photo("a.jpg") with { IsPinned = true };
+        var b = Photo("b.jpg") with { IsPinned = true };
+        var sc = new SearchController();
+        sc.SetSource(new[] { a, b });
+        var first = WaitForNextFilteredAsync(sc);
+        sc.RatingFilter = RatingFilter.None.TogglePins();
+        await first;
+
+        var next = WaitForNextFilteredAsync(sc);
+        sc.Replace(new[] { a with { IsPinned = false } });
+
+        Assert.Equal(new[] { b }, await next);
+    }
+
+    [Fact]
+    public async Task APinSet_WithoutTheFilter_IsAReplacedRowOnly() {
+        var a = Photo("a.jpg");
+        var sc = new SearchController();
+        sc.SetSource(new[] { a, Photo("b.jpg") });
+
+        var changed = await WaitForItemsChangedAsync(sc, () => sc.Replace(new[] { a with { IsPinned = true } }));
+
+        Assert.True(Assert.Single(changed).IsPinned);
+    }
+
+    [Fact]
     public void Reset_ClearsTheRatingFilterToo() {
         // Navigation calls Reset; a filter that survived the move would hide
         // rows in a folder the user has not looked at yet.

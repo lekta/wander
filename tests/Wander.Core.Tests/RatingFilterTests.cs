@@ -226,4 +226,33 @@ public class RatingFilterTests {
         Assert.False(RatingFilter.None.PickRank(9).IsActive);
         Assert.False(RatingFilter.None.ToggleRank(-1).IsActive);
     }
+
+
+    // --- Only pins (PLAN, "Pins", step 5) --------------------------------
+
+    [Fact]
+    public void Pins_PassOnlyThePinnedRows() {
+        var filter = RatingFilter.None.TogglePins();
+
+        Assert.True(filter.IsActive);
+        Assert.True(filter.Matches(Photo() with { IsPinned = true }));
+        Assert.False(filter.Matches(Photo()));
+    }
+
+    [Fact]
+    public void PinsWithStars_ARowHasToPassBoth() {
+        var filter = RatingFilter.None.PickRank(3).TogglePins();
+
+        Assert.True(filter.Matches(Photo(rank: 3) with { IsPinned = true }));
+        Assert.False(filter.Matches(Photo(rank: 3)));
+        Assert.False(filter.Matches(Photo(rank: 1) with { IsPinned = true }));
+    }
+
+    [Fact]
+    public void PickingAStar_KeepsThePins_AndToggledTwice_ThePinsGo() {
+        var filter = RatingFilter.None.TogglePins().PickRank(2);
+
+        Assert.True(filter.Pins);
+        Assert.Equal(RatingFilter.None.PickRank(2), filter.TogglePins());
+    }
 }
