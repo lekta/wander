@@ -11,6 +11,10 @@
 Правки:
 - вставка и перетаскивание текста в редактор имени → `FileNameInput`
   (App, `Util`); подключают `FileListView` и `FolderTreesView`.
+- третья плашка слева («Пины») → `FolderTreesView.xaml` (`PinsPanel`,
+  `PinsRow`, `PinsSplitter`), раскладка — `FolderTreesView.ApplyPanelsLayout`,
+  `CapBookmarksRow`; высота — `MainViewModel.PinsHeight`, `AppState.PinsHeight`;
+  галочка «Пины» в меню «Вид» — `MainWindow.xaml` (`PinsPanel.IsOn`).
 
 ## Модель окна — `Core/Workspace/`, `Core/Panels/`
 

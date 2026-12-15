@@ -34,6 +34,13 @@ public class ContextMenuBuilderTests {
     }
 
     [Fact]
+    public void Pin_InTheListOfPins_OffersItsLocation() {
+        var menu = ContextMenuBuilder.Build(SelectionOf(File("a.txt")) with { IsPinsPlace = true }, ContextMenuSettings.Default);
+
+        Assert.NotNull(Find(menu, MenuCommandId.GoToLocation));
+    }
+
+    [Fact]
     public void Location_IsNotOffered_InAFolder_OrForSeveralResults() {
         var inFolder = ContextMenuBuilder.Build(SelectionOf(File("a.txt")), ContextMenuSettings.Default);
         var several = ContextMenuBuilder.Build(

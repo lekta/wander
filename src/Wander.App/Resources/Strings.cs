@@ -466,4 +466,22 @@ public static partial class Strings {
 
     /// <summary>Показать только пины этой папки. Повторный щелчок — все файлы</summary>
     public static string PinsOnlyHint => Get(nameof(PinsOnlyHint));
+
+    /// <summary>Пины</summary>
+    public static string PinsHeader => Get(nameof(PinsHeader));
+
+    /// <summary>Все пины, по папкам</summary>
+    public static string PinsOpenHint => Get(nameof(PinsOpenHint));
+
+    /// <summary>Свернуть / развернуть пины</summary>
+    public static string PinsToggleHint => Get(nameof(PinsToggleHint));
+
+    /// <summary>Закрыть плашку. Вернуть — «Вид» › «Пины»</summary>
+    public static string PinsCloseHint => Get(nameof(PinsCloseHint));
+
+    /// <summary>Пинов нет</summary>
+    public static string PinsNone => Get(nameof(PinsNone));
+
+    /// <summary>Плашка «Пины»</summary>
+    public static string MenuPinsPane => Get(nameof(MenuPinsPane));
 }

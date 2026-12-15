@@ -32,6 +32,9 @@ internal sealed class FakeShellNamespace : IShellNamespace {
     /// <summary>Set to make <see cref="CopyOut"/> throw - a broken or locked archive.</summary>
     public Exception? CopyOutFailure { get; set; }
 
+    /// <summary>Entries <see cref="CopyOut"/> reports as done and never writes; the run then fails - a file cut between rar volumes.</summary>
+    public HashSet<string> Lost { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>How many listings were asked for: each one of a real zip may be its whole catalogue.</summary>
     public int EnumerateCalls { get; private set; }
 
@@ -130,11 +133,17 @@ internal sealed class FakeShellNamespace : IShellNamespace {
             var item = items[i];
             CopiedOut.Add(item);
             string name = item.NewName ?? Path.GetFileName(item.Path);
-            Write(item.Path, Path.Combine(targetFolder, name), progress);
+            if (!Lost.Contains(item.Path)) {
+                Write(item.Path, Path.Combine(targetFolder, name), progress);
+            }
             Report(progress, item.Path);
             // One "work unit" per item, which is as much as the real engine
             // promises: only the ratio of the two numbers means anything.
             work?.Report(new CopyOutWork(i + 1, items.Count));
+        }
+
+        if (items.Any(item => Lost.Contains(item.Path))) {
+            throw new IOException("unreadable entry");
         }
 
         return Task.CompletedTask;

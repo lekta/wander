@@ -281,6 +281,9 @@ public static partial class Strings {
     /// <summary>архив защищён паролем</summary>
     public static string ErrorArchiveLocked => Get(nameof(ErrorArchiveLocked));
 
+    /// <summary>запись не читается — архив повреждён или продолжается в другом томе</summary>
+    public static string ErrorArchiveEntryUnreadable => Get(nameof(ErrorArchiveEntryUnreadable));
+
     /// <summary>устройство отключено или не готово</summary>
     public static string ErrorDeviceGone => Get(nameof(ErrorDeviceGone));
 

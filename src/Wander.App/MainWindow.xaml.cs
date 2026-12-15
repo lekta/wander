@@ -342,7 +342,7 @@ public partial class MainWindow : Window {
         // Built here rather than in the constructor: the folder it falls
         // back to is the one the view model is listing, and there is no view
         // model yet when the window is constructed.
-        _drops = new DropTargetController(() => Vm.CurrentPath, () => Vm.Settings.DragHoverEntersFolders, () => Vm.IsSearchResults);
+        _drops = new DropTargetController(() => Vm.CurrentPath, () => Vm.Settings.DragHoverEntersFolders, () => Vm.ShowsLocations);
         _drops.HoverOpened += OnDragHoverOpened;
         _outgoing = new OutgoingDrag(_drops, () => FolderTrees.ClearBookmarkTarget());
         FolderTrees.Connect(_drops, _outgoing);

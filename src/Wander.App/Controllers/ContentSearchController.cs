@@ -4,6 +4,7 @@ using Wander.App.ViewModels;
 using Wander.Core.Actions;
 using Wander.Core.FileSystem;
 using Wander.Core.Logging;
+using Wander.Core.Pins;
 using Wander.Core.Search;
 using Wander.Core.Shell;
 
@@ -439,7 +440,7 @@ public sealed class ContentSearchController : ObservableObject {
         // same to the walker, and a walk of every drive is not what the
         // box above the drives is for; the bookmarks' page has no files.
         if (Containers.Contains(root) || string.Equals(root, ShellPaths.Computer, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(root, ShellPaths.Bookmarks, StringComparison.OrdinalIgnoreCase)) {
+            || string.Equals(root, ShellPaths.Bookmarks, StringComparison.OrdinalIgnoreCase) || PinsPlace.Is(root)) {
             return;
         }
 

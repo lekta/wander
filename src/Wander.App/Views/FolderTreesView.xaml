@@ -289,6 +289,8 @@
             <RowDefinition x:Name="BookmarksRow" Height="200" MinHeight="56"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition x:Name="DrivesRow" Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition x:Name="PinsRow" Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!--
@@ -587,6 +589,125 @@
                     </DataTemplate>
                 </controls:FolderPanelList.ItemTemplate>
             </controls:FolderPanelList>
+        </DockPanel>
+
+        <GridSplitter x:Name="PinsSplitter"
+                      Grid.Row="3"
+                      Focusable="False"
+                      Height="6"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Center"
+                      ResizeDirection="Rows"
+                      ResizeBehavior="PreviousAndNext"
+                      Background="{DynamicResource Separator}"
+                      DragCompleted="PinsSplitter_DragCompleted"/>
+
+        <!--
+            The "Pins" panel (PLAN, "Pins", step 6; docs/prototypes/pins):
+            the third, under the drives as in the prototype, up only while
+            there is a pin. The title - the pin, "Pins" and the count of all
+            of them - opens all pins in the list; the cross closes the
+            panel, the "Pins" check in the View menu brings it back. Below,
+            the folders with pins as a tree (PinTree): a folder with pins
+            opens its pins, a grey ancestor only groups.
+        -->
+        <DockPanel x:Name="PinsPanel"
+                   Grid.Row="4"
+                   Visibility="{Binding PinsPanel.IsShown, Converter={StaticResource BoolToVisibility}}">
+            <Border DockPanel.Dock="Top"
+                    Padding="6,4"
+                    Background="{DynamicResource HeaderBackground}"
+                    BorderBrush="{DynamicResource Separator}"
+                    BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Left"
+                            Style="{StaticResource PanelHeaderPart}"
+                            Margin="-6,-4,0,-4"
+                            Padding="6,4"
+                            Command="{Binding TogglePinsPanelCommand}"
+                            ToolTip="{x:Static res:Strings.PinsToggleHint}">
+                        <TextBlock FontSize="10" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#x25BC;"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PinsPanel.IsExpanded}" Value="False">
+                                            <Setter Property="Text" Value="&#x25B6;"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                    <Button DockPanel.Dock="Right"
+                            Style="{StaticResource PanelHeaderPart}"
+                            Margin="0,-4,-6,-4"
+                            Padding="6,4"
+                            Command="{Binding ClosePinsPanelCommand}"
+                            ToolTip="{x:Static res:Strings.PinsCloseHint}">
+                        <TextBlock Text="&#x2715;" FontSize="10" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button Style="{StaticResource PanelHeaderPart}"
+                            Margin="0,-4,0,-4"
+                            Padding="0,4,6,4"
+                            HorizontalContentAlignment="Left"
+                            Command="{Binding OpenPinsCommand}"
+                            ToolTip="{x:Static res:Strings.PinsOpenHint}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource PinGlyph}" Margin="0,0,4,0" VerticalAlignment="Center"
+                                  Stroke="{DynamicResource PinMark}" Fill="{DynamicResource PinMark}"/>
+                            <TextBlock Text="{x:Static res:Strings.PinsHeader}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding PinsPanel.Total}" Margin="6,0,0,0"
+                                       Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          Visibility="{Binding PinsPanel.IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding PinsPanel.Lines}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Padding="6,3"
+                                    HorizontalContentAlignment="Stretch"
+                                    Command="{Binding DataContext.OpenPinsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding Path}"
+                                    ToolTip="{Binding Path}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PanelHeaderPart}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGroup}" Value="True">
+                                                <Setter Property="IsHitTestVisible" Value="False"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <DockPanel Margin="{Binding Depth, Converter={StaticResource TreeIndent}}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Margin="6,0,0,0"
+                                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsGroup}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <controls:AsyncIcon DockPanel.Dock="Left"
+                                                        IconPath="{Binding Path}" IconSize="Small"
+                                                        Width="16" Height="16" Margin="0,0,4,0"/>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </DockPanel>
     </Grid>
 </UserControl>

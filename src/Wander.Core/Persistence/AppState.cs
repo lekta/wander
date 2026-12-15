@@ -224,6 +224,15 @@ public sealed record SessionState {
     /// </summary>
     public double BookmarksHeight { get; init; } = 440;
 
+    /// <summary>The "Pins" panel was not closed by its cross (PLAN, "Pins", step 6).</summary>
+    public bool IsPinsVisible { get; init; } = true;
+
+    /// <summary>Collapsed state of the "Pins" panel, as the bookmarks'.</summary>
+    public bool IsPinsExpanded { get; init; } = true;
+
+    /// <summary>Height of the "Pins" panel, by the divider above it; as <see cref="BookmarksHeight"/>.</summary>
+    public double PinsHeight { get; init; } = 160;
+
     /// <summary>
     /// Size of the window when the two sizes above were written. What the
     /// pane sizes are a share of: without it a pane left at 748 px of a

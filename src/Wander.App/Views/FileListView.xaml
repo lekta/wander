@@ -1526,6 +1526,14 @@
             </StackPanel>
         </Grid>
 
+        <!-- The list of pins with none left in it (PLAN, "Pins", step 7). -->
+        <TextBlock Text="{x:Static res:Strings.PinsNone}"
+                   Visibility="{Binding IsPinsEmpty, Converter={StaticResource BoolToVisibility}}"
+                   Foreground="{DynamicResource TextDim}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsHitTestVisible="False"/>
+
         <!--
             The bookmarks' own page (ShellPaths.Bookmarks): a place with no
             files, so the list's commands under it find no rows to act on.

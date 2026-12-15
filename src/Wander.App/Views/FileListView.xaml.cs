@@ -226,7 +226,7 @@ public partial class FileListView : UserControl {
             ShowRatingColumn();
         } else if (e.PropertyName == nameof(MainViewModel.CurrentSort)) {
             ShowSortIndicator();
-        } else if (e.PropertyName == nameof(MainViewModel.IsSearchResults)) {
+        } else if (e.PropertyName == nameof(MainViewModel.ShowsLocations)) {
             ShowSearchColumns();
         } else if (e.PropertyName == nameof(MainViewModel.IsCurrentComputer)) {
             ShowVolumeColumns();
@@ -260,13 +260,13 @@ public partial class FileListView : UserControl {
             return;
         }
 
-        var visibility = vm.IsSearchResults ? Visibility.Visible : Visibility.Collapsed;
-        FolderColumn.Visibility = visibility;
-        MatchColumn.Visibility = visibility;
+        // The pins show where each row is, as results do; a match they have not.
+        FolderColumn.Visibility = vm.ShowsLocations ? Visibility.Visible : Visibility.Collapsed;
+        MatchColumn.Visibility = vm.IsSearchResults ? Visibility.Visible : Visibility.Collapsed;
         // The tiles' second line follows the same switch; the rows are
         // replaced wholesale when results come and go, so every tile reads
         // the flag fresh.
-        ((TileSecondLineConverter)Resources["TileSecondLine"]).ShowFolder = vm.IsSearchResults;
+        ((TileSecondLineConverter)Resources["TileSecondLine"]).ShowFolder = vm.ShowsLocations;
         FitNameColumn();
     }
 
@@ -1539,6 +1539,14 @@ public partial class FileListView : UserControl {
         if (Vm.IsPinKey(e.Key) && Vm.CanPinHere && Vm.RenamingPath is null && !ListVisuals.IsInsideTextBox(e.OriginalSource)) {
             if (!e.IsRepeat) {
                 Vm.TogglePinsForSelection();
+            }
+            e.Handled = true;
+
+            return;
+        }
+        if (Vm.IsPinsOnlyKey(e.Key) && Vm.RenamingPath is null && !ListVisuals.IsInsideTextBox(e.OriginalSource)) {
+            if (!e.IsRepeat) {
+                Vm.TogglePinsOnlyCommand.Execute(null);
             }
             e.Handled = true;
 

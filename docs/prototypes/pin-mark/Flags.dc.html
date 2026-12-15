@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Формы флажка</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.w{box-sizing:border-box;padding:20px 24px;background:#E4E4E4;color:#000000;font:12px "Segoe UI",system-ui,sans-serif;overflow:hidden;--g:12px}
+.w.s14{--g:14px}.w.s16{--g:16px}
+.w button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
+.t{--content:#FAFAFA;--chrome:#F3F3F3;--strip:#F7F7F7;--header:#EEEEEE;--sep:#DDDDDD;--hl:#E5E5E5;--text:#000000;--muted:#555555;--dim:#6E6E6E;--ghost:#767676;--hover:#E5F3FB;--hoverb:#D2ECF8;--sel:#CCE8FF;--selb:#AFD9F2;--ctlhover:#E5E5E5;--checked:#D0D0D0;--inputb:#ABADB3;--gal:#808080}
+.t.dark{--content:#1E1E1E;--chrome:#202020;--strip:#242424;--header:#2B2B2B;--sep:#3A3A3A;--hl:#3A3A3A;--text:#F0F0F0;--muted:#BDBDBD;--dim:#999999;--ghost:#8A8A8A;--hover:#2A2D30;--hoverb:#383C40;--sel:#1E3F5C;--selb:#2F5D85;--ctlhover:#333333;--checked:#404040;--inputb:#5C5C5C;--gal:#1A1A1A}
+.k-accent .t{--mark:#0067C0;--markd:#7CC4FA}.k-accent .t.dark{--mark:#60B0F0}
+.k-magenta .t{--mark:#C838E8;--markd:#E99BFA}.k-magenta .t.dark{--mark:#DB6FF2}
+.k-pink .t{--mark:#E0149F;--markd:#FF7ADF}.k-pink .t.dark{--mark:#FF5CD6}
+.k-indigo .t{--mark:#3D5AFE;--markd:#9DAEFF}.k-indigo .t.dark{--mark:#8C9EFF}
+.k-red .t{--mark:#C42B1C;--markd:#FF8A80}.k-red .t.dark{--mark:#FF7B6E}
+.k-orange .t{--mark:#A05000;--markd:#FFB454}.k-orange .t.dark{--mark:#E8A33D}
+.k-ink .t{--mark:#1A1A1A;--markd:#FFFFFF}.k-ink .t.dark{--mark:#F0F0F0}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;height:34px}
+.top .cap{color:#555555;margin-right:2px}
+.w .pill{height:30px;display:flex;align-items:center;gap:6px;padding:0 10px;border:1px solid #BDBDBD;border-radius:4px;background:#F6F6F6;color:#000000}
+.w .pill:hover{background:#FFFFFF}
+.w .pill.on{background:#FFFFFF;border-color:#000000;box-shadow:inset 0 0 0 1px #000000}
+.pill i{width:12px;height:12px;border-radius:2px;display:block}
+.heads,.var{display:grid;grid-template-columns:130px 627px 627px;column-gap:16px}
+.heads{color:#555555;padding:14px 0 6px;height:20px;box-sizing:content-box}
+.var{margin-bottom:10px;align-items:stretch}
+.vn{font-size:14px;font-weight:600;padding-top:10px}.vs{color:#555555;margin-top:2px}
+.t{display:grid;grid-template-columns:300px 129px 150px;column-gap:12px;align-items:start;padding:10px 12px;box-sizing:border-box;background:var(--chrome);color:var(--text)}
+.tbl{background:var(--content);border:1px solid var(--sep)}
+.th{height:24px;display:flex;align-items:center;color:var(--muted);border-bottom:1px solid var(--hl)}
+.th span{padding:0 6px;border-left:1px solid var(--hl);height:100%;display:flex;align-items:center;box-sizing:border-box}
+.row{position:relative;height:22px;display:flex;align-items:center;border:1px solid transparent;box-sizing:border-box}
+.row:hover,.row.hov{background:var(--hover);border-color:var(--hoverb)}
+.row.sel{background:var(--sel);border-color:var(--selb)}
+.w .pc{width:22px;align-self:stretch;flex:none;display:flex;align-items:center;justify-content:center}
+.mk{width:var(--g);height:var(--g);flex:none;display:block;color:var(--mark)}
+.mk path{fill:currentColor}
+.mk.ol path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mk.sm{width:calc(var(--g) - 2px);height:calc(var(--g) - 2px)}
+.d .mk{color:var(--markd)}
+.row .mk{color:transparent}
+.row:hover .mk,.row.hov .mk{color:var(--ghost)}
+.row.pin .mk{color:var(--mark)}
+.ico{position:relative;width:16px;height:16px;flex:none;margin:0 4px 0 2px;color:var(--muted)}
+.ic{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
+.git{position:absolute;left:-3px;bottom:-3px;width:9px;height:9px}
+.nm{flex:1;min-width:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt{width:74px;flex:none;display:flex;align-items:center;gap:4px;padding:0 6px;box-sizing:border-box;color:#D08A00;font-size:11px}
+.lb{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.l1{background:#D9534F}.l2{background:#E0B32C}.l3{background:#5CA94D}.l4{background:#3E7CC4}
+.gal{padding:8px;background:var(--gal)}
+.w .thumb{position:relative;width:113px;height:84px;display:block;overflow:hidden}
+.pic{position:absolute;inset:0;width:100%;height:100%}
+.plate{position:absolute;left:2px;bottom:2px;display:flex;align-items:center;gap:3px;height:14px;padding:0 3px;border-radius:2px;background:rgba(0,0,0,.2);font-size:10px;color:#FFD37A}
+.fsbar{height:26px;margin-top:8px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#202020;color:#FFD37A;box-sizing:border-box}
+.fsbar i{color:#8A8A8A;font-style:normal}
+.strip{height:32px;display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--strip);border:1px solid var(--sep);box-sizing:border-box}
+.w .sb{height:22px;display:flex;align-items:center;gap:4px;padding:0 6px;border:1px solid transparent;border-radius:3px;color:var(--muted);box-sizing:border-box}
+.w .sb:hover{background:var(--ctlhover)}
+.w .sb.on{background:var(--checked);border-color:var(--inputb);color:var(--text)}
+.fst{color:#AAAAAA;letter-spacing:1px}
+.ph{height:24px;margin-top:8px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--header);border:1px solid var(--sep);color:var(--muted);font-weight:600;box-sizing:border-box}
+.ph .cnt{color:var(--dim);font-weight:400}
+</style>
+</helmet>
+<div class="w {{rootCls}}" style="width: 1472px; height: 1450px">
+
+  <div class="top">
+    <span class="cap">Цвет</span>
+    <sc-for list="{{ colors }}" as="c" hint-placeholder-count="7">
+      <button class="pill {{c.cls}}" onClick="{{ c.pick }}" title="{{c.key}}"><i style="{{c.chip}}"></i>{{c.name}}</button>
+    </sc-for>
+    <span class="cap" style="margin-left: 20px">Размер</span>
+    <sc-for list="{{ sizes }}" as="z" hint-placeholder-count="3">
+      <button class="pill {{z.cls}}" onClick="{{ z.pick }}">{{z.name}}</button>
+    </sc-for>
+  </div>
+
+  <div class="heads"><span>Форма</span><span>Светлая тема</span><span>Тёмная тема</span></div>
+
+  <sc-for list="{{ shapes }}" as="v" hint-placeholder-count="7">
+    <div class="var">
+      <div><div class="vn">{{v.title}}</div><div class="vs">{{v.sub}}</div></div>
+      <sc-for list="{{ v.halves }}" as="h" hint-placeholder-count="2">
+        <div class="t {{h.cls}}">
+          <div class="tbl">
+            <div class="th"><span style="width: 22px; border-left: 0"></span><span style="width: 22px"></span><span style="flex: 1">Имя</span><span style="width: 74px">Оценка</span></div>
+            <sc-for list="{{ h.rows }}" as="r" hint-placeholder-count="5">
+              <div class="row {{r.cls}}">
+                <button class="pc" onClick="{{ r.toggle }}" title="{{r.tip}}" aria-label="{{r.tip}}"><svg class="mk {{r.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{r.d}}"/></svg></button>
+                <span class="ico"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="{{r.iconD}}"/></svg>
+                  <sc-if value="{{ r.gitOk }}" hint-placeholder-val="{{ false }}"><svg class="git" viewBox="0 0 9 9" role="img" aria-label="git: без изменений"><circle cx="4.5" cy="4.5" r="4.5" fill="#2EA043"/><path d="M2.3 4.7l1.5 1.5 2.9-3" fill="none" stroke="#FFFFFF" stroke-width="1.3"/></svg></sc-if>
+                  <sc-if value="{{ r.gitMod }}" hint-placeholder-val="{{ false }}"><svg class="git" viewBox="0 0 9 9" role="img" aria-label="git: изменён"><circle cx="4.5" cy="4.5" r="4.5" fill="#D1242F"/><path d="M4.5 2v3.2M4.5 6.6v.6" fill="none" stroke="#FFFFFF" stroke-width="1.3"/></svg></sc-if>
+                </span>
+                <span class="nm">{{r.name}}</span>
+                <span class="rt"><sc-if value="{{ r.hasLabel }}" hint-placeholder-val="{{ false }}"><i class="lb {{r.lb}}"></i></sc-if>{{r.stars}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div>
+            <div class="gal">
+              <div class="thumb">
+                <svg class="pic" viewBox="0 0 113 84" preserveAspectRatio="none" aria-hidden="true"><rect width="113" height="84" fill="#8FB3D1"/><path d="M0 60l28-30 20 18 22-28 43 44v20H0z" fill="#56666F"/><path d="M0 70h113v14H0z" fill="#6F8256"/></svg>
+                <span class="plate d"><svg class="mk sm {{v.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{v.d}}"/></svg><i class="lb l1"></i>★★★★</span>
+              </div>
+            </div>
+            <div class="fsbar d"><svg class="mk {{v.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{v.d}}"/></svg>★★★<i>★★</i></div>
+          </div>
+
+          <div>
+            <div class="strip">
+              <button class="sb" title="Только пины, выключено"><svg class="mk {{v.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{v.d}}"/></svg>14</button>
+              <button class="sb on" title="Только пины, включено"><svg class="mk {{v.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{v.d}}"/></svg>14</button>
+              <span class="fst">★★★</span>
+            </div>
+            <div class="ph"><svg class="mk {{v.mk}}" viewBox="0 0 16 16" aria-hidden="true"><path d="{{v.d}}"/></svg>Пины<span class="cnt">14</span></div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </sc-for>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1472,"height":1450}}'>
+class Component extends DCLogic {
+  state = { color: 'magenta', size: '12', flip: {} };
+
+  renderVals() {
+    const s = this.state;
+    const FILE = 'M4 2.5h5l3 3v8H4zM9 2.5v3h3';
+    const DIR = 'M2 4.5h4l1.5 1.5H14v6.5H2z';
+    const palette = [
+      { id: 'accent', name: 'Акцент', key: 'PinMark, как сейчас', hex: '#0067C0' },
+      { id: 'magenta', name: 'Маджента', key: 'ReviewSharp', hex: '#C838E8' },
+      { id: 'pink', name: 'Розовый', key: 'ReviewPeaking, приглушён', hex: '#E0149F' },
+      { id: 'indigo', name: 'Индиго', key: 'ReviewUnder', hex: '#3D5AFE' },
+      { id: 'red', name: 'Красный', key: 'StatusErrorGlyph', hex: '#C42B1C' },
+      { id: 'orange', name: 'Оранжевый', key: 'TextWarning', hex: '#A05000' },
+      { id: 'ink', name: 'Нейтральный', key: 'TextPrimary', hex: '#1A1A1A' }
+    ];
+    const colors = palette.map((c) => ({
+      name: c.name,
+      key: c.key,
+      chip: 'background: ' + c.hex,
+      cls: s.color === c.id ? 'on' : '',
+      pick: () => this.setState({ color: c.id })
+    }));
+    const sizes = ['12', '14', '16'].map((z) => ({
+      name: z + ' px',
+      cls: s.size === z ? 'on' : '',
+      pick: () => this.setState({ size: z })
+    }));
+
+    const list = [
+      { id: 'notch', title: 'А С вырезом', sub: 'как в первой примерке', mk: '', d: 'M3 1.5h1.8v13H3zM4.8 2.5h9l-3 3.25 3 3.25h-9z' },
+      { id: 'rect', title: 'Б Прямоугольный', sub: '', mk: '', d: 'M3 1.5h1.8v13H3zM4.8 2.5h8.7V9H4.8z' },
+      { id: 'tri', title: 'В Вымпел', sub: 'треугольное полотнище', mk: '', d: 'M3 1.5h1.8v13H3zM4.8 2l9.2 3.75L4.8 9.5z' },
+      { id: 'wave', title: 'Г Волна', sub: 'полотнище на ветру', mk: '', d: 'M3 1.5h1.8v13H3zM4.8 3c1.5-1.1 3-1.1 4.5 0s3 1.1 4.5 0v6c-1.5 1.1-3 1.1-4.5 0s-3-1.1-4.5 0z' },
+      { id: 'slant', title: 'Д Скошенный', sub: '', mk: '', d: 'M3 1.5h1.8v13H3zM4.8 2.5H14L11.8 9h-7z' },
+      { id: 'big', title: 'Е Крупный', sub: 'полотнище от верха, вырез', mk: '', d: 'M2.5 1.5h2v13h-2zM4.5 1.5h10L11 5.75 14.5 10h-10z' },
+      { id: 'line', title: 'Ж Контур', sub: 'линией, без заливки', mk: 'ol', d: 'M4 14.5v-12h9.5l-3 3.25 3 3.25H4' },
+      { id: 'mark', title: 'З Закладка', sub: 'лента без древка', mk: '', d: 'M4 1.5h8v13l-4-3.6-4 3.6z' }
+    ];
+    const short = [
+      { name: 'Горы', dir: true, pin: true, git: 'ok' },
+      { name: 'IMG_4402.CR3', hov: true },
+      { name: 'IMG_4403.CR3', pin: true, stars: '★★★★' },
+      { name: 'IMG_4404.CR3', pin: true, sel: true, label: 1, stars: '★★' },
+      { name: 'notes.md', pin: true, git: 'mod', label: 4 }
+    ];
+    const flip = (key) => () => {
+      const next = Object.assign({}, s.flip);
+      next[key] = !next[key];
+      this.setState({ flip: next });
+    };
+    const rowsOf = (v) => short.map((r, i) => {
+      const key = v.id + ':' + i;
+      const on = !!r.pin !== !!s.flip[key];
+      return {
+        name: r.name,
+        stars: r.stars || '',
+        cls: (on ? 'pin' : '') + (r.sel ? ' sel' : '') + (r.hov ? ' hov' : ''),
+        mk: v.mk,
+        d: v.d,
+        iconD: r.dir ? DIR : FILE,
+        gitOk: r.git === 'ok',
+        gitMod: r.git === 'mod',
+        hasLabel: !!r.label,
+        lb: 'l' + (r.label || 1),
+        tip: on ? 'Снять пин' : 'Поставить пин',
+        toggle: flip(key)
+      };
+    });
+    const shapes = list.map((v) => {
+      const rows = rowsOf(v);
+      return { title: v.title, sub: v.sub, mk: v.mk, d: v.d, halves: [{ cls: '', rows: rows }, { cls: 'dark', rows: rows }] };
+    });
+
+    return {
+      rootCls: 'k-' + s.color + (s.size === '12' ? '' : ' s' + s.size),
+      colors: colors,
+      sizes: sizes,
+      shapes: shapes
+    };
+  }
+}
+</script>
+</body>
+</html>

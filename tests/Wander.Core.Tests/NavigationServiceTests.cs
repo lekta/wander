@@ -271,4 +271,13 @@ public class NavigationServiceTests {
         nav.GoBack();
         Assert.Equal(Baz, nav.Current);
     }
+
+    [Fact]
+    public void GoUp_FromAFoldersPins_LeadsToAllPins_AndNoFurther() {
+        var nav = new NavigationService();
+        nav.NavigateTo(Wander.Core.Pins.PinsPlace.Of(FooBar));
+
+        Assert.Equal(Wander.Core.Shell.ShellPaths.Pins, nav.GoUp());
+        Assert.False(nav.CanGoUp);
+    }
 }

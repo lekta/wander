@@ -4,6 +4,7 @@ using Wander.App.ViewModels;
 using Wander.Core.FileSystem;
 using Wander.Core.Logging;
 using Wander.Core.Navigation;
+using Wander.Core.Pins;
 using Wander.Core.Shell;
 
 
@@ -286,6 +287,12 @@ public sealed class NavigationController : ObservableObject {
             return;
         }
 
+        // The pins' place: "Pins", and a folder's after it (PLAN, "Pins", step 7).
+        if (PinsPlace.Is(current)) {
+            Breadcrumbs = PinsPlace.Crumbs(current, Strings.PinsHeader).ToArray();
+
+            return;
+        }
         if (ResolveDisplayName(current) is { } shellName) {
             Breadcrumbs = new[] { new PathCrumb(shellName, current) };
 

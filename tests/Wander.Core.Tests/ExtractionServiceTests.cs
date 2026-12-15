@@ -473,6 +473,25 @@ public class ExtractionServiceTests {
     }
 
     /// <summary>
+    /// A file cut between the volumes of a multi-part rar: the engine
+    /// reports it done, writes nothing and fails the run. It is a failure,
+    /// not an "Ok" with no file behind it.
+    /// </summary>
+    [Fact]
+    public async Task Extract_ReportedButNotWritten_IsAFailure_AndStaysOutOfUndo() {
+        var (service, ns, fs, _, undo) = Setup();
+        ns.Lost.Add(InnerHuge);
+
+        var results = await service.ExtractAsync(
+            new[] { InnerReadme, InnerHuge }, Target, new FakeConflictResolver(), CancellationToken.None);
+
+        Assert.Equal(new[] { BatchItemStatus.Ok, BatchItemStatus.Failed }, results.Select(r => r.Status));
+        Assert.IsType<IOException>(results[1].Error);
+        Assert.True(fs.FileExists(TargetReadme));
+        Assert.Equal(1, undo.Depth);
+    }
+
+    /// <summary>
     /// The window says "password" only when the shell named no cause, and it
     /// can tell only by the item's error: that is where the kind of
     /// failure has to arrive, not flattened into a message.

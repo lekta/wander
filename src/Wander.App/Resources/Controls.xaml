@@ -97,12 +97,13 @@
     <StreamGeometry x:Key="StarShape">M6,1.91 L7.06,4.97 L10.3,5.03 L7.72,6.99 L8.66,10.09 L6,8.24 L3.34,10.09 L4.28,6.99 L1.7,5.03 L4.94,4.97 Z</StreamGeometry>
 
     <!--
-        A pin (PLAN, "Pins"): the prototype's push pin, its 16 px box
-        (docs/prototypes/pins), the head closed - filled when the pin is
-        there - and the needle a line. One shape for the row, the badge,
-        the strip's button and the picture's bar; the colour is theirs.
+        A pin (PLAN, "Pins"): a flag with a notch, chosen 2026-12-15
+        (docs/prototypes/pin-mark, board Flags, shape A), in a 16 px box -
+        the pole a line, the cloth closed and filled when the pin is
+        there. One shape for the row, the badge, the strip's button and
+        the picture's bar; the colour is theirs.
     -->
-    <StreamGeometry x:Key="PinShape">M10,2 L14,6 L11.6,6.7 L9.4,8.9 L9.8,11.9 L8,13.7 L2.3,8 L4,6.2 L7,6.6 L9.2,4.4 Z M5,11 L2,14</StreamGeometry>
+    <StreamGeometry x:Key="PinShape">M3.9,1.5 L3.9,14.5 M3.9,2.5 L13.8,2.5 L10.8,5.75 L13.8,9 L3.9,9 Z</StreamGeometry>
 
     <!-- The pin drawn at 12 px: the brush is set by who draws it, as Stroke and, for a pin that is there, Fill. -->
     <Style x:Key="PinGlyph" TargetType="Path">

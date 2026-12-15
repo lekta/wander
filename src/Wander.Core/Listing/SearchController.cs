@@ -306,7 +306,7 @@ public sealed class SearchController : INotifyPropertyChanged {
             }
         }
 
-        return entry.IsFolderLike || _rating.Matches(entry);
+        return _rating.Keeps(entry);
     }
 
 
@@ -359,11 +359,11 @@ public sealed class SearchController : INotifyPropertyChanged {
                     if (applies && (e.IsFolderLike || !shot.Query.Matches(facts!.Of(e)))) {
                         continue;
                     }
-                    // Folders are never filtered out by a rating: a folder
-                    // has no stars, and hiding the way back out of a folder
-                    // of three-star photos is not what "show me three stars"
-                    // asked for.
-                    if (!e.IsFolderLike && !rating.Matches(e)) {
+                    // Folders are not filtered out by stars: a folder has no
+                    // stars, and hiding the way back out of a folder of
+                    // three-star photos is not what "show me three stars"
+                    // asked for. "Only pins" hides them too (RatingFilter.Keeps).
+                    if (!rating.Keeps(e)) {
                         continue;
                     }
                     result.Add(e);

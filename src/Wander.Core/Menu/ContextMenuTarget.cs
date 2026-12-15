@@ -57,6 +57,12 @@ public sealed record ContextMenuTarget {
     public bool IsSearchResult { get; init; }
 
     /// <summary>
+    /// The rows are pins from anywhere (PLAN, "Pins", step 7): as a search
+    /// result, one of them earns "go to its folder".
+    /// </summary>
+    public bool IsPinsPlace { get; init; }
+
+    /// <summary>
     /// True inside a shell namespace (the Recycle Bin today). Entries there
     /// are backed by <c>$Recycle.Bin</c> files, so every filesystem verb is
     /// suppressed — same reason the commands themselves refuse to run.

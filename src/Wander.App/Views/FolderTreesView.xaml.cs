@@ -231,11 +231,19 @@ public partial class FolderTreesView : UserControl {
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) {
         if (e.OldValue is MainViewModel old) {
             old.PropertyChanged -= OnViewModelChanged;
+            old.PinsPanel.PropertyChanged -= OnPinsPanelChanged;
             old.Trees.Projected -= OnProjected;
         }
         if (e.NewValue is MainViewModel vm) {
             vm.PropertyChanged += OnViewModelChanged;
+            vm.PinsPanel.PropertyChanged += OnPinsPanelChanged;
             vm.Trees.Projected += OnProjected;
+            ApplyPanelsLayout();
+        }
+    }
+
+    private void OnPinsPanelChanged(object? sender, PropertyChangedEventArgs e) {
+        if (e.PropertyName is nameof(PinsPanelViewModel.IsShown) or nameof(PinsPanelViewModel.IsExpanded)) {
             ApplyPanelsLayout();
         }
     }
@@ -253,7 +261,7 @@ public partial class FolderTreesView : UserControl {
         // after the window is loaded (MainViewModel.RestorePaneSizes), long
         // after the data context did.
         if (e.PropertyName is nameof(MainViewModel.IsBookmarksExpanded) or nameof(MainViewModel.IsDrivesExpanded)
-            or nameof(MainViewModel.BookmarksHeight)) {
+            or nameof(MainViewModel.BookmarksHeight) or nameof(MainViewModel.PinsHeight)) {
             ApplyPanelsLayout();
         }
     }
@@ -348,6 +356,20 @@ public partial class FolderTreesView : UserControl {
         }
         DrivesRow.Height = drives ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         BookmarksSplitter.Visibility = bookmarks && drives ? Visibility.Visible : Visibility.Collapsed;
+
+        // The pins, the third panel under the drives (PLAN, "Pins", step 6):
+        // a height of their own by their own divider, which is there only
+        // above an unfolded "Computer" - a divider on a header-only row
+        // has nothing to give. Folded or gone, the row is its header or nothing.
+        bool pins = Vm.PinsPanel.IsShown && Vm.PinsPanel.IsExpanded;
+        if (pins) {
+            PinsRow.MinHeight = 44;
+            PinsRow.Height = new GridLength(Vm.PinsHeight);
+        } else {
+            PinsRow.MinHeight = 0;
+            PinsRow.Height = GridLength.Auto;
+        }
+        PinsSplitter.Visibility = pins && drives ? Visibility.Visible : Visibility.Collapsed;
         CapBookmarksRow();
     }
 
@@ -370,11 +392,21 @@ public partial class FolderTreesView : UserControl {
 
     private void CapBookmarksRow() {
         double divider = BookmarksSplitter.Visibility == Visibility.Visible ? BookmarksSplitter.Height : 0;
-        BookmarksRow.MaxHeight = Math.Max(0, ActualHeight - divider - DrivesRow.MinHeight);
+        double pinsDivider = PinsSplitter.Visibility == Visibility.Visible ? PinsSplitter.Height : 0;
+        double pins = PinsRow.Height.IsAbsolute ? PinsRow.Height.Value : PinsPanel.ActualHeight;
+        BookmarksRow.MaxHeight = Math.Max(0, ActualHeight - divider - pinsDivider - DrivesRow.MinHeight - pins);
+        // The pins give way the same: the bookmarks keep at least their minimum above them.
+        PinsRow.MaxHeight = PinsRow.Height.IsAbsolute
+            ? Math.Max(PinsRow.MinHeight, ActualHeight - divider - pinsDivider - DrivesRow.MinHeight - BookmarksRow.MinHeight)
+            : double.PositiveInfinity;
     }
 
     private void BookmarksSplitter_DragCompleted(object sender, DragCompletedEventArgs e) {
         Vm.BookmarksHeight = BookmarksRow.ActualHeight;
+    }
+
+    private void PinsSplitter_DragCompleted(object sender, DragCompletedEventArgs e) {
+        Vm.PinsHeight = PinsRow.ActualHeight;
     }
 
 

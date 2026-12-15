@@ -385,17 +385,18 @@ public class SearchControllerTests {
     }
 
     [Fact]
-    public async Task PinsOnly_KeepsThePinnedFiles_AndTheFolders() {
+    public async Task PinsOnly_KeepsThePinnedFilesAndFolders_Only() {
         var pinned = Photo("pinned.jpg") with { IsPinned = true };
         var plain = Photo("plain.jpg");
         var folder = Photo("selects", kind: EntryKind.Directory);
+        var pinnedFolder = Photo("keep", kind: EntryKind.Directory) with { IsPinned = true };
         var sc = new SearchController();
-        sc.SetSource(new[] { folder, pinned, plain });
+        sc.SetSource(new[] { folder, pinnedFolder, pinned, plain });
 
         var next = WaitForNextFilteredAsync(sc);
         sc.RatingFilter = RatingFilter.None.TogglePins();
 
-        Assert.Equal(new[] { folder, pinned }, await next);
+        Assert.Equal(new[] { pinnedFolder, pinned }, await next);
     }
 
     [Fact]

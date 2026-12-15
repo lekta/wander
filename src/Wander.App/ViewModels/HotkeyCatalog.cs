@@ -89,6 +89,7 @@ public static class HotkeyCatalog {
             new HotkeyRow(Strings.HotkeyGestureRateInGallery, Strings.HotkeyRateInGallery),
             new HotkeyRow(Strings.HotkeyGestureColorInGallery, Strings.HotkeyColorInGallery),
             new HotkeyRow(Strings.HotkeyGesturePin, Strings.HotkeyPin),
+            new HotkeyRow(Strings.HotkeyGesturePinsOnly, Strings.HotkeyPinsOnly),
             new HotkeyRow("Ctrl + Shift + 2", Strings.HotkeyViewLargeIcons),
             new HotkeyRow("Ctrl + Shift + 6", Strings.HotkeyViewDetails),
             new HotkeyRow("Ctrl + Shift + 7", Strings.HotkeyViewTiles),

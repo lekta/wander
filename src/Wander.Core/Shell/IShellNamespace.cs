@@ -207,6 +207,11 @@ public static class ShellPaths {
     /// <summary>The bookmarks' own page in the list, where they are managed.
     /// Wander's own place: no such URI outside it, nothing to enumerate.</summary>
     public const string Bookmarks = "shell:WanderBookmarks";
+
+    /// <summary>The pins as a list (PLAN, "Pins", step 7): all of them, or a
+    /// folder's after a backslash - <c>Wander.Core.Pins.PinsPlace</c>.
+    /// Wander's own place, read from the pin book, not the shell.</summary>
+    public const string Pins = "shell:WanderPins";
 }
 
 

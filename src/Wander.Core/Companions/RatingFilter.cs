@@ -34,7 +34,8 @@ namespace Wander.Core.Companions;
 /// </param>
 /// <param name="Pins">
 /// Only the pinned rows pass (PLAN, "Pins", step 5) - with stars or colours
-/// set too, a row has to pass both. Folders stay, as they do for the stars.
+/// set too, a row has to pass both. Unlike the stars it hides folders too:
+/// only a pinned folder stays (step 5a).
 /// </param>
 public sealed record RatingFilter(int Ranks, int Colors, bool Pins = false) {
     /// <summary>Highest star count, mirroring <see cref="Pp3Sidecar.MaxRank"/>.</summary>
@@ -102,6 +103,19 @@ public sealed record RatingFilter(int Ranks, int Colors, bool Pins = false) {
     /// <summary>The strip's pin button: only the pinned rows, or all of them again.</summary>
     public RatingFilter TogglePins() {
         return this with { Pins = !Pins };
+    }
+
+
+    /// <summary>
+    /// Whether a listing row stays: a folder has no stars and stays for them
+    /// (the way back out), but under "only pins" it stays only when pinned.
+    /// </summary>
+    public bool Keeps(FileSystemEntry entry) {
+        if (entry.IsFolderLike) {
+            return !Pins || entry.IsPinned;
+        }
+
+        return Matches(entry);
     }
 
 

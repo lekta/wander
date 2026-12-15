@@ -255,4 +255,14 @@ public class RatingFilterTests {
         Assert.True(filter.Pins);
         Assert.Equal(RatingFilter.None.PickRank(2), filter.TogglePins());
     }
+
+    [Fact]
+    public void Pins_HideTheFoldersWithoutAPin_StarsDoNot() {
+        var folder = Photo() with { Name = "raw", FullPath = @"C:\shoot\raw", Kind = EntryKind.Directory };
+
+        Assert.False(RatingFilter.None.TogglePins().Keeps(folder));
+        Assert.True(RatingFilter.None.TogglePins().Keeps(folder with { IsPinned = true }));
+        Assert.True(RatingFilter.None.PickRank(3).Keeps(folder));
+        Assert.False(RatingFilter.None.PickRank(3).Keeps(Photo(rank: 1)));
+    }
 }

@@ -141,7 +141,7 @@ public static class ContextMenuBuilder {
             items.Add(Cmd(MenuCommandId.NewFolder) with { Header = Text.Get(NewFolderInsideKey), Gesture = null });
         }
         // A result was found somewhere below: where, is the next question.
-        if (t.IsSingle && t.IsSearchResult) {
+        if (t.IsSingle && (t.IsSearchResult || t.IsPinsPlace)) {
             items.Add(Cmd(MenuCommandId.GoToLocation));
         }
         // Two files, of any kind and from anywhere a search found them: the

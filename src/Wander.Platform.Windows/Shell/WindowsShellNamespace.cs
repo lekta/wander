@@ -3,6 +3,7 @@ using Wander.Core;
 using Wander.Core.FileSystem;
 using Wander.Core.Localization;
 using Wander.Core.Logging;
+using Wander.Core.Pins;
 using Wander.Core.Shell;
 
 namespace Wander.Platform.Windows.Shell;
@@ -48,7 +49,7 @@ public sealed class WindowsShellNamespace : IShellNamespace {
 
 
     public bool IsShellPath(string path) {
-        return IsRecycleBin(path) || IsComputer(path) || IsBookmarks(path) || DevicePath.Is(path) || ParseArchive(path) is not null;
+        return IsRecycleBin(path) || IsComputer(path) || IsBookmarks(path) || PinsPlace.Is(path) || DevicePath.Is(path) || ParseArchive(path) is not null;
     }
 
     /// <summary>
@@ -69,7 +70,7 @@ public sealed class WindowsShellNamespace : IShellNamespace {
     }
 
     public bool CanNavigate(string path) {
-        if (IsRecycleBin(path) || IsComputer(path) || IsBookmarks(path)) {
+        if (IsRecycleBin(path) || IsComputer(path) || IsBookmarks(path) || PinsPlace.Is(path)) {
             return true;
         }
         if (DevicePath.Is(path)) {
@@ -134,6 +135,8 @@ public sealed class WindowsShellNamespace : IShellNamespace {
         return IsRecycleBin(shellPath) ? Text.Get("SpecialFolderRecycleBin")
             : IsComputer(shellPath) ? Text.Get("ComputerHeader")
             : IsBookmarks(shellPath) ? Text.Get("BookmarksHeader")
+            : PinsPlace.FolderOf(shellPath) is { } pinned ? Text.Get("PinsHeader") + " › " + PinsPlace.NameOf(pinned)
+            : PinsPlace.Is(shellPath) ? Text.Get("PinsHeader")
             : DevicePath.Parse(shellPath) is { IsRoot: true } device ? device.Device
             : null;
     }

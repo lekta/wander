@@ -998,6 +998,9 @@
   <data name="ErrorArchiveLocked" xml:space="preserve">
     <value>архив защищён паролем</value>
   </data>
+  <data name="ErrorArchiveEntryUnreadable" xml:space="preserve">
+    <value>запись не читается — архив повреждён или продолжается в другом томе</value>
+  </data>
   <data name="ErrorDeviceGone" xml:space="preserve">
     <value>устройство отключено или не готово</value>
   </data>
@@ -3591,7 +3594,31 @@
   <data name="HotkeyPin" xml:space="preserve">
     <value>Поставить или снять пин выделенным файлам</value>
   </data>
+  <data name="HotkeyGesturePinsOnly" xml:space="preserve">
+    <value>Shift + клавиша пина (кроме Insert)</value>
+  </data>
+  <data name="HotkeyPinsOnly" xml:space="preserve">
+    <value>Только пины: включить или выключить</value>
+  </data>
   <data name="MenuCmdSelectPinned" xml:space="preserve">
     <value>Выделить пины</value>
+  </data>
+  <data name="PinsHeader" xml:space="preserve">
+    <value>Пины</value>
+  </data>
+  <data name="PinsOpenHint" xml:space="preserve">
+    <value>Все пины, по папкам</value>
+  </data>
+  <data name="PinsToggleHint" xml:space="preserve">
+    <value>Свернуть / развернуть пины</value>
+  </data>
+  <data name="PinsCloseHint" xml:space="preserve">
+    <value>Закрыть плашку. Вернуть — «Вид» › «Пины»</value>
+  </data>
+  <data name="MenuPinsPane" xml:space="preserve">
+    <value>Пины</value>
+  </data>
+  <data name="PinsNone" xml:space="preserve">
+    <value>Пинов нет</value>
   </data>
 </root>

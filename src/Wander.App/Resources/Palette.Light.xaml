@@ -149,9 +149,10 @@
     <SolidColorBrush x:Key="AccentStroke" Color="#0078D7"/>
 
     <!-- A pin on a row (PLAN, "Pins"): the pin itself, and the outline of
-         one that is not there under the cursor - the prototype's accent
-         and its disabled grey (docs/prototypes/pins). -->
-    <SolidColorBrush x:Key="PinMark" Color="#0067C0"/>
+         one that is not there under the cursor - magenta, the one hue
+         stars, labels, git overlays and the selection leave free
+         (2026-12-15, docs/prototypes/pin-mark), and a disabled grey. -->
+    <SolidColorBrush x:Key="PinMark" Color="#C838E8"/>
     <SolidColorBrush x:Key="PinMarkHover" Color="#767676"/>
 
     <!-- The sharpness score on a gallery cell's dark plate: the mark's own

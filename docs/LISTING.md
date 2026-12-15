@@ -46,6 +46,24 @@ drop, слежение за папкой, поиск и фильтры, гале
   `ContextMenuBuilder.BuildBackground` (`ContextMenuTarget.HasPins`),
   исполняет `FileListView.SelectPinned`.
 
+Правки (пины, шаги 5а–7):
+- хочу, что прячет «только пины» → `RatingFilter.Keeps` (папки — только с
+  пином), тесты `RatingFilterTests`, `SearchControllerTests`; сочетание
+  `Shift`+клавиша — `MainViewModel.IsPinsOnlyKey`, ловит
+  `FileListView.List_PreviewKeyDown`;
+- хочу дерево плашки иначе → `Core/Pins/PinTree`, тест `PinTreeTests`;
+  плашка — `ViewModels/PinsPanelViewModel`, `MainViewModel.ShowPinTree`,
+  проверка папок — `CheckPinFoldersAsync`;
+- хочу место пинов иначе → путь — `Core/Pins/PinsPlace`
+  (`ShellPaths.Pins`), тест `PinsPlaceTests`; строки — `PinnedPaths`,
+  `ReadPinRows`, `ForgetGonePins`, ветка `pinned` в
+  `MainViewModel.RefreshShellAsync`; перечитывается из `ShowPins`;
+  крошки — `NavigationController.RebuildBreadcrumbs`, имя —
+  `WindowsShellNamespace.GetDisplayName`; что можно со строками —
+  `RowsAreFiles`, `PlaceOf`; колонка «Папка» — `ShowsLocations`; меню
+  «Перейти к расположению» — `ContextMenuTarget.IsPinsPlace`; вид и
+  порядок — одна запись `FolderBookKey`.
+
 ## Сессия папки — `Wander.Core/Listing/`
 
 Машина **решений** без ввода-вывода (O11): факты на входе («навигация в
@@ -631,7 +649,25 @@ volumes`, `Pins follow`, `Pins swept`, `Pins of deleted items`.
   делает (строка в лог). Нажатие обработано — WPF не шлёт символ в
   type-ahead.
 - **Только пины** — признак `RatingFilter.Pins` в предикате
-  `SearchController` вместе со звёздами («и»), папки остаются; помнится
+  `SearchController` вместе со звёздами («и»); папки остаются только с
+  пином (`RatingFilter.Keeps`); `Shift`+клавиша пина переключает там, где
+  видна кнопка (не для `Insert`: `Shift+Ins` — вставка); помнится
   по папке (`FolderPlace.FilterPins`) при «Запоминать фильтр». Снят
   последний пин папки — фильтр выключается сам (`UpdatePinCount`); к
   результатам поиска фильтр не применяется, как и звёзды.
+- **Плашка «Пины»** — третья слева, под «Компьютером»
+  (`FolderTreesView`, строки `PinsRow`, `PinsSplitter`; высота —
+  `AppState.PinsHeight`, видна и развёрнута — `IsPinsVisible`,
+  `IsPinsExpanded`). Нет пинов — нет плашки; крестик закрывает, галочка
+  «Пины» в меню «Вид» возвращает [допущение]. Дерево — `PinTree`: узел —
+  папка с пинами или предок, под которым расходятся две ветки (серый, не
+  нажимается). Число — пины в виду (без корзины и отключённых томов).
+  Папки проверяются на пуле при показе и по `Changed`: том на месте, папки
+  нет, чистка включена — `Forget`. Клавиатуры в плашке нет — только мышь.
+- **Список пинов** — место `shell:WanderPins` (все) и
+  `shell:WanderPins\<папка>`; листинг — ветка `RefreshShellAsync` по путям
+  из книги (`GetEntry` на пуле), правка книги — перечитать (`ShowPins` →
+  `Refresh`), снятый пин выпадает. Строки — файлы: переименование,
+  удаление, операции меню; само место — только чтение (вставка, новая
+  папка, drop — нет). Пропавший файл на месте тома — пин снимается при
+  включённой чистке. Все пины — плоско с колонкой «Папка», групп нет.

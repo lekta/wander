@@ -897,6 +897,9 @@
   <data name="ErrorArchiveLocked" xml:space="preserve">
     <value>the archive is password-protected</value>
   </data>
+  <data name="ErrorArchiveEntryUnreadable" xml:space="preserve">
+    <value>the entry cannot be read — the archive is damaged or continues in another volume</value>
+  </data>
   <data name="ErrorDeviceGone" xml:space="preserve">
     <value>the device is disconnected or not ready</value>
   </data>
@@ -3309,7 +3312,31 @@
   <data name="HotkeyPin" xml:space="preserve">
     <value>Pin or unpin the selected files</value>
   </data>
+  <data name="HotkeyGesturePinsOnly" xml:space="preserve">
+    <value>Shift + the pin key (not Insert)</value>
+  </data>
+  <data name="HotkeyPinsOnly" xml:space="preserve">
+    <value>Only pins: on or off</value>
+  </data>
   <data name="MenuCmdSelectPinned" xml:space="preserve">
     <value>Select pinned</value>
+  </data>
+  <data name="PinsHeader" xml:space="preserve">
+    <value>Pins</value>
+  </data>
+  <data name="PinsOpenHint" xml:space="preserve">
+    <value>All pins, by folder</value>
+  </data>
+  <data name="PinsToggleHint" xml:space="preserve">
+    <value>Collapse / expand pins</value>
+  </data>
+  <data name="PinsCloseHint" xml:space="preserve">
+    <value>Close the panel. Bring it back with View › Pins</value>
+  </data>
+  <data name="MenuPinsPane" xml:space="preserve">
+    <value>Pins</value>
+  </data>
+  <data name="PinsNone" xml:space="preserve">
+    <value>No pins</value>
   </data>
 </root>

@@ -207,6 +207,11 @@ public sealed class MainViewModel : ObservableObject {
     // A run of pins set or taken off at once: the rows show them once, after.
     private bool _pinsBatch;
 
+    // The "Pins" panel's check of its folders on the pool: running, and
+    // asked again meanwhile (CheckPinFoldersAsync).
+    private bool _pinFoldersChecking;
+    private bool _pinFoldersAgain;
+
     // Renames and moves Wander itself made lately: the watcher reports them
     // again, and following a pin twice along a swap would undo what
     // FollowPins already did. Only the exact pair is skipped (audit
@@ -225,6 +230,7 @@ public sealed class MainViewModel : ObservableObject {
     private double _previewWidth = 280;
     private double _foldersWidth = 280;
     private double _bookmarksHeight = 440;
+    private double _pinsHeight = 160;
 
     // Pane sizes as they were persisted, plus the window they were a share
     // of, held from RestoreState until the window is loaded and can say how
@@ -232,6 +238,7 @@ public sealed class MainViewModel : ObservableObject {
     private double _savedPreviewWidth;
     private double _savedFoldersWidth;
     private double _savedBookmarksHeight;
+    private double _savedPinsHeight;
     private double _savedWindowWidth;
     private double _savedWindowHeight;
     private double _windowWidth;
@@ -248,6 +255,8 @@ public sealed class MainViewModel : ObservableObject {
     private bool _isDrivesExpanded = true;
     private bool _isCurrentComputer;
     private bool _isCurrentBookmarks;
+    private bool _isCurrentPins;
+    private bool _isPinsEmpty;
     private bool _isFoldersVisible = true;
     private bool _isPreviewSplit;
     private string? _missingFolderPath;
@@ -556,7 +565,7 @@ public sealed class MainViewModel : ObservableObject {
         DeleteCommand = new RelayCommand(p => DeleteTargetAsync(p, permanent: false).Forget(_log, "DeleteTarget"), CanDelete);
         // The name from the prompt: confirmed with its own Enter, so the
         // keyboard goes onto the renamed row, as after the inline editor's.
-        RenameCommand = new RelayCommand(p => Rename(_selectedEntry, p as string, takeFocus: true), _ => _selectedEntry is not null && !IsCurrentShellNamespace);
+        RenameCommand = new RelayCommand(p => Rename(_selectedEntry, p as string, takeFocus: true), _ => _selectedEntry is not null && RowsAreFiles);
         BatchRenameCommand = new RelayCommand(
             BatchRename,
             p => ListRowsOf(p) is { } rows
@@ -638,7 +647,7 @@ public sealed class MainViewModel : ObservableObject {
             p => TargetRules.Items(ResolveTarget(p).Target).Count > 0);
         CreateShortcutCommand = new RelayCommand(
             CreateShortcutsForSelection,
-            p => ListRowsOf(p) is not null && _nav.Current is not null && !ResolveTarget(p).Place.IsReadOnly);
+            p => ListRowsOf(p) is not null && _nav.Current is not null && !IsCurrentPins && !ResolveTarget(p).Place.IsReadOnly);
         OpenJournalCommand = new RelayCommand(_ => OpenJournal(), _ => Journal.Count > 0);
         DismissFinishedCommand = new RelayCommand(
             _ => _tracker.DismissFinished(problemsToo: (Keyboard.Modifiers & ModifierKeys.Shift) != 0),
@@ -651,6 +660,10 @@ public sealed class MainViewModel : ObservableObject {
         DebugOperationCommand = new RelayCommand(p => RunDebugOperationAsync(p as string).Forget(_log, "RunDebugOperation"));
         ToggleBookmarksCommand = new RelayCommand(_ => IsBookmarksExpanded = !IsBookmarksExpanded);
         ToggleDrivesCommand = new RelayCommand(_ => IsDrivesExpanded = !IsDrivesExpanded);
+        TogglePinsPanelCommand = new RelayCommand(_ => PinsPanel.IsExpanded = !PinsPanel.IsExpanded);
+        ClosePinsPanelCommand = new RelayCommand(_ => PinsPanel.IsOn = false);
+        OpenPinsCommand = new RelayCommand(p => _nav.NavigateTo(PinsPlace.Of(p as string), NavigationSource.Bookmark));
+        PinsPanel.PropertyChanged += OnPinsPanelChanged;
         OpenComputerCommand = new RelayCommand(_ => _nav.NavigateTo(ShellPaths.Computer, NavigationSource.Drives));
         OpenBookmarksCommand = new RelayCommand(_ => _nav.NavigateTo(ShellPaths.Bookmarks, NavigationSource.Bookmark));
         // After the menu is gone, as a shell row is run (ContextMenuFactory):
@@ -1185,7 +1198,7 @@ public sealed class MainViewModel : ObservableObject {
     public MenuContext MenuContextForList(bool isBackground) {
         return MenuContextFor(isBackground
             ? Target.OfBackground(_nav.Current)
-            : Target.OfRows(_selectedEntries, _selectedEntry)) with { InSearchResults = IsSearchResults };
+            : Target.OfRows(_selectedEntries, _selectedEntry)) with { InSearchResults = IsSearchResults, InPins = IsCurrentPins };
     }
 
     /// <summary>
@@ -1299,7 +1312,9 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     private PlaceFacts PlaceOf(Target target) {
         if (target.Kind != TargetKind.PanelRow) {
-            return new PlaceFacts(IsCurrentShellNamespace, IsCurrentRecycleBin, CurrentArchive is not null, CurrentDevice is not null);
+            // The pins' rows are files on a disk; the place itself takes nothing (no paste, no new folder).
+            bool readOnly = IsCurrentShellNamespace && !(IsCurrentPins && target.Kind == TargetKind.ListRows);
+            return new PlaceFacts(readOnly, IsCurrentRecycleBin, CurrentArchive is not null, CurrentDevice is not null);
         }
 
         if (_panelPlace is not { } known || !known.Row.SameAs(target)) {
@@ -1620,10 +1635,10 @@ public sealed class MainViewModel : ObservableObject {
     /// what the menus and the table's arrow show; raised when a folder
     /// arrives and when the order changes (<see cref="RaiseSort"/>).
     /// </summary>
-    public SortOptions CurrentSort => SortFor(_nav.Current);
+    public SortOptions CurrentSort => SortFor(FolderBookKey);
 
     /// <summary>The open folder has an order of its own.</summary>
-    public bool IsSortPinned => _nav.Current is { Length: > 0 } here && _folders.Find(here)?.Sort is not null;
+    public bool IsSortPinned => FolderBookKey is { Length: > 0 } here && _folders.Find(here)?.Sort is not null;
 
     /// <summary>The check mark on "По умолчанию" under "Сортировка".</summary>
     public bool IsSortAuto => !IsSortPinned;
@@ -1729,6 +1744,18 @@ public sealed class MainViewModel : ObservableObject {
         }
     }
 
+    /// <summary>Height of the "Pins" panel, by the divider above it - as <see cref="BookmarksHeight"/>.</summary>
+    public double PinsHeight {
+        get => _pinsHeight;
+        set {
+            double clamped = Math.Max(BookmarksMinHeight, value);
+            if (SetField(ref _pinsHeight, clamped)) {
+                RebasePaneSizes();
+                SaveState();
+            }
+        }
+    }
+
     /// <summary>
     /// What <c>state.json</c> keeps is not what is on screen but what the
     /// user set, with the window they set it in. On a window of another
@@ -1746,6 +1773,7 @@ public sealed class MainViewModel : ObservableObject {
         _savedPreviewWidth = _previewWidth;
         _savedFoldersWidth = _foldersWidth;
         _savedBookmarksHeight = _bookmarksHeight;
+        _savedPinsHeight = _pinsHeight;
         _savedWindowWidth = _windowWidth;
         _savedWindowHeight = _windowHeight;
     }
@@ -1857,6 +1885,14 @@ public sealed class MainViewModel : ObservableObject {
         }
     }
     public RelayCommand ToggleBookmarksCommand { get; }
+
+    public RelayCommand TogglePinsPanelCommand { get; }
+
+    /// <summary>The panel's cross; the "Pins" check in the View menu brings it back.</summary>
+    public RelayCommand ClosePinsPanelCommand { get; }
+
+    /// <summary>A click on the panel: its title - all pins; a folder (the parameter) - that folder's.</summary>
+    public RelayCommand OpenPinsCommand { get; }
     public RelayCommand ToggleDrivesCommand { get; }
 
     /// <summary>A click on the "Computer" title: the drives in the list (<see cref="ShellPaths.Computer"/>).</summary>
@@ -2031,6 +2067,32 @@ public sealed class MainViewModel : ObservableObject {
         private set => SetField(ref _isCurrentBookmarks, value);
     }
 
+    /// <summary>
+    /// The list's place is the pins (<see cref="PinsPlace"/>, PLAN, "Pins",
+    /// step 7): a place of Wander's own whose rows are files on a disk.
+    /// </summary>
+    public bool IsCurrentPins {
+        get => _isCurrentPins;
+        private set {
+            if (SetField(ref _isCurrentPins, value)) {
+                Raise(nameof(ShowsLocations));
+                Raise(nameof(HasPinButton));
+            }
+        }
+    }
+
+    /// <summary>The rows come from many folders - search results, the pins: the "Folder" column and the tiles' folder line.</summary>
+    public bool ShowsLocations => IsSearchResults || IsCurrentPins;
+
+    /// <summary>The rows are files that can be renamed and deleted: a folder on a disk, or the pins.</summary>
+    private bool RowsAreFiles => !IsCurrentShellNamespace || IsCurrentPins;
+
+    /// <summary>
+    /// The place's key in the folder book (view, order): the place itself,
+    /// and one record for every list of pins, not one a folder.
+    /// </summary>
+    private string? FolderBookKey => PinsPlace.Is(_nav.Current) ? ShellPaths.Pins : _nav.Current;
+
     private static IShellNamespace? TryGetShellNamespace() {
         return ServiceLocator.TryGet<IShellNamespace>();
     }
@@ -2045,6 +2107,10 @@ public sealed class MainViewModel : ObservableObject {
         IsCurrentShellNamespace = IsShellPath(_nav.Current);
         IsCurrentComputer = string.Equals(_nav.Current, ShellPaths.Computer, StringComparison.OrdinalIgnoreCase);
         IsCurrentBookmarks = string.Equals(_nav.Current, ShellPaths.Bookmarks, StringComparison.OrdinalIgnoreCase);
+        IsCurrentPins = PinsPlace.Is(_nav.Current);
+        if (!IsCurrentPins) {
+            IsPinsEmpty = false;
+        }
         if (IsCurrentBookmarks) {
             Bookmarks.RefreshRows();
         }
@@ -2788,6 +2854,10 @@ public sealed class MainViewModel : ObservableObject {
             SetField(ref _bookmarksHeight, PaneSizes.Restore(
                 _savedBookmarksHeight, _savedWindowHeight, windowHeight, BookmarksMinHeight, 0), nameof(BookmarksHeight));
         }
+        if (_savedPinsHeight > 0) {
+            SetField(ref _pinsHeight, PaneSizes.Restore(
+                _savedPinsHeight, _savedWindowHeight, windowHeight, BookmarksMinHeight, 0), nameof(PinsHeight));
+        }
     }
 
     /// <summary>
@@ -2852,6 +2922,10 @@ public sealed class MainViewModel : ObservableObject {
             ShowPins();
         };
         _log.Info($"Pins loaded: {_pins.Count} in {_pins.FolderCount} folders{(_pinStore.IsReadOnly ? " (read-only)" : "")}");
+        PinsPanel.IsOn = session.IsPinsVisible;
+        PinsPanel.IsExpanded = session.IsPinsExpanded;
+        _savedPinsHeight = session.PinsHeight;
+        ShowPinTree();
         RefreshPinVolumesAsync().Forget(_log, "RefreshPinVolumes");
 
         _isPreviewVisible = session.IsPreviewVisible;
@@ -3079,6 +3153,9 @@ public sealed class MainViewModel : ObservableObject {
                 IsFoldersVisible = _isFoldersVisible,
                 FoldersWidth = _savedFoldersWidth,
                 BookmarksHeight = _savedBookmarksHeight,
+                PinsHeight = _savedPinsHeight,
+                IsPinsVisible = PinsPanel.IsOn,
+                IsPinsExpanded = PinsPanel.IsExpanded,
                 LayoutWindowWidth = _savedWindowWidth,
                 LayoutWindowHeight = _savedWindowHeight,
                 IsBookmarksExpanded = _isBookmarksExpanded,
@@ -3266,7 +3343,7 @@ public sealed class MainViewModel : ObservableObject {
             return;
         }
 
-        bool watchable = Settings.AutoRefresh && _nav.Current is not null && !IsCurrentShellNamespace;
+        bool watchable = Settings.AutoRefresh && _nav.Current is not null && !IsCurrentShellNamespace && !IsCurrentPins;
         _watcher.Watch(watchable ? _nav.Current : null);
 
         if (!watchable) {
@@ -3686,6 +3763,12 @@ public sealed class MainViewModel : ObservableObject {
         // them as they hide such entries on a disk.
         var visibility = Settings.Visibility;
         int hiddenHere = 0;
+        // The pins' place lists the book, not the shell (PLAN, "Pins", step
+        // 7): the paths are read here, the book is the UI thread's; what is
+        // gone from a volume in place is taken off after the landing.
+        var pinned = PinsPlace.Is(shellPath) ? PinnedPaths(PinsPlace.FolderOf(shellPath)) : null;
+        int pinsAt = _pins.Version;
+        var gone = new List<string>();
 
         // The Recycle Bin gives what it has read so far while a slow listing
         // goes on: the first portion lands as the whole listing
@@ -3694,7 +3777,7 @@ public sealed class MainViewModel : ObservableObject {
         // place. One that comes after the whole is dropped.
         bool landed = false;
         bool complete = false;
-        var portions = archive is null && device is null
+        var portions = archive is null && device is null && pinned is null
             ? new Progress<IReadOnlyList<FileSystemEntry>>(rows => {
                 if (!complete && !token.IsCancellationRequested) {
                     Land(rows);
@@ -3710,8 +3793,8 @@ public sealed class MainViewModel : ObservableObject {
                 // the person is looking at.
                 items = await LongWait.WatchAsync(
                     Task.Run(() => {
-                        var listed = ns.Enumerate(shellPath, token, portions);
-                        if (device is not null || archive is not null) {
+                        var listed = pinned is not null ? ReadPinRows(pinned, gone, token) : ns.Enumerate(shellPath, token, portions);
+                        if (device is not null || archive is not null || pinned is not null) {
                             var shown = listed.Where(visibility.Allows).ToList();
                             hiddenHere = listed.Count - shown.Count;
 
@@ -3746,6 +3829,10 @@ public sealed class MainViewModel : ObservableObject {
             // decided on.
             _log.Info($"Folder listed in {started.ElapsedMilliseconds} ms: {items.Count} shown - {shellPath}");
             Land(items);
+            if (pinned is not null) {
+                IsPinsEmpty = items.Count == 0;
+                ForgetGonePins(gone, pinsAt);
+            }
 
             // An archive that lists nothing is either empty or encrypted
             // whole - 7z with -mhe hides even the names, and the two are
@@ -3790,7 +3877,8 @@ public sealed class MainViewModel : ObservableObject {
                 _sharpness.Cancel();
                 HasRatings = false;
                 if (arriving) {
-                    ChooseView(rows, shellPath, createdUtc: null, vacated: null, inRecycleBin: archive is null && device is null);
+                    ChooseView(rows, pinned is not null ? ShellPaths.Pins : shellPath, createdUtc: null, vacated: null,
+                        inRecycleBin: archive is null && device is null && pinned is null);
                 }
             }
             PublishRows(epoch, rows.ToList(), TakeReordering(arriving));
@@ -4328,7 +4416,7 @@ public sealed class MainViewModel : ObservableObject {
     /// The strip's "only pins" button is up: from the first pin in the folder
     /// (PLAN, "Pins", step 5 - an assumption to be decided in the live app).
     /// </summary>
-    public bool HasPinButton => PinCount > 0 || IsPinsOnly;
+    public bool HasPinButton => !IsCurrentPins && (PinCount > 0 || IsPinsOnly);
 
     /// <summary>The list shows the pinned rows only (<see cref="RatingFilter.Pins"/>).</summary>
     public bool IsPinsOnly => _search.RatingFilter.Pins;
@@ -4337,8 +4425,8 @@ public sealed class MainViewModel : ObservableObject {
     /// Pins can be set and shown here: a folder on a disk, or the results of
     /// a search started in one. Not a shell place, an archive or a device.
     /// </summary>
-    public bool CanPinHere => !IsCurrentShellNamespace && CurrentArchive is null && CurrentDevice is null
-        && _nav.Current is { } here && Path.IsPathFullyQualified(here);
+    public bool CanPinHere => IsCurrentPins || (!IsCurrentShellNamespace && CurrentArchive is null && CurrentDevice is null
+        && _nav.Current is { } here && Path.IsPathFullyQualified(here));
 
     public RelayCommand TogglePinsOnlyCommand { get; }
 
@@ -4377,10 +4465,20 @@ public sealed class MainViewModel : ObservableObject {
     /// physical key: the one left of 1 is the Cyrillic yo in the Russian layout.
     /// </summary>
     public bool IsPinKey(Key key) {
-        if (Keyboard.Modifiers != ModifierKeys.None) {
-            return false;
-        }
+        return Keyboard.Modifiers == ModifierKeys.None && IsPinKeyItself(key);
+    }
 
+    /// <summary>
+    /// Shift and the pin key: "only pins" on and off, where the strip's
+    /// button is (PLAN, "Pins", step 5a). Not for Insert: Shift+Ins is the
+    /// system paste and stays it.
+    /// </summary>
+    public bool IsPinsOnlyKey(Key key) {
+        return Keyboard.Modifiers == ModifierKeys.Shift && Settings.PinKey != PinHotkey.Insert
+            && IsPinKeyItself(key) && CanPinHere && HasPinButton;
+    }
+
+    private bool IsPinKeyItself(Key key) {
         return Settings.PinKey switch {
             PinHotkey.Backslash => key == Key.Oem5,
             PinHotkey.Backtick => key == Key.Oem3,
@@ -4443,6 +4541,15 @@ public sealed class MainViewModel : ObservableObject {
         if (_pinsBatch) {
             return;
         }
+        ShowPinTree();
+        // The list of pins is the book itself: listed again, the rows that
+        // lost their pin drop out (PublishRows reconciles, nothing jumps).
+        if (IsCurrentPins) {
+            Refresh();
+            PinsShown?.Invoke(this, EventArgs.Empty);
+
+            return;
+        }
 
         if (ContentSearch.IsShowingResults) {
             var rows = Entries.ToList();
@@ -4460,6 +4567,134 @@ public sealed class MainViewModel : ObservableObject {
             }
         }
         PinsShown?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The list of pins is empty: "No pins" over it.</summary>
+    public bool IsPinsEmpty {
+        get => _isPinsEmpty;
+        private set => SetField(ref _isPinsEmpty, value);
+    }
+
+    /// <summary>The pinned paths the pins' place lists: one folder's, or every folder's (null).</summary>
+    private List<string> PinnedPaths(string? folder) {
+        var folders = folder is null ? _pins.Folders() : new[] { folder };
+
+        return folders.SelectMany(f => _pins.NamesIn(f).Select(n => Path.Combine(f, n))).ToList();
+    }
+
+    /// <summary>
+    /// The rows of the pins' place, on the pool: each pinned path as the
+    /// disk has it now. One that is not there, on a volume that is, goes
+    /// to <paramref name="gone"/>.
+    /// </summary>
+    private List<FileSystemEntry> ReadPinRows(IReadOnlyList<string> paths, List<string> gone, CancellationToken token) {
+        var rows = new List<FileSystemEntry>();
+        foreach (string path in paths) {
+            token.ThrowIfCancellationRequested();
+            if (_fs.GetEntry(path) is { } entry) {
+                rows.Add(entry);
+            } else if (Path.GetPathRoot(path) is { Length: > 0 } root && _fs.DirectoryExists(root)
+                && Path.GetDirectoryName(path) is { } parent && _fs.DirectoryExists(parent)
+                && !_fs.FileExists(path) && !_fs.DirectoryExists(path)) {
+                // Gone for sure: the folder it was in is there and lists it
+                // no more - not a file the disk would not describe.
+                gone.Add(path);
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Pins on what the list of pins found gone are taken off - unless the
+    /// setting keeps them (then the row is only left out; grey rows are
+    /// step 8). The same terms as the sweep.
+    /// </summary>
+    private void ForgetGonePins(IReadOnlyList<string> gone, int listedAt) {
+        // A book changed since the paths were read: a pin may have moved off one of them.
+        if (gone.Count == 0 || listedAt != _pins.Version || !Settings.RemoveGonePins || !_pinVolumesFresh
+            || HasActiveOperations || _renamesInFlight > 0) {
+            return;
+        }
+
+        int dropped = 0;
+        _pinsBatch = true;
+        try {
+            foreach (string path in gone) {
+                dropped += _pins.Forget(path);
+            }
+        } finally {
+            _pinsBatch = false;
+        }
+        // Nothing taken off - nothing to list again, or the list would chase itself.
+        if (dropped > 0) {
+            _log.Info($"Pins of items that are gone: {dropped} taken off in the list of pins");
+            ShowPins();
+        }
+    }
+
+    /// <summary>The "Pins" panel (PLAN, "Pins", step 6).</summary>
+    public PinsPanelViewModel PinsPanel { get; } = new();
+
+    /// <summary>The panel's tree as the book has it now; its folders checked if it is up.</summary>
+    private void ShowPinTree() {
+        PinsPanel.Show(PinTree.Build(_pins.Folders().Select(f => (f, _pins.NamesIn(f).Count))));
+        CheckPinFoldersAsync().Forget(_log, "CheckPinFolders");
+    }
+
+    private void OnPinsPanelChanged(object? sender, PropertyChangedEventArgs e) {
+        if (e.PropertyName is nameof(PinsPanelViewModel.IsOn) or nameof(PinsPanelViewModel.IsExpanded)) {
+            SaveState();
+        }
+        if (e.PropertyName == nameof(PinsPanelViewModel.IsOn)) {
+            CheckPinFoldersAsync().Forget(_log, "CheckPinFolders");
+        }
+    }
+
+    /// <summary>
+    /// The panel's folders, on the pool: one gone from a volume that is in
+    /// place loses its pins (PinBook.Forget), unless the setting keeps them
+    /// (<see cref="AppSettings.RemoveGonePins"/>). Only while the panel is
+    /// up, and not while the volumes are behind or an operation runs - the
+    /// same terms as the sweep. A volume plugged out the book does not give.
+    /// </summary>
+    private async Task CheckPinFoldersAsync() {
+        if (!PinsPanel.IsShown || !Settings.RemoveGonePins) {
+            return;
+        }
+        if (_pinFoldersChecking) {
+            _pinFoldersAgain = true;
+            return;
+        }
+
+        _pinFoldersChecking = true;
+        try {
+            do {
+                _pinFoldersAgain = false;
+                var folders = _pins.Folders();
+                var gone = await Task.Run(() => folders
+                    .Where(f => Path.GetPathRoot(f) is { Length: > 0 } root && Directory.Exists(root) && !Directory.Exists(f))
+                    .ToList());
+                if (!_pinVolumesFresh || HasActiveOperations || _renamesInFlight > 0 || !Settings.RemoveGonePins) {
+                    continue;
+                }
+                int dropped = 0;
+                _pinsBatch = true;
+                try {
+                    foreach (string folder in gone) {
+                        dropped += _pins.Forget(folder);
+                        _log.Info($"Pins of a folder that is gone: {folder}");
+                    }
+                } finally {
+                    _pinsBatch = false;
+                }
+                if (dropped > 0) {
+                    ShowPins();
+                }
+            } while (_pinFoldersAgain);
+        } finally {
+            _pinFoldersChecking = false;
+        }
     }
 
     /// <summary>
@@ -4733,6 +4968,7 @@ public sealed class MainViewModel : ObservableObject {
         switch (e.PropertyName) {
             case nameof(ContentSearchController.IsShowingResults):
                 Raise(nameof(IsSearchResults));
+                Raise(nameof(ShowsLocations));
                 if (!ContentSearch.IsShowingResults && SearchResults.Count > 0) {
                     // Something dropped results without going through
                     // ClearSearch — a criterion falling back to the shallow
@@ -4870,7 +5106,7 @@ public sealed class MainViewModel : ObservableObject {
         }
 
         ViewMode = mode;
-        if (_nav.Current is { Length: > 0 } here) {
+        if (FolderBookKey is { Length: > 0 } here) {
             _foldersDirty |= _folders.SetView(here, mode, _currentCreatedUtc, DateOnly.FromDateTime(DateTime.Now));
             ViewReason = ViewReason.Pinned;
             _log.Info($"View pinned: {mode} - {here}");
@@ -4883,7 +5119,7 @@ public sealed class MainViewModel : ObservableObject {
     /// chosen for it again, by the rows on screen.
     /// </summary>
     private void SetViewAuto() {
-        if (_nav.Current is not { Length: > 0 } here) {
+        if (FolderBookKey is not { Length: > 0 } here) {
             return;
         }
 
@@ -4906,7 +5142,7 @@ public sealed class MainViewModel : ObservableObject {
     /// </summary>
     private void MakeDefaultView() {
         Settings.DefaultViewMode = ViewMode;
-        if (_nav.Current is { Length: > 0 } here
+        if (FolderBookKey is { Length: > 0 } here
             && _folders.SetView(here, null, null, DateOnly.FromDateTime(DateTime.Now))) {
             _foldersDirty = true;
         }
@@ -5016,7 +5252,7 @@ public sealed class MainViewModel : ObservableObject {
     /// setting (<see cref="MakeDefaultSort"/>).
     /// </summary>
     private void PinSort(SortOptions sort) {
-        if (_nav.Current is not { Length: > 0 } here) {
+        if (FolderBookKey is not { Length: > 0 } here) {
             return;
         }
 
@@ -5029,7 +5265,7 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>"По умолчанию": the order's pin comes off the open folder, and it takes the default order.</summary>
     private void SetSortAuto() {
-        if (_nav.Current is not { Length: > 0 } here) {
+        if (FolderBookKey is not { Length: > 0 } here) {
             return;
         }
 
@@ -5054,7 +5290,7 @@ public sealed class MainViewModel : ObservableObject {
         Settings.SortKey = sort.Key;
         Settings.SortAscending = sort.Ascending;
         Settings.GroupFoldersFirst = sort.GroupFoldersFirst;
-        if (_nav.Current is { Length: > 0 } here && _folders.SetSort(here, null, null, DateOnly.FromDateTime(DateTime.Now))) {
+        if (FolderBookKey is { Length: > 0 } here && _folders.SetSort(here, null, null, DateOnly.FromDateTime(DateTime.Now))) {
             _foldersDirty = true;
         }
         _log.Info($"Default sort: {Describe(sort)}");
@@ -5666,7 +5902,7 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>Shortcuts to the list's rows, in the open folder. Not offered for a panel row (decision B8).</summary>
     private void CreateShortcutsForSelection(object? parameter) {
-        if (ListRowsOf(parameter) is not { } rows || _nav.Current is null) {
+        if (ListRowsOf(parameter) is not { } rows || _nav.Current is null || IsCurrentPins) {
             return;
         }
         CreateShortcutsAsync(rows.Select(e => e.FullPath).ToList(), _nav.Current).Forget(_log, "CreateShortcuts");
@@ -5683,7 +5919,7 @@ public sealed class MainViewModel : ObservableObject {
     /// file is gone.
     /// </summary>
     public async Task<bool> DeletePictureAsync(FileSystemEntry picture, bool permanent) {
-        if (IsCurrentShellNamespace) {
+        if (!RowsAreFiles) {
             return false;
         }
 
@@ -6571,7 +6807,7 @@ public sealed class MainViewModel : ObservableObject {
     }
 
     public void BeginRename(FileSystemEntry entry) {
-        if (IsCurrentShellNamespace) {
+        if (!RowsAreFiles) {
             return;
         }
         RenamingPath = entry.FullPath;
@@ -6860,8 +7096,9 @@ public sealed class MainViewModel : ObservableObject {
     private bool CanPaste(object? parameter) {
         var (target, place) = ResolveTarget(parameter);
 
+        // The pins' place is no folder: Ctrl+V over its rows pastes nowhere.
         return _clipboard.CanPaste && (!place.IsReadOnly || place.IsDevice)
-            && TargetRules.PasteFolder(target, _nav.Current, fromMenu: parameter is MenuCall) is not null;
+            && TargetRules.PasteFolder(target, _nav.Current, fromMenu: parameter is MenuCall) is { } folder && !PinsPlace.Is(folder);
     }
 
     /// <summary>
@@ -7633,6 +7870,11 @@ public sealed class MainViewModel : ObservableObject {
             case 0x80270027:    // COPYENGINE_E_SHARING_VIOLATION_SRC
             case 0x80270028:    // COPYENGINE_E_SHARING_VIOLATION_DEST
                 return Strings.ErrorInUse;
+        }
+        // The archive handler's own failures (facility 0x96) come with no
+        // text: 0x8096002A is a file cut between the volumes of a rar.
+        if (((uint)ex.HResult & 0xFFFF0000) == 0x80960000) {
+            return Strings.ErrorArchiveEntryUnreadable;
         }
 
         if (ex is ArchiveLockedException) {

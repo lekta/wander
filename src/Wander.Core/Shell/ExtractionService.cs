@@ -236,7 +236,11 @@ public sealed class ExtractionService {
         for (int i = 0; i < queued.Count; i++) {
             int index = queued[i];
             var plan = plans[index];
-            if (done.Contains(plan.Source)) {
+            // Reported and not there: the engine posts success for an entry
+            // the handler then could not read - a file cut between the
+            // volumes of a multi-part rar - and removes what it wrote.
+            bool reported = done.Contains(plan.Source);
+            if (reported && Exists(plan.Destination)) {
                 results[index] = new BatchItemResult(plan.Source, plan.Destination, plan.Status, null);
                 extracted.Add(plan.Destination);
                 _log.Info($"Extract: {plan.Source} -> {plan.Destination} [{plan.Status}]");
@@ -250,9 +254,13 @@ public sealed class ExtractionService {
                     }
                 }
             } else {
-                results[index] = failure is null
+                var error = failure ?? (reported ? new FileNotFoundException(null, plan.Destination) : null);
+                results[index] = error is null
                     ? new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Cancelled, null)
-                    : new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Failed, failure);
+                    : new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Failed, error);
+                if (error is not null) {
+                    _log.Warn($"Extract: {plan.Source} -> {plan.Destination} [Failed] {error.Message}");
+                }
             }
         }
 

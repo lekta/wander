@@ -1,4 +1,6 @@
 using Wander.Core.FileSystem;
+using Wander.Core.Pins;
+using Wander.Core.Shell;
 
 namespace Wander.Core.Navigation;
 
@@ -24,7 +26,7 @@ public sealed class NavigationService {
 
     public bool CanGoBack => _cursor > 0;
     public bool CanGoForward => _cursor >= 0 && _cursor < _history.Count - 1;
-    public bool CanGoUp => Current is not null && Path.GetDirectoryName(Current) is { Length: > 0 };
+    public bool CanGoUp => Current is not null && ParentOf(Current) is { Length: > 0 };
 
     public event EventHandler<string?>? CurrentChanged;
 
@@ -74,12 +76,24 @@ public sealed class NavigationService {
     /// subtrees, at which point the expand-on-navigate fallback in the
     /// view model takes over.
     /// </summary>
+    /// <summary>
+    /// One level up: the folder's parent; from one folder's pins - all the
+    /// pins, from all of them - nowhere (PinsPlace).
+    /// </summary>
+    private static string? ParentOf(string path) {
+        if (PinsPlace.Is(path)) {
+            return PinsPlace.FolderOf(path) is null ? null : ShellPaths.Pins;
+        }
+
+        return Path.GetDirectoryName(path);
+    }
+
     public string? GoUp() {
         if (Current is null) {
             return null;
         }
 
-        var parent = Path.GetDirectoryName(Current);
+        var parent = ParentOf(Current);
         if (string.IsNullOrEmpty(parent)) {
             return null;
         }

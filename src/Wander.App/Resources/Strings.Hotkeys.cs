@@ -278,4 +278,10 @@ public static partial class Strings {
 
     /// <summary>Поставить или снять пин выделенным файлам</summary>
     public static string HotkeyPin => Get(nameof(HotkeyPin));
+
+    /// <summary>Shift + клавиша пина (кроме Insert)</summary>
+    public static string HotkeyGesturePinsOnly => Get(nameof(HotkeyGesturePinsOnly));
+
+    /// <summary>Только пины: включить или выключить</summary>
+    public static string HotkeyPinsOnly => Get(nameof(HotkeyPinsOnly));
 }
