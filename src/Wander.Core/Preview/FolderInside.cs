@@ -40,6 +40,17 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
     public const int MaxSounds = 100;
 
 
+    /// <summary>
+    /// Whether the pane shows a folder by what it holds: a selected folder
+    /// always; the open folder with nothing selected too (decision
+    /// 2026-12-10), unless the list is a gallery - the list itself shows
+    /// its pictures there, and the census keeps the helpers' switches.
+    /// </summary>
+    public static bool Applies(bool folderSelected, bool nothingSelected, bool listIsGallery) {
+        return folderSelected || (nothingSelected && !listIsGallery);
+    }
+
+
     /// <summary>The inside of a folder from its first level, companions already folded.</summary>
     public static FolderInside Of(IReadOnlyList<FileSystemEntry> children) {
         var files = new List<FileSystemEntry>();

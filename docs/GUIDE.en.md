@@ -504,6 +504,7 @@ The histogram, when turned on, sits in the corner of the photo.
 - Digits `1`–`5` set the rating and `0` clears it; in a pair, for the photo under the mouse.
 - `Delete` moves the photo to the Recycle Bin and shows the next one.
 - `Ctrl+Z` undoes a rating or a deletion.
+- `Ctrl+C` copies the picture: an editor or a messenger pastes the image, a folder the file. The same in the Preview pane when the keyboard is there.
 - `Z` turns on the 1:1 loupe without a mouse button, and you move around the frame with the mouse; press `Z` again to turn it off.
   While the pointer is hidden, the loupe goes to the sharpest spot of the photo or to the camera's focus point; you choose which in [“Settings” → “View” → “Gallery”](#view--gallery).
 - `Ctrl`+wheel zooms in steps, as in the Preview pane; the zoom level is shown next to the name on the bar.
@@ -1163,6 +1164,7 @@ After operations and dialogs, the keyboard stays where it was: after deleting, t
 | `Delete` / `Shift+Delete` | Photo to the Recycle Bin / delete permanently, then the next one is shown; with a pair, the one under the mouse |
 | `Alt` (hold) | Frame without helper overlays |
 | `Ctrl+Z` | Undo rating or deletion |
+| `Ctrl+C` | Copy the picture: an editor pastes the image, a folder the file; of two, the one under the mouse |
 | `Z` | 1:1 loupe without a mouse button; with the pointer hidden, on the sharpest spot or the AF point, depending on the setting; press again to turn it off |
 | `Ctrl`+arrows *on a zoomed-in photo* | Move the zoomed view, both halves of a pair; arrows without `Ctrl` browse and keep the same spot of the frame. A setting swaps them |
 | `Esc` / `Enter` | Close |

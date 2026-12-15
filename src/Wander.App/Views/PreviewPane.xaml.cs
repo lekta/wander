@@ -253,6 +253,18 @@ public partial class PreviewPane : UserControl {
         }
     }
 
+    /// <summary>The picture on show, for Ctrl+C to copy (decision 2026-12-10); null when it is not a picture.</summary>
+    public PreviewController? ShownPicture => Controller.ShowsPicture ? Controller : null;
+
+    /// <summary>
+    /// <see cref="ShownPicture"/> with the keyboard in here - not in a field
+    /// one types into, as for the pin key.
+    /// </summary>
+    public PreviewController? PictureWithKeyboard =>
+        !IsKeyboardFocusWithin || Keyboard.FocusedElement is TextBox or RichTextBox || CodeEditor.IsKeyboardFocusWithin
+            ? null
+            : ShownPicture;
+
     /// <summary>
     /// The pin key with the keyboard in here (LISTING, "Pins"): the
     /// file on show goes to the host. Not from a field one types into - the
@@ -2193,9 +2205,10 @@ public partial class PreviewPane : UserControl {
     // --- The track's shape ----------------------------------------------
 
     /// <summary>
-    /// A click on the shape: play from there - the slider puts the position
-    /// to the player, as a drag of it would - whether the track was paused,
-    /// never started or finished. The list's play button gives way.
+    /// A left click on the shape: play from there - the slider puts the
+    /// position to the player, as a drag of it would - whether the track was
+    /// paused, never started, finished or playing (then it only moves on).
+    /// The list's play button gives way.
     /// </summary>
     private void TrackShape_StartRequested(object? sender, double share) {
         if (TransportDuration is null) {
@@ -2212,7 +2225,7 @@ public partial class PreviewPane : UserControl {
         EnsureVideoTimer();
     }
 
-    /// <summary>Pauses the transport if it plays - a click on the playing shape, or the list's play button starting.</summary>
+    /// <summary>Pauses the transport if it plays - a right click on the playing shape, or the list's play button starting.</summary>
     private void PauseTransport() {
         if (!_videoIsPlaying) {
             return;
@@ -2223,7 +2236,7 @@ public partial class PreviewPane : UserControl {
         VideoPlayPauseButton.Content = "▶";
     }
 
-    /// <summary>Whether the transport plays - the shape shows it, and a click on it stops then.</summary>
+    /// <summary>Whether the transport plays - the shape shows it, and a click on it moves or pauses then.</summary>
     private void SetVideoPlaying(bool playing) {
         _videoIsPlaying = playing;
         TrackShape.IsPlaying = playing;

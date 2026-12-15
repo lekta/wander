@@ -735,6 +735,19 @@ public partial class MainWindow : Window {
             return;
         }
 
+        // Ctrl+C with the keyboard in the preview pane and no text selected
+        // there, a picture on show: the picture, pixels and file (decision
+        // 2026-12-10). Anything else in the pane copies the list's target.
+        if (e.Key == Key.C && Keyboard.Modifiers == ModifierKeys.Control
+            && (Preview.PictureWithKeyboard ?? _previewSecond?.PictureWithKeyboard) is { } picture) {
+            if (!e.IsRepeat) {
+                Vm.CopyPictureAsync(picture).Forget(Log.Current, "CopyPicture");
+            }
+            e.Handled = true;
+
+            return;
+        }
+
         // The pin key with the keyboard in the preview pane (LISTING,
         // "Pins"): about the file on show, as its stars. The list's own
         // handler takes it when the keyboard is there.

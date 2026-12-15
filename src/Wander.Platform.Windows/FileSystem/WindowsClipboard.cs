@@ -173,6 +173,55 @@ public sealed class WindowsClipboard : ISystemClipboard {
     }
 
 
+    /// <summary>
+    /// The pixels as PNG and <c>CF_DIB</c>, and the file as a file list
+    /// with its drop effect or as Wander's own format, all in one opening:
+    /// two calls would each empty what the other put. A format that fails
+    /// past the first is logged and left out - the picture is there.
+    /// </summary>
+    public bool SetPicture(IReadOnlyList<string> paths, bool onDisk, byte[] png, byte[] dib) {
+        return WithClipboard(nameof(SetPicture), () => {
+            if (!EmptyClipboard() || !Put(CF_DIB, BuildBytes(dib))) {
+                return false;
+            }
+
+            if (!Put(RegisterClipboardFormat(PngFormat), BuildBytes(png))) {
+                _log.Warn("[clipboard] the PNG could not be written; the bitmap is there");
+            }
+            if (paths.Count == 0) {
+                return true;
+            }
+
+            bool files = onDisk
+                ? Put(CF_HDROP, BuildDropFiles(paths)) && Put(RegisterClipboardFormat(PreferredDropEffect), BuildDword(DROPEFFECT_COPY))
+                : Put(RegisterClipboardFormat(OwnPathsFormat), BuildUnicode(string.Join('\n', paths)));
+            if (!files) {
+                _log.Warn("[clipboard] the picture's file could not be written; the pixels are there");
+            }
+
+            return true;
+        });
+    }
+
+    /// <summary>Hands <paramref name="mem"/> to the clipboard under <paramref name="format"/>, freed when refused. Caller holds the clipboard.</summary>
+    private static bool Put(uint format, IntPtr mem) {
+        if (format == 0 || mem == IntPtr.Zero) {
+            if (mem != IntPtr.Zero) {
+                GlobalFree(mem);
+            }
+
+            return false;
+        }
+        if (SetClipboardData(format, mem) == IntPtr.Zero) {
+            GlobalFree(mem);
+
+            return false;
+        }
+
+        return true;
+    }
+
+
     public ClipboardFiles? GetFiles() {
         ClipboardFiles? result = null;
 
@@ -459,6 +508,28 @@ public sealed class WindowsClipboard : ISystemClipboard {
         return mem;
     }
 
+
+    /// <summary>Bytes as they are in a block the clipboard can take.</summary>
+    private static IntPtr BuildBytes(byte[] bytes) {
+        IntPtr mem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
+        if (mem == IntPtr.Zero) {
+            return IntPtr.Zero;
+        }
+
+        IntPtr block = GlobalLock(mem);
+        if (block == IntPtr.Zero) {
+            GlobalFree(mem);
+            return IntPtr.Zero;
+        }
+
+        try {
+            Marshal.Copy(bytes, 0, block, bytes.Length);
+        } finally {
+            GlobalUnlock(mem);
+        }
+
+        return mem;
+    }
 
     /// <summary>A null-terminated wide string in a block the clipboard can take. Caller holds the clipboard.</summary>
     private static IntPtr BuildUnicode(string text) {

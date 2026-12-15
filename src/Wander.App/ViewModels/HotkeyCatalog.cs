@@ -104,6 +104,7 @@ public static class HotkeyCatalog {
             new HotkeyRow("Delete / Shift + Delete", Strings.HotkeyFullscreenDelete),
             new HotkeyRow(Strings.HotkeyGestureFullscreenPeek, Strings.HotkeyFullscreenPeek),
             new HotkeyRow("Ctrl + Z", Strings.HotkeyFullscreenUndo),
+            new HotkeyRow("Ctrl + C", Strings.HotkeyFullscreenCopy),
             new HotkeyRow("Z", Strings.HotkeyFullscreenZoom),
             new HotkeyRow("Esc / Enter", Strings.HotkeyFullscreenClose),
         }),

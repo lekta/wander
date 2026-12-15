@@ -15,6 +15,12 @@ public static partial class Strings {
     /// <summary>Путь не найден: {0}</summary>
     public static string StatusPathNotFound => Get(nameof(StatusPathNotFound));
 
+    /// <summary>Играет: {0}, {1} из {2}</summary>
+    public static string StatusSoundPlayingTip => Get(nameof(StatusSoundPlayingTip));
+
+    /// <summary>Остановить звук</summary>
+    public static string StatusSoundStop => Get(nameof(StatusSoundStop));
+
     /// <summary>Не удалось открыть: {0}</summary>
     public static string StatusOpenFailed => Get(nameof(StatusOpenFailed));
 
@@ -50,6 +56,9 @@ public static partial class Strings {
 
     /// <summary>Скопирован текст из панели просмотра: {0} симв.</summary>
     public static string StatusTextCopied => Get(nameof(StatusTextCopied));
+    public static string StatusPictureCopying => Get(nameof(StatusPictureCopying));
+    public static string StatusPictureCopied => Get(nameof(StatusPictureCopied));
+    public static string StatusPictureCopyFailed => Get(nameof(StatusPictureCopyFailed));
 
     /// <summary>Дальше в найденном этого текста нет — поиск в файле пошёл с начала</summary>
     public static string StatusFindNoMoreFiles => Get(nameof(StatusFindNoMoreFiles));

@@ -79,6 +79,21 @@ internal sealed class FakeSystemClipboard : ISystemClipboard {
         return true;
     }
 
+    /// <summary>A picture with its file: read back as the file (or Wander's own path) and a picture.</summary>
+    public bool SetPicture(IReadOnlyList<string> paths, bool onDisk, byte[] png, byte[] dib) {
+        CallLog.Add($"SetPicture:{(onDisk ? "disk" : "own")}:{string.Join(";", paths)}");
+        if (Fails) {
+            LastError = "busy";
+            return false;
+        }
+
+        LastError = null;
+        ImagePng = png;
+        Content = new ClipboardFiles(paths.ToList(), false, HasImage: true, HasAnything: true);
+
+        return true;
+    }
+
     public ClipboardFiles? GetFiles() {
         CallLog.Add("Get");
         if (Fails) {

@@ -13,6 +13,16 @@ public class FolderInsideTests {
     }
 
 
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, true, true, false)]
+    [InlineData(false, false, false, false)]
+    public void Applies_ToASelectedFolder_AndToNothingSelectedOutsideTheGallery(bool folderSelected, bool nothingSelected, bool gallery, bool expected) {
+        Assert.Equal(expected, FolderInside.Applies(folderSelected, nothingSelected, gallery));
+    }
+
     [Fact]
     public void OneFile_IsThatFile_HiddenAndSystemLeftOut() {
         var inside = FolderInside.Of(new[] { File("cover.jpg"), File("desktop.ini", hidden: true, system: true), File("Thumbs.db", hidden: true) });

@@ -22,21 +22,20 @@ namespace Wander.App.Controls;
 /// </para>
 ///
 /// <para>
-/// With <see cref="PlaysOnClick"/> a click plays from where it lands, or
-/// stops what plays (decision 2026-10-27). Under the mouse a mark says which:
-/// a line with a play mark where it would start, a stop mark while it plays.
-/// The first <see cref="SnapPx"/> pixels, and the empty width past a short
-/// shape, start from the very beginning - aiming at the first pixel is not
-/// a way to say "from the start". With <see cref="FollowsPlayer"/> the click
-/// goes to the list's player; otherwise it is asked of the owner
-/// (<see cref="StartRequested"/>, <see cref="StopRequested"/>).
+/// With <see cref="PlaysOnClick"/> a left click plays from where it lands,
+/// or moves there while it plays; a right click stops (decision 2026-12-10,
+/// the rule is <see cref="WaveClick"/>). Under the mouse a line with a play
+/// mark says where a left click would play from. With
+/// <see cref="FollowsPlayer"/> the click goes to the list's player;
+/// otherwise it is asked of the owner (<see cref="StartRequested"/>,
+/// <see cref="StopRequested"/>).
 /// </para>
 /// </summary>
 public sealed class WaveformStrip : FrameworkElement {
     /// <summary>How far from the left edge a click still means "from the start".</summary>
     private const double SnapPx = 14;
 
-    /// <summary>The side of the play and stop marks over the mouse.</summary>
+    /// <summary>The side of the play mark over the mouse.</summary>
     private const double MarkPx = 8;
 
     /// <summary>Files decoded at once. The disk is shared with the thumbnails.</summary>
@@ -142,13 +141,13 @@ public sealed class WaveformStrip : FrameworkElement {
         set => SetValue(ShareProperty, value);
     }
 
-    /// <summary>Whether a click plays from where it lands, or stops it when it plays.</summary>
+    /// <summary>Whether a click plays, moves or stops the track (<see cref="WaveClick"/>).</summary>
     public bool PlaysOnClick {
         get => (bool)GetValue(PlaysOnClickProperty);
         set => SetValue(PlaysOnClickProperty, value);
     }
 
-    /// <summary>Whether this file plays now - what a click does then is stop it.</summary>
+    /// <summary>Whether this file plays now - a left click then moves it, a right one stops it.</summary>
     public bool IsPlaying {
         get => (bool)GetValue(IsPlayingProperty);
         set => SetValue(IsPlayingProperty, value);
@@ -172,7 +171,7 @@ public sealed class WaveformStrip : FrameworkElement {
     /// <summary>Whether a shape is drawn - false while it loads, and for files without one.</summary>
     public bool HasShape => _shape is not null;
 
-    /// <summary>A click asked to play from this share of the track, 0..1 - for an owner that plays it itself.</summary>
+    /// <summary>A click asked to play from this share of the track, 0..1, or to move there - for an owner that plays it itself.</summary>
     public event EventHandler<double>? StartRequested;
 
     /// <summary>A click asked to stop - for an owner that plays it itself.</summary>
@@ -208,21 +207,48 @@ public sealed class WaveformStrip : FrameworkElement {
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) {
         base.OnMouseLeftButtonUp(e);
-        if (!PlaysOnClick || _shape is null || FilePath is not { } path) {
+        Click(e, right: false);
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) {
+        base.OnMouseRightButtonUp(e);
+        Click(e, right: true);
+    }
+
+    /// <summary>
+    /// A click as <see cref="WaveClick"/> reads it. A right click never goes
+    /// on to a menu round the shape, whatever it did here.
+    /// </summary>
+    private void Click(MouseButtonEventArgs e, bool right) {
+        if (!PlaysOnClick) {
+            return;
+        }
+        if (right) {
+            e.Handled = true;
+        }
+        if (_shape is null || FilePath is not { } path) {
             return;
         }
 
-        double share = StartAt(e.GetPosition(this).X) / Columns();
-        if (FollowsPlayer) {
-            if (IsPlaying) {
-                QuickPlayer.Stop();
-            } else {
+        var (act, share) = WaveClick.Decide(right, IsPlaying, e.GetPosition(this).X, Columns(), SnapPx);
+        switch (act) {
+            case WaveAct.Play when FollowsPlayer:
                 QuickPlayer.Play(path, share);
-            }
-        } else if (IsPlaying) {
-            StopRequested?.Invoke(this, EventArgs.Empty);
-        } else {
-            StartRequested?.Invoke(this, share);
+                break;
+            case WaveAct.Seek when FollowsPlayer:
+                QuickPlayer.Seek(share);
+                break;
+            case WaveAct.Stop when FollowsPlayer:
+                QuickPlayer.Stop();
+                break;
+            case WaveAct.Play or WaveAct.Seek:
+                StartRequested?.Invoke(this, share);
+                break;
+            case WaveAct.Stop:
+                StopRequested?.Invoke(this, EventArgs.Empty);
+                break;
+            default:
+                return;
         }
 
         e.Handled = true;
@@ -305,31 +331,18 @@ public sealed class WaveformStrip : FrameworkElement {
         return Math.Max(2, (int)(RenderSize.Width * Math.Clamp(Share, 0, 1)));
     }
 
-    /// <summary>Where a click at <paramref name="x"/> starts, in columns: the start itself near the left edge and past the shape.</summary>
-    private double StartAt(double x) {
-        return x <= SnapPx || x > Columns() ? 0 : x;
-    }
-
     /// <summary>
-    /// What a click under the mouse would do: stopped, a line where it would
-    /// start with a play mark on top; playing, a stop mark by the mouse.
+    /// Where a left click under the mouse would play from, stopped or
+    /// playing alike: a line with a play mark on top.
     /// </summary>
     private void DrawMark(DrawingContext dc, double hover, double height) {
         var mark = new StreamGeometry();
         using (var ctx = mark.Open()) {
-            if (IsPlaying) {
-                double left = Math.Clamp(hover - MarkPx / 2, 0, Math.Max(0, RenderSize.Width - MarkPx));
-                ctx.BeginFigure(new Point(left, 0), isFilled: true, isClosed: true);
-                ctx.LineTo(new Point(left + MarkPx, 0), false, false);
-                ctx.LineTo(new Point(left + MarkPx, MarkPx), false, false);
-                ctx.LineTo(new Point(left, MarkPx), false, false);
-            } else {
-                double at = StartAt(hover);
-                dc.DrawRectangle(PlayedBrush, null, new Rect(at, 0, 1.5, height));
-                ctx.BeginFigure(new Point(at, 0), isFilled: true, isClosed: true);
-                ctx.LineTo(new Point(at + MarkPx, MarkPx / 2), false, false);
-                ctx.LineTo(new Point(at, MarkPx), false, false);
-            }
+            double at = WaveClick.StartAt(hover, Columns(), SnapPx);
+            dc.DrawRectangle(PlayedBrush, null, new Rect(at, 0, 1.5, height));
+            ctx.BeginFigure(new Point(at, 0), isFilled: true, isClosed: true);
+            ctx.LineTo(new Point(at + MarkPx, MarkPx / 2), false, false);
+            ctx.LineTo(new Point(at, MarkPx), false, false);
         }
 
         mark.Freeze();

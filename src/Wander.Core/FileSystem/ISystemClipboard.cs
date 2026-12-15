@@ -88,6 +88,17 @@ public interface ISystemClipboard {
     bool SetOwnPaths(IReadOnlyList<string> paths);
 
     /// <summary>
+    /// A picture on show copied (Ctrl+C on an open image, decision
+    /// 2026-12-10): in one opening of the clipboard, its pixels as
+    /// <paramref name="png"/> and as <paramref name="dib"/> (<c>CF_DIB</c>)
+    /// for programs that paste a picture, and the file - a file list when
+    /// <paramref name="onDisk"/>, Wander's own format otherwise (an
+    /// archive, a phone) - for those that paste a file.
+    /// </summary>
+    /// <returns>False if the clipboard could not be written.</returns>
+    bool SetPicture(IReadOnlyList<string> paths, bool onDisk, byte[] png, byte[] dib);
+
+    /// <summary>
     /// What the clipboard holds right now, or <c>null</c> when it could not
     /// be read at all. The distinction matters: an unreadable clipboard must
     /// leave Wander's own copy/cut state alone, while a readable one that

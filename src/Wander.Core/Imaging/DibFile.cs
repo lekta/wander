@@ -59,4 +59,31 @@ public static class DibFile {
 
         return file;
     }
+
+
+    /// <summary>
+    /// A picture as the clipboard's <c>CF_DIB</c>: a 40-byte header, then
+    /// the rows bottom up, four bytes a pixel (BGRA, uncompressed). Paint
+    /// and older programs read this one; the alpha is kept for those that
+    /// look at it.
+    /// </summary>
+    public static byte[] FromBgra(BgraImage image) {
+        int row = image.Width * 4;
+        var dib = new byte[InfoHeaderSize + (row * image.Height)];
+        var header = dib.AsSpan();
+        BinaryPrimitives.WriteUInt32LittleEndian(header, InfoHeaderSize);
+        BinaryPrimitives.WriteInt32LittleEndian(header[4..], image.Width);
+        // Positive height: the rows go bottom up.
+        BinaryPrimitives.WriteInt32LittleEndian(header[8..], image.Height);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[12..], 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[14..], 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], (uint)(row * image.Height));
+
+        for (int y = 0; y < image.Height; y++) {
+            image.Pixels.AsSpan(y * image.Stride, row)
+                .CopyTo(dib.AsSpan(InfoHeaderSize + ((image.Height - 1 - y) * row)));
+        }
+
+        return dib;
+    }
 }

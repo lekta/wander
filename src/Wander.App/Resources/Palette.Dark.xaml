@@ -34,6 +34,8 @@
     <SolidColorBrush x:Key="EmptyStateBackground" Color="#1B1B1B"/>
     <SolidColorBrush x:Key="LoadingVeil" Color="#80191919"/>
     <SolidColorBrush x:Key="StatusBarBackground" Color="#202020"/>
+    <SolidColorBrush x:Key="StatusSoundFrame" Color="#2D2D2D"/>
+    <SolidColorBrush x:Key="StatusSoundFrameBorder" Color="#3F3F3F"/>
 
 
     <!-- ===== Lines ===================================================== -->
@@ -70,6 +72,7 @@
     <SolidColorBrush x:Key="WaveformPeak" Color="#3D6390"/>
     <SolidColorBrush x:Key="WaveformBody" Color="#72B2F0"/>
     <SolidColorBrush x:Key="WaveformPlayed" Color="#F5A04A"/>
+    <SolidColorBrush x:Key="PlayedSoft" Color="#A88A6C"/>
     <SolidColorBrush x:Key="DiffAddedLine" Color="#213A28"/>
     <SolidColorBrush x:Key="DiffRemovedLine" Color="#442526"/>
     <SolidColorBrush x:Key="DiffHunkLine" Color="#1D3349"/>

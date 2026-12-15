@@ -111,6 +111,28 @@ public sealed class ClipboardController {
     }
 
     /// <summary>
+    /// The picture on show copied (<see cref="ISystemClipboard.SetPicture"/>):
+    /// other programs paste its pixels or its file, Wander pastes the file -
+    /// <paramref name="path"/> is captured as for <see cref="Copy"/>.
+    /// </summary>
+    /// <param name="onDisk">The path is a file another program can open; not inside an archive or on a phone.</param>
+    public void CopyPicture(string path, bool onDisk, byte[] png, byte[] dib) {
+        _paths = new List<string> { path };
+        IsCut = false;
+        LastSystemIssue = null;
+        _sharedShellObject = false;
+        HasText = false;
+        HasImage = true;
+        HasAnything = true;
+
+        if (_system is not null && !_system.SetPicture(_paths, onDisk, png, dib)) {
+            LastSystemIssue = SystemIssue.WriteFailed;
+        }
+
+        RaiseChanged();
+    }
+
+    /// <summary>
     /// Capture paths for a future move-paste. Same shape as <see cref="Copy"/>
     /// but flips <see cref="IsCut"/>. After a successful paste the caller is
     /// expected to call <see cref="Clear"/> so a re-paste doesn't re-cut the

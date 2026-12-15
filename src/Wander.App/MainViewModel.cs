@@ -649,6 +649,8 @@ public sealed class MainViewModel : ObservableObject {
             CreateShortcutsForSelection,
             p => ListRowsOf(p) is not null && _nav.Current is not null && !IsCurrentPins && !ResolveTarget(p).Place.IsReadOnly);
         OpenJournalCommand = new RelayCommand(_ => OpenJournal(), _ => Journal.Count > 0);
+        StopSoundCommand = new RelayCommand(_ => QuickPlayer.Stop());
+        QuickPlayer.Changed += OnQuickPlayerChanged;
         DismissFinishedCommand = new RelayCommand(
             _ => _tracker.DismissFinished(problemsToo: (Keyboard.Modifiers & ModifierKeys.Shift) != 0),
             _ => HasFinishedOperations);
@@ -1031,6 +1033,31 @@ public sealed class MainViewModel : ObservableObject {
     public bool HasOperations => Operations.Count > 0;
 
     public bool HasFinishedOperations => Operations.Any(o => o.IsFinished);
+
+    /// <summary>
+    /// A sound the list's play button started plays (decision 2026-12-10:
+    /// it goes on past a change of folder) - the status bar shows it with a
+    /// stop. The preview pane's own track is not counted: it is seen in the
+    /// pane and stops when the pane moves on.
+    /// </summary>
+    public bool IsSoundPlaying => QuickPlayer.Path is not null;
+
+    /// <summary>How far through the sound it is, 0..1 - raised every <see cref="SoundTicksPerRaise"/> ticks of the player, not on each.</summary>
+    public double SoundProgress => QuickPlayer.Progress;
+
+    /// <summary>The sound's name and time, for the status bar's tooltip.</summary>
+    public string PlayingSoundTip {
+        get {
+            if (QuickPlayer.Path is not { } path) {
+                return "";
+            }
+
+            var (position, length) = QuickPlayer.Time ?? (TimeSpan.Zero, TimeSpan.Zero);
+
+            return string.Format(Strings.StatusSoundPlayingTip,
+                Path.GetFileName(path), Timecode.Format(position), Timecode.Format(length, roundUp: true));
+        }
+    }
 
     /// <summary>
     /// Set during async list enumeration (Recycle Bin and other shell
@@ -1911,6 +1938,10 @@ public sealed class MainViewModel : ObservableObject {
     public RelayCommand RelocateMissingBookmarkCommand { get; }
     public RelayCommand OpenWithCommand { get; }
     public RelayCommand OpenJournalCommand { get; }
+
+    /// <summary>The status bar's stop on a sound the list's play button started.</summary>
+    public RelayCommand StopSoundCommand { get; }
+
     public RelayCommand OpenInTerminalCommand { get; }
 
     /// <summary>The operations panel's "Убрать завершённые": the ones that went well; with Shift, all of them.</summary>
@@ -5858,6 +5889,30 @@ public sealed class MainViewModel : ObservableObject {
         ServiceLocator.TryGet<Conflict.IPairViewer>()?.Show(left, right, owner);
     }
 
+    /// <summary>The player ticks every 50 ms; the status bar moves on every fourth, ~200 ms.</summary>
+    private const int SoundTicksPerRaise = 4;
+
+    private string? _soundPath;
+    private int _soundTicks;
+
+    /// <summary>
+    /// The list's player started, stopped or ticked. A new sound or none
+    /// raises everything; a tick raises the bar and the tooltip only every
+    /// few times - a binding refreshed at 20 Hz is work for nothing.
+    /// </summary>
+    private void OnQuickPlayerChanged() {
+        if (!string.Equals(_soundPath, QuickPlayer.Path, StringComparison.OrdinalIgnoreCase)) {
+            _soundPath = QuickPlayer.Path;
+            _soundTicks = 0;
+            Raise(nameof(IsSoundPlaying));
+        } else if (++_soundTicks % SoundTicksPerRaise != 0) {
+            return;
+        }
+
+        Raise(nameof(SoundProgress));
+        Raise(nameof(PlayingSoundTip));
+    }
+
     /// <summary>
     /// Shows the session's status-bar journal. The write and the open are
     /// the controller's; what is here is only that the journal belongs to
@@ -7030,6 +7085,31 @@ public sealed class MainViewModel : ObservableObject {
         } else {
             Status = string.Format(
                 place.IsDevice ? Strings.StatusDeviceCopied : place.IsArchive ? Strings.StatusArchiveCopied : Strings.StatusCopied, items.Count);
+        }
+    }
+
+    /// <summary>
+    /// Ctrl+C on an open picture - the preview with the keyboard, the full
+    /// screen (decision 2026-12-10): its pixels and its file go to the
+    /// clipboard in one go; a paste in Wander takes the file. The frame is
+    /// encoded off this thread, the clipboard written on it.
+    /// </summary>
+    public async Task CopyPictureAsync(PreviewController preview) {
+        Status = Strings.StatusPictureCopying;
+        if (await preview.PictureToCopyAsync() is not { } copy) {
+            Fail(string.Format(Strings.StatusPictureCopyFailed, preview.ShownPictureName));
+
+            return;
+        }
+
+        var (path, onDisk, png, dib) = copy;
+
+        _clipboard.CopyPicture(path, onDisk, png, dib);
+        _log.Info($"Copy picture: {path} ({png.Length} bytes PNG, {dib.Length} bytes DIB{(onDisk ? "" : ", Wander's own path")})");
+        if (ClipboardWriteIssue() is { } issue) {
+            Warn(issue);
+        } else {
+            Status = string.Format(Strings.StatusPictureCopied, NameShown.Of(Path.GetFileName(path)));
         }
     }
 

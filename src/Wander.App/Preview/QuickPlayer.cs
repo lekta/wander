@@ -64,6 +64,15 @@ public static class QuickPlayer {
         }
     }
 
+    /// <summary>Where the track playing is, and how long it is; null while nothing plays or the length is not known.</summary>
+    public static (TimeSpan Position, TimeSpan Length)? Time {
+        get {
+            var duration = _player.NaturalDuration;
+
+            return _path is null || !duration.HasTimeSpan ? null : (_player.Position, duration.TimeSpan);
+        }
+    }
+
     /// <summary>The preview pane's volume, kept in step by the pane.</summary>
     public static double Volume {
         get => _volume;
@@ -95,6 +104,25 @@ public static class QuickPlayer {
         _player.Open(new Uri(path));
         _player.Play();
         _timer.Start();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Moves the track playing to <paramref name="share"/> of its length,
+    /// 0..1, without opening it again - no gap and no click. Still opening,
+    /// it starts there instead.
+    /// </summary>
+    public static void Seek(double share) {
+        if (_path is null) {
+            return;
+        }
+
+        share = Math.Clamp(share, 0, 1);
+        if (_player.NaturalDuration.HasTimeSpan) {
+            _player.Position = _player.NaturalDuration.TimeSpan * share;
+        } else {
+            _startAt = share;
+        }
         Changed?.Invoke();
     }
 

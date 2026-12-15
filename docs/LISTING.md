@@ -268,6 +268,11 @@ Window.Activated → SyncFromSystem → ISystemClipboard.GetFiles → модел
 undo в корзину, ничего не заменяет (`IFileSystem.WriteNew`, имя —
 `UniqueNames`).
 
+Снимок (`Ctrl+C` на открытой картинке, PREVIEW «Конвейер»):
+`ISystemClipboard.SetPicture` — одно открытие: `CF_DIB`, `PNG`, файл
+(`CF_HDROP` + DropEffect или свой формат). Wander вставляет файл
+(`ClipboardController.CopyPicture` держит путь).
+
 ### Drag & drop
 
 Приём — `DropTargetController` (список и панели), отдача —

@@ -413,6 +413,12 @@
   <data name="StatusPathNotFound" xml:space="preserve">
     <value>Путь не найден: {0}</value>
   </data>
+  <data name="StatusSoundPlayingTip" xml:space="preserve">
+    <value>Играет: {0}, {1} из {2}</value>
+  </data>
+  <data name="StatusSoundStop" xml:space="preserve">
+    <value>Остановить звук</value>
+  </data>
   <data name="StatusOpenFailed" xml:space="preserve">
     <value>Не удалось открыть: {0}</value>
   </data>
@@ -442,6 +448,17 @@
   </data>
   <data name="StatusJournalFailed" xml:space="preserve">
     <value>Не удалось открыть журнал действий: {0}</value>
+  </data>
+  <data name="StatusPictureCopying" xml:space="preserve">
+    <value>Копирую снимок…</value>
+  </data>
+  <data name="StatusPictureCopied" xml:space="preserve">
+    <value>Скопирован снимок: {0}</value>
+    <comment>{0} — имя файла</comment>
+  </data>
+  <data name="StatusPictureCopyFailed" xml:space="preserve">
+    <value>Снимок не скопирован: {0}</value>
+    <comment>{0} — имя файла</comment>
   </data>
   <data name="StatusTextCopied" xml:space="preserve">
     <value>Скопирован текст из панели просмотра: {0} симв.</value>
@@ -3414,6 +3431,9 @@
   </data>
   <data name="HotkeyFullscreenPeek" xml:space="preserve">
     <value>Кадр без подсветки хелперов</value>
+  </data>
+  <data name="HotkeyFullscreenCopy" xml:space="preserve">
+    <value>Копировать снимок: картинку и файл</value>
   </data>
   <data name="HotkeyFullscreenUndo" xml:space="preserve">
     <value>Отменить оценку или удаление</value>

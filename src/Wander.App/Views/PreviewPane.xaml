@@ -731,7 +731,10 @@
                         to the eye, so the two surfaces have to agree.
 
                         It is drawn for everything the pane renders itself:
-                        pictures, the folder census, and the empty state.
+                        pictures, clips (decision 2026-12-15: the clip's
+                        transport is coloured by this palette, and on the
+                        plain pane under a dark one its clock was light on
+                        light), the folder census, and the empty state.
                         Those last two were the odd ones out — walking off a
                         photograph onto a folder used to blink the pane from
                         the chosen surround to a hard-coded near-white and
@@ -744,7 +747,7 @@
                         not a dark page.
                     -->
                     <Border Background="{Binding ContentPalette.Background}"
-                            Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Image|Gif|Audio|Folder|Tiles|Archive|Executable|None|Unsupported}"/>
+                            Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Image|Gif|Video|Audio|Folder|Tiles|Archive|Executable|None|Unsupported}"/>
                     <!--
                         Image preview. The fitted image stays in ImgFit; a
                         transparent canvas overlays it for the FastStone-style
@@ -1121,8 +1124,9 @@
                             <!--
                                 The track's shape (decision 2026-10-27), any
                                 length; the played part in another colour.
-                                A click plays from where it lands or stops,
-                                as in the stack - through this pane's own
+                                A left click plays from where it lands or
+                                moves there, a right one pauses, as in the
+                                stack - through this pane's own
                                 transport (TrackShape_StartRequested). The
                                 file is set from OpenMedia, the played part
                                 from the slider (VideoSlider_ValueChanged).
@@ -1160,12 +1164,11 @@
                                           Grid.Column="1" Margin="4,0,0,0"
                                           ToolTip="{x:Static res:Strings.PreviewRepeat}"/>
                             <!--
-                                Palette-coloured because for a track the
-                                transport stands on the surround, and on the
-                                dark one a default-black clock is a clock
-                                nobody can read. For a clip the surround is
-                                not drawn and the palette is the plain one,
-                                so this is the same near-black it was.
+                                Palette-coloured because the transport
+                                stands on the surround, for a track and a
+                                clip alike, and on the dark one a
+                                default-black clock is a clock nobody can
+                                read.
                             -->
                             <TextBlock x:Name="VideoTimeText"
                                        Style="{StaticResource PaneText}"
@@ -1174,10 +1177,18 @@
                                        Margin="8,0"
                                        FontFamily="Consolas" FontSize="11"
                                        Text="0:00 / 0:00"/>
+                            <!--
+                                What has played is filled from the start up
+                                to the thumb (decision 2026-12-15, V1): the
+                                time alone did not say how much of a clip was
+                                behind. The volume below has no fill.
+                            -->
                             <Slider x:Name="VideoSlider"
                                     Grid.Column="3"
                                     VerticalAlignment="Center"
                                     Minimum="0" Maximum="1"
+                                    IsSelectionRangeEnabled="True" SelectionStart="0"
+                                    SelectionEnd="{Binding Value, RelativeSource={RelativeSource Self}}"
                                     SmallChange="0.5" LargeChange="5"
                                     IsMoveToPointEnabled="True"
                                     PreviewMouseLeftButtonDown="VideoSlider_PreviewMouseDown"

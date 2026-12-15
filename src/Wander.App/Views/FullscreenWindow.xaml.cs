@@ -200,6 +200,16 @@ public partial class FullscreenWindow : Window {
 
             return;
         }
+        // Ctrl+C: the picture a digit would rate, pixels and file (decision
+        // 2026-12-10) - the main window's copy does not reach here.
+        if (modifiers == ModifierKeys.Control && e.Key == Key.C) {
+            if (!e.IsRepeat && KeyTarget()?.Pane.ShownPicture is { } picture) {
+                _vm.CopyPictureAsync(picture).Forget(Log.Current, "CopyPicture");
+            }
+            e.Handled = true;
+
+            return;
+        }
         // Delete, and Shift+Delete for good, as in the list: the picture a
         // digit would rate. Once per press - a held key does not go on
         // through the folder.

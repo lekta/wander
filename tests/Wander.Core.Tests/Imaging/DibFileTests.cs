@@ -61,4 +61,25 @@ public class DibFileTests {
         // The palette runs past the end: no pixels left.
         Assert.Null(DibFile.ToBmp(Dib(40, 8, 0, 0, after: 100)));
     }
+
+    [Fact]
+    public void FromBgra_IsAFortyByteHeader_ThenTheRowsBottomUp() {
+        // 2 x 2, rows padded to a stride of 12: the padding stays behind.
+        var pixels = new byte[24];
+        pixels[0] = 1;   // top left, blue
+        pixels[12] = 2;  // bottom left, blue
+        var dib = DibFile.FromBgra(new BgraImage(pixels, 2, 2, 12));
+
+        Assert.Equal(40 + 16, dib.Length);
+        Assert.Equal(40u, BinaryPrimitives.ReadUInt32LittleEndian(dib));
+        Assert.Equal(2, BinaryPrimitives.ReadInt32LittleEndian(dib.AsSpan(4)));
+        Assert.Equal(2, BinaryPrimitives.ReadInt32LittleEndian(dib.AsSpan(8)));
+        Assert.Equal(32, BinaryPrimitives.ReadUInt16LittleEndian(dib.AsSpan(14)));
+        Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(dib.AsSpan(16)));
+        Assert.Equal(16u, BinaryPrimitives.ReadUInt32LittleEndian(dib.AsSpan(20)));
+        Assert.Equal(2, dib[40]);
+        Assert.Equal(1, dib[48]);
+        // And the clipboard's own reading of it takes it back.
+        Assert.NotNull(DibFile.ToBmp(dib));
+    }
 }

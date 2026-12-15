@@ -1083,8 +1083,9 @@
                                     Background="{DynamicResource SliderTrack}"
                                     BorderBrush="{DynamicResource SliderTrackBorder}">
                                 <Canvas Margin="-6,-1">
+                                    <!-- Shown only on the seek slider (IsSelectionRangeEnabled): what has played. -->
                                     <Rectangle x:Name="PART_SelectionRange" Height="4" Visibility="Hidden"
-                                               Fill="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                                               Fill="{DynamicResource PlayedSoft}"/>
                                 </Canvas>
                             </Border>
                             <Track x:Name="PART_Track" Grid.Row="1">

@@ -257,6 +257,10 @@ public sealed class PreviewController : ObservableObject {
     // not the file selected - see FooterWaitsForPicture. And whether the EXIF
     // kept with that picture is still the old file's.
     private string? _pictureOf;
+
+    // The picture last put up, the file it was decoded from and the row
+    // it is of (an archive's entry, a phone's file), for Ctrl+C.
+    private (string Path, string Entry, DecodedPicture Picture)? _shownPicture;
     private bool _pictureFactsStale;
 
     // The file whose load last ended - its picture up, or the pane saying
@@ -1545,6 +1549,11 @@ public sealed class PreviewController : ObservableObject {
         set {
             if (SetField(ref _listIsGallery, value)) {
                 Raise(nameof(ShowsHelperSwitches));
+                // Nothing selected: the open folder's inside or its census
+                // turns on the gallery (FolderInside.Applies).
+                if (_isVisible && _primary is null) {
+                    SchedulePreviewUpdate();
+                }
             }
         }
     }
@@ -2180,10 +2189,11 @@ public sealed class PreviewController : ObservableObject {
                 return;
             }
 
-            // A selected folder shown by what it holds (FolderInside): its
-            // tiles here; its one file or its sounds through the file's way
+            // A folder shown by what it holds (FolderInside): its tiles
+            // here; its one file or its sounds through the file's way
             // below, under the folder's head.
-            if (_primary is { Kind: EntryKind.Directory } && await ReadInsideAsync(folder, ct) is { } inside) {
+            if (FolderInside.Applies(_primary is { Kind: EntryKind.Directory }, _primary is null, _listIsGallery)
+                && await ReadInsideAsync(folder, ct) is { } inside) {
                 if (ct.IsCancellationRequested) {
                     return;
                 }
@@ -2213,7 +2223,8 @@ public sealed class PreviewController : ObservableObject {
 
         bool finished = false;
         RaiseVeilWhenSlowAsync().Forget(Log.Current, "RaiseVeilWhenSlow");
-        string path = insideFile ?? _primary.FullPath;
+        // No inside file: a file is selected (the branch above).
+        string path = insideFile ?? _primary!.FullPath;
         try {
 
             // A file inside an archive has no bytes anyone but the shell
@@ -2221,18 +2232,19 @@ public sealed class PreviewController : ObservableObject {
             // copy goes through the ordinary pipeline. Past the ceiling
             // there is no copy: unpacking half a gigabyte because a row was
             // clicked is not a preview, and "Open" is the way to it.
-            if (Containers.Inside(path)) {
+            // A folder's inside is never read in an archive: the row is the file.
+            if (Containers.Inside(path) && _primary is { } item) {
                 // A RAW on a phone or a camera: the head of it, with its
                 // pictures in it, rather than the whole - 6 MB of a 30 MB
                 // CR3 (2026-10-19), and no ceiling while the pictures are
                 // within it.
-                if (DevicePath.IsInside(path) && ImageFormats.IsRaw(path) && await DeviceHeadAsync(_primary, ct) is { } head) {
+                if (DevicePath.IsInside(path) && ImageFormats.IsRaw(path) && await DeviceHeadAsync(item, ct) is { } head) {
                     await LoadFileAsync(head, ct);
 
                     return;
                 }
 
-                if (_primary.Size > MaxArchivePreviewBytes) {
+                if (item.Size > MaxArchivePreviewBytes) {
                     _archiveEntryTooBig = true;
                     Kind = PreviewKind.Unsupported;
                     Raise(nameof(PlaceholderText));
@@ -2240,7 +2252,7 @@ public sealed class PreviewController : ObservableObject {
                     return;
                 }
 
-                if (await ArchiveEntryCopyAsync(_primary, ct) is not { } copy) {
+                if (await ArchiveEntryCopyAsync(item, ct) is not { } copy) {
                     Kind = PreviewKind.Unsupported;
 
                     return;
@@ -3351,6 +3363,7 @@ public sealed class PreviewController : ObservableObject {
 
     /// <summary>Puts a decoded picture up and starts what follows it: the whole frame for the zoom, the sensor decode.</summary>
     private void ShowPicture(string path, DecodedPicture picture, CancellationToken ct) {
+        _shownPicture = (path, _primary?.FullPath ?? path, picture);
         _pictureFactsStale = false;
         ImageMetadata = picture.Meta;
         IsRawImage = picture.IsRaw;
@@ -3379,6 +3392,57 @@ public sealed class PreviewController : ObservableObject {
             LoadRawDecodeAsync(path, picture.Meta?.Orientation, picture.Fit, ct).Forget(Log.Current, "LoadRawDecode");
         } else if (bigger || whole) {
             LoadFullSizeAsync(path, picture, bigger, ct).Forget(Log.Current, "LoadFullSize");
+        }
+    }
+
+
+    /// <summary>A picture is on show, to be copied whole (<see cref="PictureToCopyAsync"/>).</summary>
+    public bool ShowsPicture => _kind == PreviewKind.Image && _shownPicture is not null;
+
+    /// <summary>The name of the picture Ctrl+C copies, for the status line.</summary>
+    public string ShownPictureName => _shownPicture is { } shown ? NameShown.Of(Path.GetFileName(shown.Path)) : "";
+
+    /// <summary>
+    /// Ctrl+C on the picture on show (decision 2026-12-10): the whole frame,
+    /// turned upright, as PNG and as a DIB - encoded on the pool - with the
+    /// file it came from: a shortcut's target, a folder's one file. Inside
+    /// an archive or on a phone the file is the entry, which no other
+    /// program can open (<c>OnDisk</c> false). The frame is the zoom's; when
+    /// it has not come yet, it is decoded here. Null when nothing could be
+    /// had.
+    /// </summary>
+    public async Task<(string Path, bool OnDisk, byte[] Png, byte[] Dib)?> PictureToCopyAsync() {
+        if (!ShowsPicture || _shownPicture is not { } shown) {
+            return null;
+        }
+        var (path, entry, picture) = shown;
+
+        bool onDisk = !Containers.Inside(entry) && !DevicePath.Is(entry);
+        var ready = !_fullPending ? ZoomSource as BitmapSource : null;
+        if (ready is { IsFrozen: false }) {
+            ready = ready.Clone();
+            ready.Freeze();
+        }
+
+        try {
+            return await Task.Run(() => {
+                using var measure = PerfLog.Measure("bg.copy-picture");
+                // The fitted one only when it is the whole frame: a smaller
+                // copy said to be the picture would be a silent wrong answer.
+                var frame = ready ?? PictureLoader.Whole(path, picture)
+                    ?? (picture.Downscaled ? throw new IOException("the whole frame could not be decoded") : picture.Fit);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(frame));
+                using var stream = new MemoryStream();
+                png.Save(stream);
+
+                return (onDisk ? path : entry, onDisk, stream.ToArray(), DibFile.FromBgra(ReviewOverlay.Working(frame, int.MaxValue)));
+            });
+        } catch (Exception ex) {
+            // A file gone or a frame no encoder takes: nothing copied, said so.
+            Log.Warn($"Preview: the picture {path} could not be copied - {ex.Message}");
+
+            return null;
         }
     }
 

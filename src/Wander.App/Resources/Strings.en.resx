@@ -375,6 +375,12 @@
   <data name="StatusPathNotFound" xml:space="preserve">
     <value>Path not found: {0}</value>
   </data>
+  <data name="StatusSoundPlayingTip" xml:space="preserve">
+    <value>Playing: {0}, {1} of {2}</value>
+  </data>
+  <data name="StatusSoundStop" xml:space="preserve">
+    <value>Stop the sound</value>
+  </data>
   <data name="StatusOpenFailed" xml:space="preserve">
     <value>Couldn't open: {0}</value>
   </data>
@@ -404,6 +410,15 @@
   </data>
   <data name="StatusJournalFailed" xml:space="preserve">
     <value>Couldn't open the action journal: {0}</value>
+  </data>
+  <data name="StatusPictureCopying" xml:space="preserve">
+    <value>Copying the picture…</value>
+  </data>
+  <data name="StatusPictureCopied" xml:space="preserve">
+    <value>Picture copied: {0}</value>
+  </data>
+  <data name="StatusPictureCopyFailed" xml:space="preserve">
+    <value>Picture not copied: {0}</value>
   </data>
   <data name="StatusTextCopied" xml:space="preserve">
     <value>Text copied from the Preview pane (characters: {0})</value>
@@ -3134,6 +3149,9 @@
   </data>
   <data name="HotkeyFullscreenPeek" xml:space="preserve">
     <value>Frame without helper overlays</value>
+  </data>
+  <data name="HotkeyFullscreenCopy" xml:space="preserve">
+    <value>Copy the picture: its pixels and its file</value>
   </data>
   <data name="HotkeyFullscreenUndo" xml:space="preserve">
     <value>Undo rating or deletion</value>

@@ -69,6 +69,9 @@
 
     <!-- The status bar along the bottom of the main window: Aero2's own. -->
     <SolidColorBrush x:Key="StatusBarBackground" Color="#F1EDED"/>
+    <!-- The frame round a sound playing in the background: a shade off the bar. -->
+    <SolidColorBrush x:Key="StatusSoundFrame" Color="#E3DFDF"/>
+    <SolidColorBrush x:Key="StatusSoundFrameBorder" Color="#D0CBCB"/>
 
 
     <!-- ===== Lines ===================================================== -->
@@ -166,6 +169,8 @@
     <SolidColorBrush x:Key="WaveformPeak" Color="#9CC3EE"/>
     <SolidColorBrush x:Key="WaveformBody" Color="#2B6CC4"/>
     <SolidColorBrush x:Key="WaveformPlayed" Color="#E8780C"/>
+    <!-- "Played" where a bar says it rather than a shape: the seek slider, the status bar's sound. Softer than the shape's. -->
+    <SolidColorBrush x:Key="PlayedSoft" Color="#DDB892"/>
 
     <!-- The rows of a patch and of two files compared (Highlighting/DiffBackground):
          added, removed, where a block starts, which file. Under the text, never on it. -->

@@ -693,6 +693,38 @@
                 </Grid>
             </StatusBarItem>
             <!--
+                A sound the list's play button started, left of the
+                operations (decision 2026-12-15, variant C): it plays on
+                past a change of folder, and this is the way to silence it.
+                A frame a shade off the bar with how far it has played and
+                a stop; the name and time are in the tooltip only - an icon
+                rather than words. There only while it plays.
+            -->
+            <StatusBarItem DockPanel.Dock="Right" Margin="12,0,0,0"
+                           Visibility="{Binding IsSoundPlaying, Converter={StaticResource BoolToVisibility}}">
+                <Border Background="{DynamicResource StatusSoundFrame}"
+                        BorderBrush="{DynamicResource StatusSoundFrameBorder}" BorderThickness="1"
+                        CornerRadius="3" Height="18" Padding="7,0,2,0"
+                        ToolTip="{Binding PlayingSoundTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="60" Height="4" VerticalAlignment="Center"
+                              Background="{DynamicResource SliderTrack}">
+                            <Border Background="{DynamicResource PlayedSoft}" HorizontalAlignment="Stretch"
+                                    RenderTransformOrigin="0,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform ScaleX="{Binding SoundProgress}"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Grid>
+                        <Button Style="{StaticResource GlyphButton}"
+                                Content="&#xE71A;" FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                Width="16" Height="16" Margin="6,0,0,0"
+                                Command="{Binding StopSoundCommand}"
+                                ToolTip="{x:Static res:Strings.StatusSoundStop}"/>
+                    </StackPanel>
+                </Border>
+            </StatusBarItem>
+            <!--
                 The status text last and undocked: it fills whatever the
                 fields on the right leave, so a long message is trimmed
                 instead of pushing the progress bar about.

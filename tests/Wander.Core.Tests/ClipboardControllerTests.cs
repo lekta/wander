@@ -366,4 +366,29 @@ public class ClipboardControllerTests {
 
         Assert.Equal(1, fired);
     }
+
+    [Fact]
+    public void CopyPicture_GoesOutOnce_AndWanderPastesTheFile() {
+        var system = new FakeSystemClipboard();
+        var clip = new ClipboardController(system);
+
+        clip.CopyPicture(FileA, onDisk: true, new byte[] { 1 }, new byte[] { 2 });
+
+        Assert.Equal(new[] { $"SetPicture:disk:{FileA}" }, system.CallLog);
+        Assert.Equal(new[] { FileA }, clip.Paths);
+        Assert.False(clip.IsCut);
+        Assert.Equal(PasteKind.Files, clip.Choice.Kind);
+        Assert.Null(clip.LastSystemIssue);
+    }
+
+    [Fact]
+    public void CopyPicture_ClipboardBusy_KeepsTheFileForWander() {
+        var system = new FakeSystemClipboard { Fails = true };
+        var clip = new ClipboardController(system);
+
+        clip.CopyPicture(FileA, onDisk: false, new byte[] { 1 }, new byte[] { 2 });
+
+        Assert.Equal(new[] { FileA }, clip.Paths);
+        Assert.Equal(ClipboardController.SystemIssue.WriteFailed, clip.LastSystemIssue);
+    }
 }
