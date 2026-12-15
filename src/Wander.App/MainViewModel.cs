@@ -2068,8 +2068,8 @@ public sealed class MainViewModel : ObservableObject {
     }
 
     /// <summary>
-    /// The list's place is the pins (<see cref="PinsPlace"/>, PLAN, "Pins",
-    /// step 7): a place of Wander's own whose rows are files on a disk.
+    /// The list's place is the pins (<see cref="PinsPlace"/>, LISTING,
+    /// "Pins"): a place of Wander's own whose rows are files on a disk.
     /// </summary>
     public bool IsCurrentPins {
         get => _isCurrentPins;
@@ -3763,8 +3763,8 @@ public sealed class MainViewModel : ObservableObject {
         // them as they hide such entries on a disk.
         var visibility = Settings.Visibility;
         int hiddenHere = 0;
-        // The pins' place lists the book, not the shell (PLAN, "Pins", step
-        // 7): the paths are read here, the book is the UI thread's; what is
+        // The pins' place lists the book, not the shell (LISTING,
+        // "Pins"): the paths are read here, the book is the UI thread's; what is
         // gone from a volume in place is taken off after the landing.
         var pinned = PinsPlace.Is(shellPath) ? PinnedPaths(PinsPlace.FolderOf(shellPath)) : null;
         int pinsAt = _pins.Version;
@@ -4414,7 +4414,7 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>
     /// The strip's "only pins" button is up: from the first pin in the folder
-    /// (PLAN, "Pins", step 5 - an assumption to be decided in the live app).
+    /// (LISTING, "Pins").
     /// </summary>
     public bool HasPinButton => !IsCurrentPins && (PinCount > 0 || IsPinsOnly);
 
@@ -4470,7 +4470,7 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>
     /// Shift and the pin key: "only pins" on and off, where the strip's
-    /// button is (PLAN, "Pins", step 5a). Not for Insert: Shift+Ins is the
+    /// button is (LISTING, "Pins"). Not for Insert: Shift+Ins is the
     /// system paste and stays it.
     /// </summary>
     public bool IsPinsOnlyKey(Key key) {
@@ -4607,8 +4607,8 @@ public sealed class MainViewModel : ObservableObject {
 
     /// <summary>
     /// Pins on what the list of pins found gone are taken off - unless the
-    /// setting keeps them (then the row is only left out; grey rows are
-    /// step 8). The same terms as the sweep.
+    /// setting keeps them (then the row is only left out; grey rows -
+    /// PLAN, "Pins"). The same terms as the sweep.
     /// </summary>
     private void ForgetGonePins(IReadOnlyList<string> gone, int listedAt) {
         // A book changed since the paths were read: a pin may have moved off one of them.
@@ -4633,7 +4633,7 @@ public sealed class MainViewModel : ObservableObject {
         }
     }
 
-    /// <summary>The "Pins" panel (PLAN, "Pins", step 6).</summary>
+    /// <summary>The "Pins" panel (LISTING, "Pins").</summary>
     public PinsPanelViewModel PinsPanel { get; } = new();
 
     /// <summary>The panel's tree as the book has it now; its folders checked if it is up.</summary>
@@ -4672,10 +4672,15 @@ public sealed class MainViewModel : ObservableObject {
             do {
                 _pinFoldersAgain = false;
                 var folders = _pins.Folders();
+                int checkedAt = _pins.Version;
                 var gone = await Task.Run(() => folders
                     .Where(f => Path.GetPathRoot(f) is { Length: > 0 } root && Directory.Exists(root) && !Directory.Exists(f))
                     .ToList());
-                if (!_pinVolumesFresh || HasActiveOperations || _renamesInFlight > 0 || !Settings.RemoveGonePins) {
+                // A book changed meanwhile: pins may have moved into a folder
+                // that was not there when it was looked at - and the change
+                // has asked for this check again.
+                if (checkedAt != _pins.Version || !_pinVolumesFresh || HasActiveOperations || _renamesInFlight > 0
+                    || !Settings.RemoveGonePins) {
                     continue;
                 }
                 int dropped = 0;

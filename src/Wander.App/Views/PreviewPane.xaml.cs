@@ -254,7 +254,7 @@ public partial class PreviewPane : UserControl {
     }
 
     /// <summary>
-    /// The pin key with the keyboard in here (PLAN, "Pins", step 4): the
+    /// The pin key with the keyboard in here (LISTING, "Pins"): the
     /// file on show goes to the host. Not from a field one types into - the
     /// find box, a text being read with a caret in it. False when not taken.
     /// </summary>

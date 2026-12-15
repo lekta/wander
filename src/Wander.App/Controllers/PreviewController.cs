@@ -480,7 +480,7 @@ public sealed class PreviewController : ObservableObject {
     public event EventHandler<RatingRequestedEventArgs>? RatingRequested;
 
     /// <summary>
-    /// The pin key with the keyboard in the pane (PLAN, "Pins", step 4): the
+    /// The pin key with the keyboard in the pane (LISTING, "Pins"): the
     /// file on show is handed over, and whether it is about that file alone
     /// or the selection is the host's call, as for the stars.
     /// </summary>

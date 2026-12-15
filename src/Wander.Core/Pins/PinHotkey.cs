@@ -1,7 +1,7 @@
 namespace Wander.Core.Pins;
 
 /// <summary>
-/// The key that puts a pin on and takes it off (PLAN, "Pins": a choice in
+/// The key that puts a pin on and takes it off (LISTING, "Pins": a choice in
 /// the settings from a list). Bound by the physical key, not by the letter
 /// it types: <see cref="Backtick"/> is the Cyrillic yo in the Russian layout.
 /// </summary>

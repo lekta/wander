@@ -12,8 +12,10 @@
 - вставка и перетаскивание текста в редактор имени → `FileNameInput`
   (App, `Util`); подключают `FileListView` и `FolderTreesView`.
 - третья плашка слева («Пины») → `FolderTreesView.xaml` (`PinsPanel`,
-  `PinsRow`, `PinsSplitter`), раскладка — `FolderTreesView.ApplyPanelsLayout`,
-  `CapBookmarksRow`; высота — `MainViewModel.PinsHeight`, `AppState.PinsHeight`;
+  `PinsRow`, `PinsSplitter`), раскладка трёх плашек — правило
+  `PaneSizes.Column` (Core, тест), исполняет
+  `FolderTreesView.ApplyPanelsLayout`; высота — `MainViewModel.PinsHeight`,
+  `AppState.PinsHeight`;
   галочка «Пины» в меню «Вид» — `MainWindow.xaml` (`PinsPanel.IsOn`).
 
 ## Модель окна — `Core/Workspace/`, `Core/Panels/`
@@ -188,8 +190,10 @@
   в `Task.Run` с отменой: побеждает последняя навигация; спиннер после
   150 мс.
 - **«Компьютер» и закладки** — две панели `FolderTreesView`; свёрнутая
-  (`IsDrivesExpanded` / `IsBookmarksExpanded`) — заголовок у низа
-  (`ApplyPanelsLayout`), делитель — только между двумя развёрнутыми; обе
+  (`IsDrivesExpanded` / `IsBookmarksExpanded`) — заголовок; тянется
+  развёрнутый «Компьютер», иначе закладки, свёрнутые под ним — стопкой у
+  низа, и «Пины» тоже (`PaneSizes.Column`); делитель — только между
+  двумя развёрнутыми; обе
   сразу не сворачиваются (2026-10-09): сеттер одной раскрывает другую.
   Свёрнутая клавиатуру не берёт (`FocusDrives` — `false`, `PaneHidden`);
   `Ctrl+1` / `Ctrl+Shift+E` разворачивают (`RevealAndFocus`). Заголовок

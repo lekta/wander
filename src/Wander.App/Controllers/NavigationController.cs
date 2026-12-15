@@ -287,7 +287,7 @@ public sealed class NavigationController : ObservableObject {
             return;
         }
 
-        // The pins' place: "Pins", and a folder's after it (PLAN, "Pins", step 7).
+        // The pins' place: "Pins", and a folder's after it (LISTING, "Pins").
         if (PinsPlace.Is(current)) {
             Breadcrumbs = PinsPlace.Crumbs(current, Strings.PinsHeader).ToArray();
 

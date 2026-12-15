@@ -17,6 +17,8 @@ public sealed class OwnMoves {
 
     /// <summary>The moves just made, all at <paramref name="now"/>.</summary>
     public void Note(IEnumerable<(string From, string To)> moves, DateTime now) {
+        // With the watcher off nothing asks IsEcho: old pairs go here too.
+        _moves.RemoveAll(m => now - m.At > Memory);
         foreach (var (from, to) in moves) {
             _moves.Add((from, to, now));
         }
@@ -25,7 +27,7 @@ public sealed class OwnMoves {
     /// <summary>
     /// Whether the watcher's <paramref name="from"/> -> <paramref name="to"/>
     /// is the echo of a pair noted less than <see cref="Memory"/> ago; that
-    /// pair is then spent. Older pairs are dropped on the way.
+    /// pair is then spent. Older pairs are dropped on the way, as in <see cref="Note"/>.
     /// </summary>
     public bool IsEcho(string from, string to, DateTime now) {
         _moves.RemoveAll(m => now - m.At > Memory);

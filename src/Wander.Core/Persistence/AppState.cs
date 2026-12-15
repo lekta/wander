@@ -224,7 +224,7 @@ public sealed record SessionState {
     /// </summary>
     public double BookmarksHeight { get; init; } = 440;
 
-    /// <summary>The "Pins" panel was not closed by its cross (PLAN, "Pins", step 6).</summary>
+    /// <summary>The "Pins" panel was not closed by its cross (LISTING, "Pins").</summary>
     public bool IsPinsVisible { get; init; } = true;
 
     /// <summary>Collapsed state of the "Pins" panel, as the bookmarks'.</summary>

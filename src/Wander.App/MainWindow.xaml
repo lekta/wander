@@ -285,7 +285,7 @@
                                   InputGestureText="Ctrl+B"
                                   IsCheckable="True"
                                   IsChecked="{Binding IsFoldersVisible, Mode=TwoWay}"/>
-                        <!-- The "Pins" panel closed by its cross comes back here (PLAN, "Pins", step 6: an assumption to be decided in the live app). -->
+                        <!-- The "Pins" panel closed by its cross comes back here (LISTING, "Pins"). -->
                         <MenuItem Header="{x:Static res:Strings.MenuPinsPane}"
                                   IsCheckable="True"
                                   IsChecked="{Binding PinsPanel.IsOn, Mode=TwoWay}"/>

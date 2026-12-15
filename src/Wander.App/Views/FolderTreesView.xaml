@@ -316,7 +316,9 @@
                 panel (2026-10-15); the title opens the bookmarks' page in
                 the list (2026-10-30, ShellPaths.Bookmarks).
             -->
-            <Border DockPanel.Dock="Top"
+            <Border x:Name="BookmarksHeader"
+                    DockPanel.Dock="Top"
+                    SizeChanged="PanelHeader_SizeChanged"
                     Padding="6,4"
                     Background="{DynamicResource HeaderBackground}"
                     BorderBrush="{DynamicResource Separator}"
@@ -603,7 +605,7 @@
                       DragCompleted="PinsSplitter_DragCompleted"/>
 
         <!--
-            The "Pins" panel (PLAN, "Pins", step 6; docs/prototypes/pins):
+            The "Pins" panel (LISTING, "Pins"; docs/prototypes/pins):
             the third, under the drives as in the prototype, up only while
             there is a pin. The title - the pin, "Pins" and the count of all
             of them - opens all pins in the list; the cross closes the
@@ -614,7 +616,9 @@
         <DockPanel x:Name="PinsPanel"
                    Grid.Row="4"
                    Visibility="{Binding PinsPanel.IsShown, Converter={StaticResource BoolToVisibility}}">
-            <Border DockPanel.Dock="Top"
+            <Border x:Name="PinsHeader"
+                    DockPanel.Dock="Top"
+                    SizeChanged="PanelHeader_SizeChanged"
                     Padding="6,4"
                     Background="{DynamicResource HeaderBackground}"
                     BorderBrush="{DynamicResource Separator}"

@@ -178,7 +178,7 @@ public partial class FullscreenWindow : Window {
 
             return;
         }
-        // The pin key: the picture a digit would rate (PLAN, "Pins", step 4).
+        // The pin key: the picture a digit would rate (LISTING, "Pins").
         if (_vm.IsPinKey(e.Key) && _vm.CanPinHere) {
             if (!e.IsRepeat && KeyTarget() is { } pinned) {
                 _vm.TogglePin(pinned.Picture);

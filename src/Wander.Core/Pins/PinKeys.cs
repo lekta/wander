@@ -8,7 +8,7 @@ public sealed record PinVolume(string Root, uint Serial, bool IsRemovable);
 
 
 /// <summary>
-/// How a folder's path is stored in the pins (PLAN, "Pins", step 2). On a
+/// How a folder's path is stored in the pins (LISTING, "Pins"). On a
 /// removable volume the key is the volume's serial and the path below its
 /// root - <c>volume:1A2B3C4D\Photos</c> - so the same flash drive finds its
 /// pins under another letter and another drive under the same letter does

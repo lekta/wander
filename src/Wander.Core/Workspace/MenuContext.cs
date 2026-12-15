@@ -56,7 +56,7 @@ public sealed record MenuContext {
     /// <summary>The list shows search results; meaningful for its rows only.</summary>
     public bool InSearchResults { get; init; }
 
-    /// <summary>The list shows pins (PLAN, "Pins", step 7); meaningful for its rows only.</summary>
+    /// <summary>The list shows pins (LISTING, "Pins"); meaningful for its rows only.</summary>
     public bool InPins { get; init; }
 
 

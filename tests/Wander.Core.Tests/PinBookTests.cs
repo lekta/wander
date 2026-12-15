@@ -4,7 +4,7 @@ using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
-/// <summary>The pins (PLAN, "Pins"): the book in memory, its snapshot for the store.</summary>
+/// <summary>The pins (LISTING, "Pins"): the book in memory, its snapshot for the store.</summary>
 public class PinBookTests {
     private const string Shoot = @"D:\shoot";
     private static readonly DateTime _monday = new(2026, 11, 16, 10, 0, 0, DateTimeKind.Utc);
@@ -436,7 +436,7 @@ public class PinBookTests {
     }
 
 
-    // --- Mark (step 4) ---
+    // --- Mark ---
 
     private static FileSystemEntry Row(string path, bool pinned = false) {
         return new FileSystemEntry(

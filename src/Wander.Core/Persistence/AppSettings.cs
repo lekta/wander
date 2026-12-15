@@ -100,17 +100,16 @@ public sealed record AppSettings {
 
     /// <summary>
     /// A pin whose file or folder is no longer there, its disk being in
-    /// place, is taken off when the folder is listed (PLAN, "Pins": decision
+    /// place, is taken off when the folder is listed (LISTING, "Pins": decision
     /// 2026-11-17). On by default, as decided; off keeps such pins for the
     /// user to clear. A disk that is not plugged in keeps its pins either way.
     /// </summary>
     public bool RemoveGonePins { get; init; } = true;
 
     /// <summary>
-    /// The key that puts a pin on and takes it off (PLAN, "Pins": a choice
-    /// from a list). <c>\</c> by default - an assumption to be decided in the
-    /// live app (2026-12-03): it is not allowed in a name, so it never meets
-    /// type-ahead.
+    /// The key that puts a pin on and takes it off (LISTING, "Pins": a choice
+    /// from a list). <c>\</c> by default: it is not allowed in a name, so it
+    /// never meets type-ahead.
     /// </summary>
     public PinHotkey PinKey { get; init; } = PinHotkey.Backslash;
 

@@ -245,7 +245,7 @@
                           ToolTip="{x:Static res:Strings.SettingsAutoRefreshHint}"
                           IsChecked="{Binding Owner.AutoRefresh}"/>
 
-                <!-- The pin key (PLAN, "Pins": a choice from a list), an option a line. -->
+                <!-- The pin key (LISTING, "Pins": a choice from a list), an option a line. -->
                 <TextBlock Text="{x:Static res:Strings.SettingsPinKeyGroup}" Style="{StaticResource GroupTitle}"/>
                 <RadioButton GroupName="PinKey"
                              Content="{x:Static res:Strings.SettingsPinKeyBackslash}"

@@ -1802,9 +1802,8 @@
                                 -->
                                 <StackPanel Orientation="Horizontal">
                                     <!--
-                                        The pin on the file on show (PLAN, "Pins",
-                                        step 4): on the bar with the stars - an
-                                        assumption to be decided in the live app.
+                                        The pin on the file on show (LISTING, "Pins"):
+                                        on the bar with the stars.
                                     -->
                                     <Path Style="{StaticResource PinGlyph}" Margin="0,0,8,2"
                                           Stroke="{StaticResource BadgePin}" Fill="{StaticResource BadgePin}"

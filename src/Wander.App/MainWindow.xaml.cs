@@ -735,8 +735,8 @@ public partial class MainWindow : Window {
             return;
         }
 
-        // The pin key with the keyboard in the preview pane (PLAN, "Pins",
-        // step 4): about the file on show, as its stars. The list's own
+        // The pin key with the keyboard in the preview pane (LISTING,
+        // "Pins"): about the file on show, as its stars. The list's own
         // handler takes it when the keyboard is there.
         if (Vm.IsPinKey(e.Key) && !e.IsRepeat
             && (Preview.TryRequestPin() || _previewSecond?.TryRequestPin() == true)) {

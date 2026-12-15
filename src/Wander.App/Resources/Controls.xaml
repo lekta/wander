@@ -97,7 +97,7 @@
     <StreamGeometry x:Key="StarShape">M6,1.91 L7.06,4.97 L10.3,5.03 L7.72,6.99 L8.66,10.09 L6,8.24 L3.34,10.09 L4.28,6.99 L1.7,5.03 L4.94,4.97 Z</StreamGeometry>
 
     <!--
-        A pin (PLAN, "Pins"): a flag with a notch, chosen 2026-12-15
+        A pin (LISTING, "Pins"): a flag with a notch, chosen 2026-12-15
         (docs/prototypes/pin-mark, board Flags, shape A), in a 16 px box -
         the pole a line, the cloth closed and filled when the pin is
         there. One shape for the row, the badge, the strip's button and

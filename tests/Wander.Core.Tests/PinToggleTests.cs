@@ -2,7 +2,7 @@ using Wander.Core.Pins;
 
 namespace Wander.Core.Tests;
 
-/// <summary>The pin key over several targets (PLAN, "Pins", step 4).</summary>
+/// <summary>The pin key over several targets (LISTING, "Pins").</summary>
 public class PinToggleTests {
     [Fact]
     public void EveryTargetPinned_TakesThemAllOff() {

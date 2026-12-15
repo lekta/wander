@@ -155,8 +155,13 @@ public sealed class ThumbnailDiskCache {
     /// v23 (2026-11-09): a folder of only code, settings and the like shows
     /// its files' types instead of being drawn empty.
     /// </para>
+    ///
+    /// <para>
+    /// v24 (2026-12-15): a track's cover that is not square is cut to its
+    /// middle square - v23 laid it smaller and the play button missed it.
+    /// </para>
     /// </summary>
-    private const int Generation = 23;
+    private const int Generation = 24;
 
     private readonly string _directory;
     private readonly ILogger _log;

@@ -228,7 +228,7 @@ public class RatingFilterTests {
     }
 
 
-    // --- Only pins (PLAN, "Pins", step 5) --------------------------------
+    // --- Only pins (LISTING, "Pins") --------------------------------
 
     [Fact]
     public void Pins_PassOnlyThePinnedRows() {

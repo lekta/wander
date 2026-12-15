@@ -33,9 +33,9 @@ namespace Wander.Core.Companions;
 /// colours are not filtering at all.
 /// </param>
 /// <param name="Pins">
-/// Only the pinned rows pass (PLAN, "Pins", step 5) - with stars or colours
+/// Only the pinned rows pass (LISTING, "Pins") - with stars or colours
 /// set too, a row has to pass both. Unlike the stars it hides folders too:
-/// only a pinned folder stays (step 5a).
+/// only a pinned folder stays.
 /// </param>
 public sealed record RatingFilter(int Ranks, int Colors, bool Pins = false) {
     /// <summary>Highest star count, mirroring <see cref="Pp3Sidecar.MaxRank"/>.</summary>

@@ -3,7 +3,7 @@ using Wander.Core.FileSystem;
 namespace Wander.Core.Pins;
 
 /// <summary>
-/// The pins: long-lived marks on files and folders (PLAN, "Pins"), kept
+/// The pins: long-lived marks on files and folders (LISTING, "Pins"), kept
 /// apart from the folders themselves - nothing is written next to the file.
 /// Held whole in memory, folder by folder; a folder's pin is a record in its
 /// parent. Paths compare without case. Pure bookkeeping - no disk, no

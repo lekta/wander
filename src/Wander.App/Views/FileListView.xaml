@@ -182,7 +182,7 @@
         </Style>
 
         <!--
-            The strip's "only pins" (PLAN, "Pins", step 5): the prototype's
+            The strip's "only pins" (LISTING, "Pins"): the prototype's
             strip button - the pin and a count, the checked fill and a frame
             when on. Not a Tab stop, as the stars beside it are not.
         -->
@@ -820,7 +820,7 @@
                 </StackPanel>
 
                 <!--
-                    "Only pins" (PLAN, "Pins", step 5; the prototype's strip
+                    "Only pins" (LISTING, "Pins"; the prototype's strip
                     button): the pin and how many the folder has, up with
                     the first pin - an assumption to be decided in the live
                     app. Pressed, the list shows the pinned rows only; with
@@ -897,7 +897,7 @@
                   RowHeight="{Binding Settings.DetailsRowHeight}">
             <DataGrid.Columns>
                 <!--
-                    The pin (PLAN, "Pins", step 4; docs/prototypes/pins): a
+                    The pin (LISTING, "Pins"; docs/prototypes/pins): a
                     narrow column first, left of the name. Empty on a row
                     without one, its outline under the cursor; a click on it
                     sets or takes off that row's pin (List_PreviewMouseLeftButtonDown,
@@ -1262,7 +1262,7 @@
                             <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
                             <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource IconsRatingBadge}"/>
                         </DataTrigger>
-                        <!-- A pin rides the same plate, left of the stars (PLAN, "Pins", step 4). -->
+                        <!-- A pin rides the same plate, left of the stars (LISTING, "Pins"). -->
                         <DataTrigger Binding="{Binding IsPinned}" Value="True">
                             <Setter TargetName="Badge" Property="Content" Value="{Binding}"/>
                             <Setter TargetName="Badge" Property="ContentTemplate" Value="{StaticResource IconsRatingBadge}"/>
@@ -1526,7 +1526,7 @@
             </StackPanel>
         </Grid>
 
-        <!-- The list of pins with none left in it (PLAN, "Pins", step 7). -->
+        <!-- The list of pins with none left in it (LISTING, "Pins"). -->
         <TextBlock Text="{x:Static res:Strings.PinsNone}"
                    Visibility="{Binding IsPinsEmpty, Converter={StaticResource BoolToVisibility}}"
                    Foreground="{DynamicResource TextDim}"

@@ -1,8 +1,8 @@
 namespace Wander.Core.Pins;
 
 /// <summary>
-/// What one press of the pin key means for everything it is about (PLAN,
-/// "Pins", step 4): every target already pinned - the pins come off them
+/// What one press of the pin key means for everything it is about (LISTING,
+/// "Pins"): every target already pinned - the pins come off them
 /// all; otherwise the ones without a pin get one, so one press leaves the
 /// whole selection agreeing. The same shape as <c>RatingToggle</c>.
 /// </summary>

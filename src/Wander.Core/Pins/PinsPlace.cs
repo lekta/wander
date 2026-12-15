@@ -4,7 +4,7 @@ using Wander.Core.Shell;
 namespace Wander.Core.Pins;
 
 /// <summary>
-/// The list of pins as a place (PLAN, "Pins", step 7): all of them -
+/// The list of pins as a place (LISTING, "Pins"): all of them -
 /// <see cref="ShellPaths.Pins"/> - or one folder's, the folder's path after
 /// it. A path, so history, "back" and the start-up place treat it as any other.
 /// </summary>

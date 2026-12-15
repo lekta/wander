@@ -363,7 +363,7 @@ public class ContextMenuBuilderTests {
 
     // --- Background menu ------------------------------------------------
 
-    /// <summary>The bridge from the pins to the operations (PLAN, "Pins", step 5): only where a row carries one.</summary>
+    /// <summary>The bridge from the pins to the operations (LISTING, "Pins"): only where a row carries one.</summary>
     [Fact]
     public void BackgroundMenu_SelectsThePins_OnlyWhenThereAreSome() {
         var without = ContextMenuBuilder.Build(Background(), ContextMenuSettings.Default);

@@ -1082,10 +1082,16 @@ public sealed class SystemIconProvider : IIconProvider {
                 return null;
             }
 
-            var plate = RenderFramedCover(cover, side, out var placed);
-            if (shape is not null) {
-                WaveformThumbnail.DrawBand(plate, placed, shape);
+            if (shape is null) {
+                return RenderFramedCover(cover, side, out _);
             }
+
+            // A track's band and the list's play button over it are placed
+            // on a square page (SoundTile); a cover of another shape was laid
+            // smaller and the button missed its mark - so its middle square.
+            using var square = cover.Width == cover.Height ? null : MiddleSquare(cover);
+            var plate = RenderFramedCover(square ?? cover, side, out var placed);
+            WaveformThumbnail.DrawBand(plate, placed, shape);
 
             return plate;
         } catch (Exception ex) when (ex is ArgumentException or OutOfMemoryException) {
@@ -1102,6 +1108,17 @@ public sealed class SystemIconProvider : IIconProvider {
         using var page = WaveformThumbnail.RenderPage(shape, rate, side - CoverMargin(side) * 2);
 
         return RenderFramedCover(page, side, out _);
+    }
+
+    /// <summary>The middle square of a picture that is not one.</summary>
+    private static Bitmap MiddleSquare(Image picture) {
+        int side = Math.Min(picture.Width, picture.Height);
+        var square = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(square);
+        g.DrawImage(picture, new Rectangle(0, 0, side, side),
+            new Rectangle((picture.Width - side) / 2, (picture.Height - side) / 2, side, side), GraphicsUnit.Pixel);
+
+        return square;
     }
 
     /// <summary>The empty edge around a cover on its tile - <see cref="SoundTile.EdgeShare"/>, which places the list's play button, says the same.</summary>

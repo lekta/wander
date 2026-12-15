@@ -21,6 +21,9 @@ public static class PaneSizes {
     /// </summary>
     public const double LegacyMax = 900;
 
+    /// <summary>The least an unfolded panel of the left column is given.</summary>
+    public const double PanelMin = 44;
+
     /// <summary>Window sizes this close together count as the same size.</summary>
     private const double SameWindow = 1;
 
@@ -47,6 +50,48 @@ public static class PaneSizes {
         }
 
         return Clamp(savedPane * currentWindow / savedWindow, min, Math.Max(min, currentWindow - reserve));
+    }
+
+    /// <summary>
+    /// The left column: bookmarks, "Computer", pins, in that order. One
+    /// unfolded panel fills - "Computer" when it is unfolded, else the
+    /// bookmarks - and a folded one is its header, so folded headers under
+    /// the filling panel stand at the bottom of the column (WINDOW,
+    /// "Navigation and the tree"). The other unfolded panels keep the height their divider
+    /// was left at, capped so the rows under them stay in the column. A
+    /// divider is only between two unfolded panels. Bookmarks and
+    /// "Computer" are never folded together (2026-10-09); asked for, the
+    /// bookmarks come back, as on restore.
+    /// </summary>
+    /// <param name="height">The column's height.</param>
+    /// <param name="divider">One divider's height.</param>
+    /// <param name="bookmarksHeader">The bookmarks header's height - what the folded bookmarks take.</param>
+    /// <param name="drivesHeader">The "Computer" header's height, the least that panel is given.</param>
+    /// <param name="pinsHeader">The pins header's height - what the folded pins take, measured, not the panel's last height.</param>
+    /// <param name="pinsHeight">The unfolded pins' height by their divider.</param>
+    public static ColumnRows Column(bool bookmarks, bool drives, bool pinsShown, bool pinsExpanded,
+        double height, double divider, double bookmarksHeader, double drivesHeader, double pinsHeader, double pinsHeight) {
+        bookmarks = bookmarks || !drives;
+        RowFit top = !bookmarks ? RowFit.Header : drives ? RowFit.Fixed : RowFit.Fill;
+        RowFit middle = drives ? RowFit.Fill : RowFit.Header;
+        RowFit pins = !pinsShown ? RowFit.None : pinsExpanded ? RowFit.Fixed : RowFit.Header;
+        bool topDivider = bookmarks && drives;
+        bool pinsDivider = pins == RowFit.Fixed && drives;
+        double dividers = (topDivider ? divider : 0) + (pinsDivider ? divider : 0);
+
+        double pinsMax = pins == RowFit.Fixed
+            ? Math.Max(PanelMin, height - dividers - drivesHeader - (top == RowFit.Header ? bookmarksHeader : PanelMin))
+            : double.PositiveInfinity;
+        double pinsTake = pins switch {
+            RowFit.Fixed => Math.Min(pinsHeight, pinsMax),
+            RowFit.Header => pinsHeader,
+            _ => 0,
+        };
+        double bookmarksMax = top == RowFit.Fixed
+            ? Math.Max(0, height - dividers - drivesHeader - pinsTake)
+            : double.PositiveInfinity;
+
+        return new ColumnRows(top, middle, pins, topDivider, pinsDivider, bookmarksMax, pinsMax);
     }
 
 

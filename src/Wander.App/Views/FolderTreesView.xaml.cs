@@ -336,69 +336,52 @@ public partial class FolderTreesView : UserControl {
     // --- Layout ---------------------------------------------------------------------
 
     /// <summary>
-    /// The bookmarks region owns a fixed pixel height that the divider
-    /// changes. Collapsed, it falls back to Auto - the header row is all
-    /// that is left, and everything below it moves up. The drives folded,
-    /// their header goes to the bottom of the pane (decision 2026-10-02)
-    /// and the bookmarks take all the height above it; the two are never
-    /// folded together (<see cref="MainViewModel.IsDrivesExpanded"/>). The
-    /// divider is there only between two unfolded panels.
+    /// The three panels' rows as <see cref="PaneSizes.Column"/> says: one
+    /// unfolded panel fills, a folded one is its header, so folded headers
+    /// under it stand at the bottom (WINDOW, "Navigation and the tree"); the others keep
+    /// their divider's height, capped by the room the column really has. Run
+    /// again whenever a size it reads changes - the column's, a header's.
     /// </summary>
     private void ApplyPanelsLayout() {
-        bool bookmarks = Vm.IsBookmarksExpanded;
-        bool drives = Vm.IsDrivesExpanded;
-        if (bookmarks) {
-            BookmarksRow.MinHeight = 44;
-            BookmarksRow.Height = drives ? new GridLength(Vm.BookmarksHeight) : new GridLength(1, GridUnitType.Star);
-        } else {
-            BookmarksRow.MinHeight = 0;
-            BookmarksRow.Height = GridLength.Auto;
-        }
-        DrivesRow.Height = drives ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        BookmarksSplitter.Visibility = bookmarks && drives ? Visibility.Visible : Visibility.Collapsed;
-
-        // The pins, the third panel under the drives (PLAN, "Pins", step 6):
-        // a height of their own by their own divider, which is there only
-        // above an unfolded "Computer" - a divider on a header-only row
-        // has nothing to give. Folded or gone, the row is its header or nothing.
-        bool pins = Vm.PinsPanel.IsShown && Vm.PinsPanel.IsExpanded;
-        if (pins) {
-            PinsRow.MinHeight = 44;
-            PinsRow.Height = new GridLength(Vm.PinsHeight);
-        } else {
-            PinsRow.MinHeight = 0;
-            PinsRow.Height = GridLength.Auto;
-        }
-        PinsSplitter.Visibility = pins && drives ? Visibility.Visible : Visibility.Collapsed;
-        CapBookmarksRow();
+        var rows = PaneSizes.Column(Vm.IsBookmarksExpanded, Vm.IsDrivesExpanded,
+            Vm.PinsPanel.IsShown, Vm.PinsPanel.IsExpanded,
+            ActualHeight, BookmarksSplitter.Height, BookmarksHeader.ActualHeight, DrivesRow.MinHeight, PinsHeader.ActualHeight,
+            Vm.PinsHeight);
+        Fit(BookmarksRow, rows.Bookmarks, Vm.BookmarksHeight, rows.BookmarksMax);
+        Fit(DrivesRow, rows.Drives, 0, double.PositiveInfinity);
+        Fit(PinsRow, rows.Pins, Vm.PinsHeight, rows.PinsMax);
+        // The drives' least height is their header's (DrivesHeader_SizeChanged).
+        BookmarksRow.MinHeight = rows.Bookmarks is RowFit.Fixed or RowFit.Fill ? PaneSizes.PanelMin : 0;
+        PinsRow.MinHeight = rows.Pins == RowFit.Fixed ? PaneSizes.PanelMin : 0;
+        BookmarksSplitter.Visibility = rows.BookmarksDivider ? Visibility.Visible : Visibility.Collapsed;
+        PinsSplitter.Visibility = rows.PinsDivider ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
     /// A fixed-height row does not give way to the star row under it: the
     /// bookmarks kept a height set in a taller window, and the drives panel
-    /// went out past the bottom of the window. Capped here by the room the
-    /// pane really has - the window's size does not say it, the toolbar and
-    /// the status bar take their share.
+    /// went out past the bottom of the window. Capped by the room the pane
+    /// really has - the window's size does not say it, the toolbar and the
+    /// status bar take their share.
     /// </summary>
     private void Panes_SizeChanged(object sender, SizeChangedEventArgs e) {
-        CapBookmarksRow();
+        ApplyPanelsLayout();
     }
 
     /// <summary>The drives fold down to their header by the divider, no further.</summary>
     private void DrivesHeader_SizeChanged(object sender, SizeChangedEventArgs e) {
         DrivesRow.MinHeight = e.NewSize.Height;
-        CapBookmarksRow();
+        ApplyPanelsLayout();
     }
 
-    private void CapBookmarksRow() {
-        double divider = BookmarksSplitter.Visibility == Visibility.Visible ? BookmarksSplitter.Height : 0;
-        double pinsDivider = PinsSplitter.Visibility == Visibility.Visible ? PinsSplitter.Height : 0;
-        double pins = PinsRow.Height.IsAbsolute ? PinsRow.Height.Value : PinsPanel.ActualHeight;
-        BookmarksRow.MaxHeight = Math.Max(0, ActualHeight - divider - pinsDivider - DrivesRow.MinHeight - pins);
-        // The pins give way the same: the bookmarks keep at least their minimum above them.
-        PinsRow.MaxHeight = PinsRow.Height.IsAbsolute
-            ? Math.Max(PinsRow.MinHeight, ActualHeight - divider - pinsDivider - DrivesRow.MinHeight - BookmarksRow.MinHeight)
-            : double.PositiveInfinity;
+    /// <summary>
+    /// A folded panel takes its header: measured here, not read off the
+    /// panel, whose height just after folding is still the unfolded one -
+    /// the bookmarks were capped by the pins' old height, and the room went
+    /// under the folded pins.
+    /// </summary>
+    private void PanelHeader_SizeChanged(object sender, SizeChangedEventArgs e) {
+        ApplyPanelsLayout();
     }
 
     private void BookmarksSplitter_DragCompleted(object sender, DragCompletedEventArgs e) {
@@ -407,6 +390,15 @@ public partial class FolderTreesView : UserControl {
 
     private void PinsSplitter_DragCompleted(object sender, DragCompletedEventArgs e) {
         Vm.PinsHeight = PinsRow.ActualHeight;
+    }
+
+    private static void Fit(RowDefinition row, RowFit fit, double height, double max) {
+        row.Height = fit switch {
+            RowFit.Fixed => new GridLength(height),
+            RowFit.Fill => new GridLength(1, GridUnitType.Star),
+            _ => GridLength.Auto,
+        };
+        row.MaxHeight = max;
     }
 
 

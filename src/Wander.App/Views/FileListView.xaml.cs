@@ -864,7 +864,7 @@ public partial class FileListView : UserControl {
 
     /// <summary>
     /// "Select pinned": the rows with a pin become the selection, the
-    /// keyboard on the first of them (PLAN, "Pins", step 5).
+    /// keyboard on the first of them (LISTING, "Pins").
     /// </summary>
     public void SelectPinned() {
         var pinned = Vm.Entries.Where(e => e.IsPinned).ToList();
@@ -1223,7 +1223,7 @@ public partial class FileListView : UserControl {
         }
 
         // The table's pin cell: that row's pin set or taken off, the
-        // selection left as it is (PLAN, "Pins", step 4).
+        // selection left as it is (LISTING, "Pins").
         if (ListVisuals.Ancestors(e.OriginalSource).OfType<FrameworkElement>().Any(hit => hit.Name == "PinMark")
             && ListVisuals.EntryAt(e.OriginalSource) is { } pinned) {
             Vm.TogglePin(pinned);

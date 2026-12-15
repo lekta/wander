@@ -4,7 +4,7 @@ using Wander.Core.Pins;
 namespace Wander.App.ViewModels;
 
 /// <summary>
-/// The "Pins" panel on the left (PLAN, "Pins", step 6): the folders with
+/// The "Pins" panel on the left (LISTING, "Pins"): the folders with
 /// pins as a tree (<see cref="PinTree"/>), the count of all pins, and
 /// whether the user closed it. Up only while there is a pin at all.
 /// </summary>

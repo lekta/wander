@@ -148,7 +148,7 @@
     <!-- A line drawn in the accent - a ring, a chevron under the cursor. -->
     <SolidColorBrush x:Key="AccentStroke" Color="#0078D7"/>
 
-    <!-- A pin on a row (PLAN, "Pins"): the pin itself, and the outline of
+    <!-- A pin on a row (LISTING, "Pins"): the pin itself, and the outline of
          one that is not there under the cursor - magenta, the one hue
          stars, labels, git overlays and the selection leave free
          (2026-12-15, docs/prototypes/pin-mark), and a disabled grey. -->

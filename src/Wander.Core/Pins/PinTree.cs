@@ -1,7 +1,7 @@
 namespace Wander.Core.Pins;
 
 /// <summary>
-/// One line of the "Pins" panel (PLAN, "Pins", step 6): a folder holding
+/// One line of the "Pins" panel (LISTING, "Pins"): a folder holding
 /// pins, or an ancestor that only groups two or more branches with pins -
 /// grey, not a link (<see cref="IsGroup"/>).
 /// </summary>

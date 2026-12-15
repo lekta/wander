@@ -13,6 +13,7 @@ sections.
 
 ## [Unreleased]
 
+- **Pins**: a lasting mark on files and folders with the `\` key: a flag on the row, an "only pins" filter, a "Pins" panel on the left listing what is marked
 - Fixed: **a freeze when dragging files off a phone**; dragging and `Ctrl+C` from a device work inside Wander only
 
 ## [0.6.1-beta] — 2026-11-09

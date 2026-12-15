@@ -95,7 +95,7 @@ public enum MenuCommandId {
     SortAuto,
     /// <summary>The order on screen becomes the default one.</summary>
     MakeDefaultSort,
-    /// <summary>The rows with a pin become the selection (PLAN, "Pins", step 5): only while the folder has one.</summary>
+    /// <summary>The rows with a pin become the selection (LISTING, "Pins"): only while the folder has one.</summary>
     SelectPinned,
 
     // --- Drives ---------------------------------------------------------
