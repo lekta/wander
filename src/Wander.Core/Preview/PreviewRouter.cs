@@ -73,6 +73,12 @@ public enum PreviewRoute {
 
     /// <summary>A font file: its face at several sizes, and its names.</summary>
     Font,
+
+    /// <summary>
+    /// An SFZ instrument: the keys it plays, with sound, or its text when
+    /// the pane's switch says so.
+    /// </summary>
+    Sfz,
 }
 
 
@@ -134,6 +140,9 @@ public static class PreviewRouter {
         // model's materials and their texture maps — and reading it is
         // usually the reason anyone opens one.
         ".mtl",
+        // An SFZ header: a part of an instrument, its sample paths counted
+        // from a root it does not name - read, not played.
+        ".sfzh",
     };
 
     private static readonly HashSet<string> _code = new(StringComparer.OrdinalIgnoreCase) {
@@ -181,6 +190,11 @@ public static class PreviewRouter {
         ".ttf", ".otf", ".ttc",
     };
 
+    /// <summary>SFZ instruments: their keys in the pane, their text a switch away.</summary>
+    private static readonly HashSet<string> _sfz = new(StringComparer.OrdinalIgnoreCase) {
+        ".sfz",
+    };
+
     /// <summary>Windows programs and libraries, and the installer packages signed the same way.</summary>
     private static readonly HashSet<string> _executable = new(StringComparer.OrdinalIgnoreCase) {
         ".exe", ".dll", ".sys", ".msi", ".ocx", ".scr", ".cpl", ".drv",
@@ -207,7 +221,7 @@ public static class PreviewRouter {
     /// offered on exactly the files the pane reads as text.
     /// </summary>
     public static IReadOnlySet<string> TextLike { get; } = new HashSet<string>(
-        _text.Concat(_code).Concat(_maybeText).Concat(new[] { ".md", ".markdown" }),
+        _text.Concat(_code).Concat(_maybeText).Concat(_sfz).Concat(new[] { ".md", ".markdown" }),
         StringComparer.OrdinalIgnoreCase);
 
 
@@ -276,6 +290,9 @@ public static class PreviewRouter {
         }
         if (_font.Contains(ext)) {
             return PreviewRoute.Font;
+        }
+        if (_sfz.Contains(ext)) {
+            return PreviewRoute.Sfz;
         }
         if (ext.Equals(".md", StringComparison.OrdinalIgnoreCase) ||
             ext.Equals(".markdown", StringComparison.OrdinalIgnoreCase)) {

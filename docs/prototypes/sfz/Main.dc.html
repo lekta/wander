@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Wander: SFZ в панели просмотра</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.w{--chrome:#F3F3F3;--content:#FFFFFF;--sep:#DDDDDD;--text:#000000;--muted:#555555;--dim:#6E6E6E;--accent:#0067C0;--kw:#FFFFFF;--kb:#1E1E1E;--kline:#9A9A9A;--kwc:#B9D5F3;--kbc:#2B6CC4;--kws:#D9CBEF;--kbs:#7A4FB3;--act:#E8780C;--miss:#B3362B;--misssoft:#F6D3CE;--lp:#B9D5F3;--lf:#2B6CC4;--map:#F4F6F8;--dot:#0F3E78;--klab:#555555;--rowact:#FBE3CC;background:var(--chrome);color:var(--text);font:12px "Segoe UI",system-ui,sans-serif;padding:14px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;min-width:0}
+.w.dark{--chrome:#202020;--content:#191919;--sep:#3A3A3A;--text:#F0F0F0;--muted:#BDBDBD;--dim:#9A9A9A;--accent:#60B0F0;--kw:#D8D8D8;--kb:#121212;--kline:#555555;--kwc:#8DB6E3;--kbc:#2F64A6;--kws:#B9A3DD;--kbs:#6A45A3;--act:#F5A04A;--miss:#E06C5E;--misssoft:#4A2522;--lp:#3D6390;--lf:#72B2F0;--map:#232323;--dot:#0F2E55;--klab:#444444;--rowact:#4A3420}
+.w button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:default}
+.lbl{color:var(--dim);font-size:11px}
+.pane{background:var(--content);border:1px solid var(--sep);display:flex;flex-direction:column;min-width:0}
+.ph{height:26px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--sep);color:var(--muted)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted)}
+.chip{padding:1px 6px;border:1px solid var(--sep);border-radius:3px;color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 64px 52px;gap:8px;padding:2px 10px;align-items:center}
+</style>
+</helmet>
+<div style="width:1280px;min-height:980px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:16px;background:#E9E9E9;font:12px 'Segoe UI',system-ui,sans-serif">
+<div style="display:flex;align-items:baseline;gap:12px">
+<h1 style="margin:0;font-size:18px;font-weight:600;color:#222">SFZ в панели просмотра: клавиши, которые инструмент играет</h1>
+<span style="color:#555">Cello Sus.sfz — 30 регионов, 2 слоя по силе, переключатели C1 и C#1</span>
+</div>
+<div style="color:#444;font-size:12px;max-width:1240px">Нажмите клавишу — звучит сэмпл ноты (здесь синтез вместо записи). Выше по клавише — тише, ниже — громче: так выбирается слой. Протяжка с зажатой кнопкой — глиссандо. C1 и C#1 переключают Sus и Stac. На A#3–B3 у громкого слоя нет файла. Рычаги в Tweaks: ширина панели, диапазон клавиатуры, слои, режим звука. Слева светлая тема, справа тёмная.</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}">
+<div style="font-weight:600;font-size:13px">А. Полоса: клавиши и факты</div>
+<div class="lbl">Компактно, как карточка трека: клавиатура сверху, слои — тонкой лентой над ней, недостающие файлы — красной чертой</div>
+<div class="pane" style="{{paneStyle}}">
+<div class="ph"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5h4l2.5 2.5v6.5h-6.5z M7 1.5v2.5h2.5" fill="none" stroke="currentColor"/></svg><span style="color:var(--text)">Cello Sus.sfz</span><span style="margin-left:auto">6 КБ</span></div>
+<div style="padding:10px;display:flex;flex-direction:column;gap:6px">
+<sc-if value="{{showLayers}}" hint-placeholder-val="{{true}}">
+<div style="position:relative;height:14px;background:var(--map)">
+<sc-for list="{{regions}}" as="r" hint-placeholder-count="30">
+<span title="{{r.tip}}" style="{{r.style}}"></span>
+</sc-for>
+</div>
+</sc-if>
+<div style="position:relative;height:60px;user-select:none">
+<sc-for list="{{whites}}" as="k" hint-placeholder-count="35">
+<button aria-label="{{k.name}}" onMouseDown="{{k.down}}" onMouseEnter="{{k.enter}}" style="{{k.style}}"><span style="{{k.dot}}"></span><span style="{{k.bar}}"></span><span style="{{k.labStyle}}">{{k.lab}}</span></button>
+</sc-for>
+<sc-for list="{{blacks}}" as="k" hint-placeholder-count="25">
+<button aria-label="{{k.name}}" onMouseDown="{{k.down}}" onMouseEnter="{{k.enter}}" style="{{k.style}}"><span style="{{k.dot}}"></span><span style="{{k.bar}}"></span></button>
+</sc-for>
+</div>
+<div style="display:flex;gap:10px;align-items:baseline;min-height:16px;white-space:nowrap;overflow:hidden">
+<span style="font-weight:600">{{stNote}}</span><span style="{{stStyle}}">{{stText}}</span><span style="color:var(--dim)">{{stVel}}</span><span style="color:var(--dim)">{{stShift}}</span>
+</div>
+<div class="facts"><span>C2–G5</span><span>30 регионов</span><span>30 сэмплов</span><span>2 слоя по силе</span><span style="color:var(--miss)">нет 1 файла</span></div>
+<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+<span class="lbl">Переключатели</span>
+<sc-for list="{{switches}}" as="s" hint-placeholder-count="2">
+<button class="chip" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button>
+</sc-for>
+</div>
+<div style="display:flex;gap:6px;align-items:center;color:var(--miss)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5l5 9h-10z M6 5v2.5 M6 8.8v.4" fill="none" stroke="currentColor"/></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Нет файла: Samples\Cello_A#3_f.wav</span></div>
+</div>
+</div>
+<div style="font-weight:600;font-size:13px;margin-top:8px">Б. Карта: нота × сила и список сэмплов</div>
+<div class="lbl">Над клавиатурой — регионы: по горизонтали ноты, по вертикали сила; щелчок по карте играет эту ноту с этой силой</div>
+<div class="pane" style="{{paneStyle}}">
+<div class="ph"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5h4l2.5 2.5v6.5h-6.5z M7 1.5v2.5h2.5" fill="none" stroke="currentColor"/></svg><span style="color:var(--text)">Cello Sus.sfz</span><span style="margin-left:auto">6 КБ</span></div>
+<div style="padding:10px;display:flex;flex-direction:column;gap:6px">
+<sc-if value="{{showLayers}}" hint-placeholder-val="{{true}}">
+<div style="position:relative;height:64px;background:var(--map);user-select:none">
+<sc-for list="{{regions}}" as="r" hint-placeholder-count="30">
+<button aria-label="{{r.tip}}" title="{{r.tip}}" onMouseDown="{{r.down}}" style="{{r.style}}"></button>
+</sc-for>
+<span style="position:absolute;left:3px;top:1px;font-size:9px;color:var(--dim);pointer-events:none">127</span>
+<span style="position:absolute;left:3px;bottom:1px;font-size:9px;color:var(--dim);pointer-events:none">1</span>
+</div>
+</sc-if>
+<div style="position:relative;height:60px;user-select:none">
+<sc-for list="{{whites}}" as="k" hint-placeholder-count="35">
+<button aria-label="{{k.name}}" onMouseDown="{{k.down}}" onMouseEnter="{{k.enter}}" style="{{k.style}}"><span style="{{k.dot}}"></span><span style="{{k.bar}}"></span><span style="{{k.labStyle}}">{{k.lab}}</span></button>
+</sc-for>
+<sc-for list="{{blacks}}" as="k" hint-placeholder-count="25">
+<button aria-label="{{k.name}}" onMouseDown="{{k.down}}" onMouseEnter="{{k.enter}}" style="{{k.style}}"><span style="{{k.dot}}"></span><span style="{{k.bar}}"></span></button>
+</sc-for>
+</div>
+<div style="display:flex;gap:10px;align-items:baseline;min-height:16px;white-space:nowrap;overflow:hidden">
+<span style="font-weight:600">{{stNote}}</span><span style="{{stStyle}}">{{stText}}</span><span style="color:var(--dim)">{{stVel}}</span><span style="color:var(--dim)">{{stShift}}</span>
+</div>
+<div class="facts"><span>C2–G5</span><span>30 регионов</span><span>2 слоя</span><span>Sus C1</span><span>Stac C#1</span><span style="color:var(--miss)">нет 1 файла</span></div>
+</div>
+<div style="border-top:1px solid var(--sep);height:132px;overflow-y:auto;padding:4px 0">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="30">
+<div class="row" style="{{r.style}}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.sample}}</span><span style="color:var(--dim)">{{r.keys}}</span><span style="color:var(--dim)">{{r.vel}}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paneW":{"editor":"range","default":440,"min":300,"max":580,"step":10,"unit":"px","section":"Панель"},"keyRange":{"editor":"enum","default":"instrument","options":["instrument","full88"],"section":"Панель"},"showLayers":{"editor":"boolean","default":true,"section":"Панель"},"play":{"editor":"enum","default":"transpose","options":["transpose","asis"],"section":"Звук"},"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { active: null, reg: -1, art: 24, st: null };
+    this.down = false;
+    this.bufs = {};
+  }
+  componentDidMount() {
+    this._up = () => { if (this.down) { this.down = false; this.release(); } };
+    window.addEventListener('mouseup', this._up);
+  }
+  componentWillUnmount() { window.removeEventListener('mouseup', this._up); }
+
+  nm(k) { return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][k % 12] + (Math.floor(k / 12) - 1); }
+  isBlack(k) { return [1,3,6,8,10].indexOf(k % 12) >= 0; }
+
+  inst() {
+    if (this._inst) return this._inst;
+    const regs = [];
+    for (let c = 37; c <= 79; c += 3) {
+      [['p',1,64],['f',65,127]].forEach(([n, vlo, vhi]) => {
+        regs.push({ lokey: Math.max(36, c - 1), hikey: Math.min(79, c + 1), center: c, vlo, vhi, layer: n,
+          sample: 'Samples\\Cello_' + this.nm(c) + '_' + n + '.wav', missing: c === 58 && n === 'f' });
+      });
+    }
+    this._inst = { regs, sw: { 24: 'Sus', 25: 'Stac' } };
+    return this._inst;
+  }
+
+  geo(lo, hi) {
+    const whites = [];
+    for (let k = lo; k <= hi; k++) if (!this.isBlack(k)) whites.push(k);
+    const n = whites.length, wi = {};
+    whites.forEach((k, i) => { wi[k] = i; });
+    const bw = 0.62 * 100 / n;
+    const left = (k) => this.isBlack(k) ? (wi[k - 1] + 1) * 100 / n - bw / 2 : wi[k] * 100 / n;
+    const width = (k) => this.isBlack(k) ? bw : 100 / n;
+    return { whites, n, left, width };
+  }
+
+  keyAt(frac, lo, hi) {
+    const g = this.geo(lo, hi), x = frac * 100;
+    for (let k = lo; k <= hi; k++) if (this.isBlack(k) && x >= g.left(k) && x <= g.left(k) + g.width(k)) return k;
+    for (let k = lo; k <= hi; k++) if (!this.isBlack(k) && x >= g.left(k) && x <= g.left(k) + g.width(k)) return k;
+    return null;
+  }
+
+  range() { return (this.props.keyRange ?? 'instrument') === 'full88' ? [21, 108] : [24, 83]; }
+
+  ac() {
+    if (!this._ac) this._ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (this._ac.state === 'suspended') this._ac.resume();
+    return this._ac;
+  }
+
+  // Stand-in for a recorded sample: a tone at the region's own pitch.
+  buffer(center, layer, art) {
+    const id = center + layer + art;
+    if (this.bufs[id]) return this.bufs[id];
+    const ac = this.ac(), sr = ac.sampleRate, stac = art === 25;
+    const dur = stac ? 0.5 : 2.6, len = Math.floor(sr * dur);
+    const b = ac.createBuffer(1, len, sr), d = b.getChannelData(0);
+    const f = 440 * Math.pow(2, (center - 69) / 12), H = layer === 'f' ? 12 : 6, tilt = layer === 'f' ? 1.0 : 1.7;
+    const att = stac ? 0.006 : 0.09, dec = stac ? 7 : 0.7;
+    let peak = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, vib = stac ? 0 : 0.004 * Math.sin(2 * Math.PI * 5.2 * t) * Math.min(1, t * 2);
+      let s = 0;
+      for (let h = 1; h <= H; h++) s += Math.sin(2 * Math.PI * f * h * t * (1 + vib)) / Math.pow(h, tilt);
+      const env = Math.min(1, t / att) * Math.exp(-t * dec);
+      d[i] = s * env;
+      peak = Math.max(peak, Math.abs(d[i]));
+    }
+    for (let i = 0; i < len; i++) d[i] /= peak || 1;
+    this.bufs[id] = b;
+    return b;
+  }
+
+  stop(fast) {
+    const v = this.voice;
+    if (!v) return;
+    const ac = this.ac(), now = ac.currentTime;
+    v.g.gain.cancelScheduledValues(now);
+    v.g.gain.setValueAtTime(v.g.gain.value, now);
+    v.g.gain.setTargetAtTime(0, now, fast ? 0.02 : 0.09);
+    v.src.stop(now + (fast ? 0.15 : 0.6));
+    this.voice = null;
+  }
+
+  release() {
+    if ((this.props.play ?? 'transpose') === 'transpose') this.stop(false);
+    this.setState({ active: null });
+  }
+
+  hit(k, vel) {
+    const inst = this.inst(), mode = this.props.play ?? 'transpose';
+    if (inst.sw[k]) {
+      this.setState({ art: k, active: k, reg: -1, st: { note: this.nm(k), text: 'переключатель ' + inst.sw[k], kind: 'sw' } });
+      return;
+    }
+    const idx = inst.regs.findIndex(r => k >= r.lokey && k <= r.hikey && vel >= r.vlo && vel <= r.vhi);
+    if (idx < 0) {
+      this.stop(true);
+      this.setState({ active: k, reg: -1, st: { note: this.nm(k), text: 'на этой ноте сэмпла нет', kind: 'none', vel } });
+      return;
+    }
+    const r = inst.regs[idx];
+    if (r.missing) {
+      this.stop(true);
+      this.setState({ active: k, reg: idx, st: { note: this.nm(k), text: r.sample + ' — файла нет', kind: 'miss', vel } });
+      return;
+    }
+    this.stop(true);
+    const ac = this.ac(), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = this.buffer(r.center, r.layer, this.state.art);
+    const shift = k - r.center;
+    src.playbackRate.value = mode === 'transpose' ? Math.pow(2, shift / 12) : 1;
+    g.gain.value = mode === 'transpose' ? 0.08 + 0.32 * Math.pow(vel / 127, 1.4) : 0.3;
+    src.connect(g); g.connect(ac.destination);
+    src.start();
+    this.voice = { src, g };
+    src.onended = () => { if (this.voice && this.voice.src === src) { this.voice = null; } };
+    this.setState({ active: k, reg: idx, st: { note: this.nm(k), text: r.sample, kind: 'ok', vel,
+      shift: mode === 'transpose' ? (shift === 0 ? 'свой тон' : 'транспонирование ' + (shift > 0 ? '+' : '−') + Math.abs(shift)) : 'как есть, звучит ' + this.nm(r.center) } });
+  }
+
+  velFrom(e) {
+    const rc = e.currentTarget.getBoundingClientRect();
+    return Math.max(1, Math.min(127, Math.round(20 + 107 * (e.clientY - rc.top) / rc.height)));
+  }
+
+  renderVals() {
+    const inst = this.inst(), [lo, hi] = this.range(), g = this.geo(lo, hi);
+    const paneW = this.props.paneW ?? 440, showLayers = this.props.showLayers ?? true;
+    const keyPx = (paneW - 22) / g.n, st = this.state.st, art = this.state.art, act = this.state.active;
+    const cov = (k) => inst.regs.some(r => k >= r.lokey && k <= r.hikey);
+    const miss = (k) => inst.regs.some(r => r.missing && k >= r.lokey && k <= r.hikey);
+    const center = (k) => inst.regs.some(r => r.center === k);
+    const key = (k) => {
+      const black = this.isBlack(k), sw = !!inst.sw[k];
+      const bg = act === k ? 'var(--act)' : sw ? (black ? 'var(--kbs)' : 'var(--kws)') : cov(k) ? (black ? 'var(--kbc)' : 'var(--kwc)') : (black ? 'var(--kb)' : 'var(--kw)');
+      const pos = 'position:absolute;left:' + g.left(k) + '%;width:' + g.width(k) + '%;box-sizing:border-box;padding:0;margin:0;background:' + bg + ';';
+      const style = black
+        ? pos + 'top:0;height:62%;z-index:1;border:1px solid var(--kb);border-radius:0 0 2px 2px'
+        : pos + 'top:0;bottom:0;border:1px solid var(--kline);border-radius:0 0 3px 3px';
+      const showDot = (center(k) || (sw && art === k)) && keyPx >= 7;
+      const dotCol = sw ? (black ? '#FFFFFF' : 'var(--kbs)') : (black ? '#FFFFFF' : 'var(--dot)');
+      const dot = showDot ? 'position:absolute;left:50%;margin-left:-2px;width:4px;height:4px;border-radius:2px;background:' + dotCol + ';bottom:' + (black ? 5 : 15) + 'px' : 'display:none';
+      const bar = miss(k) ? 'position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--miss)' : 'display:none';
+      const lab = !black && k % 12 === 0 && keyPx >= 11 ? this.nm(k) : '';
+      return { name: this.nm(k), style, dot, bar, lab,
+        labStyle: 'position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:9px;line-height:10px;color:var(--klab);pointer-events:none',
+        down: (e) => { e.preventDefault(); this.down = true; this.hit(k, this.velFrom(e)); },
+        enter: (e) => { if (this.down && this.state.active !== k) this.hit(k, this.velFrom(e)); } };
+    };
+    const whites = g.whites.map(key);
+    const blacks = [];
+    for (let k = lo; k <= hi; k++) if (this.isBlack(k)) blacks.push(key(k));
+    const regions = inst.regs.map((r, i) => {
+      const l = g.left(r.lokey), w = g.left(r.hikey) + g.width(r.hikey) - l;
+      const bg = i === this.state.reg ? 'var(--act)' : r.missing ? 'var(--misssoft)' : r.layer === 'f' ? 'var(--lf)' : 'var(--lp)';
+      const border = r.missing ? '1px dashed var(--miss)' : '1px solid var(--map)';
+      return { tip: r.sample + '  ' + this.nm(r.lokey) + '–' + this.nm(r.hikey) + '  сила ' + r.vlo + '–' + r.vhi + (r.missing ? '  файла нет' : ''),
+        style: 'position:absolute;box-sizing:border-box;padding:0;margin:0;left:' + l + '%;width:' + w + '%;top:' + ((127 - r.vhi) / 127 * 100) + '%;height:' + ((r.vhi - r.vlo + 1) / 127 * 100) + '%;background:' + bg + ';border:' + border,
+        down: (e) => {
+          e.preventDefault();
+          const box = e.currentTarget.parentElement.getBoundingClientRect();
+          const k = this.keyAt((e.clientX - box.left) / box.width, lo, hi);
+          const vel = Math.max(1, Math.min(127, Math.round(127 - 127 * (e.clientY - box.top) / box.height)));
+          if (k != null) { this.down = true; this.hit(k, vel); }
+        } };
+    });
+    const rows = inst.regs.map((r, i) => ({ sample: r.sample + (r.missing ? '  — нет файла' : ''), keys: this.nm(r.lokey) + '–' + this.nm(r.hikey), vel: r.vlo + '–' + r.vhi,
+      style: (i === this.state.reg ? 'background:var(--rowact);' : '') + (r.missing ? 'color:var(--miss)' : '') }));
+    const switches = [24, 25].map(k => ({ label: this.nm(k) + ' ' + inst.sw[k],
+      style: art === k ? 'border-color:var(--kbs);color:var(--text);background:var(--kws)' : '',
+      pick: () => this.setState({ art: k }) }));
+    return {
+      themes: [{ cls: 'w' }, { cls: 'w dark' }],
+      paneStyle: 'width:' + paneW + 'px;max-width:100%',
+      showLayers, whites, blacks, regions, rows, switches,
+      stNote: st ? st.note : 'Нажмите клавишу',
+      stText: st ? st.text : '',
+      stStyle: st && st.kind === 'miss' ? 'color:var(--miss);overflow:hidden;text-overflow:ellipsis' : st && st.kind !== 'ok' ? 'color:var(--dim)' : 'overflow:hidden;text-overflow:ellipsis',
+      stVel: st && st.vel ? 'сила ' + st.vel : '',
+      stShift: st && st.shift ? st.shift : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

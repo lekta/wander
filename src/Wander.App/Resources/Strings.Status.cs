@@ -366,6 +366,33 @@ public static partial class Strings {
     /// <summary>Заменить навсегда</summary>
     public static string ReplaceForGoodAction => Get(nameof(ReplaceForGoodAction));
 
+    /// <summary>Пути в .sfz не поправить</summary>
+    public static string SfzRelinkTitle => Get(nameof(SfzRelinkTitle));
+
+    /// <summary>Ссылки на сэмплы в «{0}» (строка {1}) после переноса не поправить: {2}. Без правки они станут битыми.</summary>
+    public static string SfzRelinkText => Get(nameof(SfzRelinkText));
+
+    /// <summary>И ещё мест: {0}.</summary>
+    public static string SfzRelinkMore => Get(nameof(SfzRelinkMore));
+
+    /// <summary>путь записан переменной или абсолютным</summary>
+    public static string SfzRelinkFixed => Get(nameof(SfzRelinkFixed));
+
+    /// <summary>пути под одним default_path разъехались или файл общий для нескольких инструментов</summary>
+    public static string SfzRelinkSpread => Get(nameof(SfzRelinkSpread));
+
+    /// <summary>сэмплы на другом диске</summary>
+    public static string SfzRelinkOtherDrive => Get(nameof(SfzRelinkOtherDrive));
+
+    /// <summary>правка нужна во включаемом файле, который остаётся на месте</summary>
+    public static string SfzRelinkNotMoved => Get(nameof(SfzRelinkNotMoved));
+
+    /// <summary>в однобайтовой кодировке файла не записать новый путь</summary>
+    public static string SfzRelinkEncoding => Get(nameof(SfzRelinkEncoding));
+
+    /// <summary>Без правки путей</summary>
+    public static string SfzRelinkAction => Get(nameof(SfzRelinkAction));
+
     /// <summary>Папки больше нет</summary>
     public static string UndoFolderGoneTitle => Get(nameof(UndoFolderGoneTitle));
 

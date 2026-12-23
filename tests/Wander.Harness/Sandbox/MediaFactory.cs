@@ -49,7 +49,7 @@ public static class MediaFactory {
     /// specification says Latin-1, every recorder writes the machine's own
     /// codepage, and guessing between them is exactly what the reader does.
     /// </summary>
-    private static void Wav(string path, int seconds, double hertz) {
+    internal static void Wav(string path, int seconds, double hertz) {
         const int rate = 44100;
         const int channels = 2;
         const int bits = 16;

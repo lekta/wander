@@ -11,7 +11,7 @@
   // list underneath survived the load.
   "name": "preview-formats",
   "sandbox": "formats",
-  "profiles": [ "photos", "raw", "docs", "code", "media", "links" ],
+  "profiles": [ "photos", "raw", "docs", "code", "media", "links", "sfz" ],
   "steps": [
     { "do": "preview", "on": true },
 
@@ -142,6 +142,16 @@
     { "do": "select", "names": [ "JetBrainsMono-Regular.ttf" ] },
     { "do": "wait-idle" },
     { "do": "screenshot", "name": "font-card" },
+
+    // --- An SFZ instrument: keys, facts; one with a part, one with its text
+    { "do": "navigate", "path": "{sandbox}\\sfz\\lib" },
+    { "do": "select", "names": [ "Harp.sfz" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "sfz-instrument" },
+    { "do": "select", "names": [ "Strings.sfz" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "sfz-instrument-part" },
+    { "do": "note", "text": "the instrument's keys: covered ones blue, a dot on the sample's own note, the facts under them; no sound is played here" },
 
     { "do": "navigate", "path": "{sandbox}\\media" },
     { "do": "select", "names": [ "tone.wav" ] },

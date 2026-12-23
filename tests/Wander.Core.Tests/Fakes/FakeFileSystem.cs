@@ -202,8 +202,14 @@ internal class FakeFileSystem : IFileSystem {
         return new System.IO.MemoryStream(ReadAllBytes(path), writable: false);
     }
 
+    /// <summary>Paths <see cref="ReplaceAtomic"/> refuses with an IOException - a write that fails.</summary>
+    public HashSet<string> ReplaceFailures { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public void ReplaceAtomic(string path, byte[] content) {
         CallLog.Add($"ReplaceAtomic:{path}");
+        if (ReplaceFailures.Contains(path)) {
+            throw new IOException($"Simulated write failure: {path}");
+        }
         Files[path] = content;
     }
 
@@ -380,6 +386,16 @@ internal class FakeFileSystem : IFileSystem {
 
         if (Directories.Remove(source)) {
             Directories.Add(destination);
+            // What is inside goes with the folder.
+            foreach (string dir in Directories.Where(d => Under(d, source)).ToList()) {
+                Directories.Remove(dir);
+                Directories.Add(destination + dir[source.TrimEnd('\\').Length..]);
+            }
+            foreach (string file in Files.Keys.Where(f => Under(f, source)).ToList()) {
+                byte[] content = Files[file];
+                Files.Remove(file);
+                Files[destination + file[source.TrimEnd('\\').Length..]] = content;
+            }
         }
 
         return CopyReport.None;

@@ -48,9 +48,8 @@ public class FolderInsideTests {
     }
 
     [Fact]
-    public void FontsWithAPicture_OrASubfolder_OrPastTheCeiling_AreTheCensus() {
-        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), File("specimen.jpg") }).Kind);
-        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), Folder("static") }).Kind);
+    public void FontsWithASubfolder_AreFonts_PastTheCeiling_TheCensus() {
+        Assert.Equal(FolderInsideKind.Fonts, FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), Folder("static") }).Kind);
         var many = Enumerable.Range(0, FontStack.MaxFonts + 1).Select(i => File($"f{i:D3}.ttf")).ToArray();
         Assert.Equal(FolderInsideKind.None, FolderInside.Of(many).Kind);
     }
@@ -85,16 +84,121 @@ public class FolderInsideTests {
 
     [Theory]
     [InlineData("a.jpg", "b.mp4")]
-    [InlineData("a.jpg", "b.txt")]
-    [InlineData("a.mp3", "b.jpg")]
     public void Mixed_IsTheCensus(string first, string second) {
         Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File(first), File(second) }).Kind);
     }
 
     [Fact]
-    public void ASubfolder_OrNothing_IsTheCensus() {
-        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("a.jpg"), Folder("sub") }).Kind);
+    public void AnAlbum_WithItsCoverAndSheets_IsItsSounds() {
+        var inside = FolderInside.Of(new[] {
+            File("01.flac"), File("02.flac"), File("03.flac"), File("04.flac"),
+            File("cover.jpg"), File("back.jpg"), File("album.cue"), File("rip.log"), File("info.nfo"),
+        });
+
+        Assert.Equal(FolderInsideKind.Sounds, inside.Kind);
+        Assert.Equal(new[] { "01.flac", "02.flac", "03.flac", "04.flac" }, inside.Files.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Pictures_WithAFewOthers_AreTheirTiles() {
+        var inside = FolderInside.Of(new[] { File("a.jpg"), File("b.png"), File("c.jpg"), File("notes.txt"), File("clip.mp4") });
+
+        Assert.Equal(FolderInsideKind.Tiles, inside.Kind);
+        Assert.Equal(new[] { "a.jpg", "b.png", "c.jpg" }, inside.Files.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void Fonts_WithASpecimen_AreTheFonts() {
+        var inside = FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), File("specimen.jpg"), File("OFL.txt") });
+
+        Assert.Equal(FolderInsideKind.Fonts, inside.Kind);
+        Assert.Equal(new[] { "Sans.ttf", "Serif.otf" }, inside.Files.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void OneTrackAndItsSheets_IsThatTrack() {
+        var inside = FolderInside.Of(new[] { File("a.txt"), File("song.mp3"), File("song.cue") });
+
+        Assert.Equal(FolderInsideKind.Single, inside.Kind);
+        Assert.Equal("song.mp3", Assert.Single(inside.Files).Name);
+    }
+
+    [Fact]
+    public void TooManyOthers_OrATieOfTiles_IsTheCensus() {
+        var sheets = Enumerable.Range(0, FolderInside.FewOthers + 1).Select(i => File($"{i}.txt"));
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(sheets.Append(File("a.mp3")).Append(File("b.mp3")).ToArray()).Kind);
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("a.jpg"), File("b.jpg"), File("c.mp4"), File("d.mp4") }).Kind);
+        // A project with an icon is not a picture past five others.
+        Assert.Equal(FolderInsideKind.None,
+            FolderInside.Of(new[] { File("README.md"), File("LICENSE"), File("Program.cs"), File("App.csproj"), File("App.sln"), File("App.config"), File("icon.png") }).Kind);
+    }
+
+    [Fact]
+    public void Sounds_WinOverMorePictures() {
+        var single = FolderInside.Of(new[] { File("01.mp3"), File("cover.jpg"), File("back.jpg") });
+        Assert.Equal(FolderInsideKind.Single, single.Kind);
+        Assert.Equal("01.mp3", Assert.Single(single.Files).Name);
+
+        var album = FolderInside.Of(new[] { File("1.mp3"), File("2.mp3"), File("a.jpg"), File("b.jpg"), File("c.jpg"), File("d.jpg") });
+        Assert.Equal(FolderInsideKind.Sounds, album.Kind);
+    }
+
+    [Fact]
+    public void Fonts_WinOverMoreSpecimens() {
+        var inside = FolderInside.Of(new[] { File("a.ttf"), File("b.ttf"), File("1.png"), File("2.png"), File("3.png") });
+
+        Assert.Equal(FolderInsideKind.Fonts, inside.Kind);
+    }
+
+    [Theory]
+    [InlineData(5, 1, true)]
+    [InlineData(6, 1, false)]
+    [InlineData(6, 9, true)]
+    [InlineData(6, 8, false)]
+    [InlineData(39, 61, true)]
+    [InlineData(40, 60, true)]
+    [InlineData(41, 59, false)]
+    public void IsFew_FiveOrFortyPercent(int others, int main, bool expected) {
+        Assert.Equal(expected, FolderInside.IsFew(others, main));
+    }
+
+    [Fact]
+    public void OnlySubfolders_AFileOfNoKindBesideThem_OrNothing_IsTheCensus() {
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { Folder("a"), Folder("b") }).Kind);
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("README.md"), Folder("src") }).Kind);
         Assert.Equal(FolderInsideKind.None, FolderInside.Of(Array.Empty<FileSystemEntry>()).Kind);
+    }
+
+    [Fact]
+    public void Samples_WithANoteAndTwoSubfolders_AreTheSounds() {
+        // E:\...\VSCO-2\Miscellania Raw\Misc 2, run of 2026-12-23.
+        var children = Enumerable.Range(0, 33).Select(i => File($"s{i:D2}.wav"))
+            .Append(File("_Notes.txt")).Append(Folder("NepaleseBells")).Append(Folder("glock_glisses")).ToArray();
+
+        var inside = FolderInside.Of(children);
+
+        Assert.Equal(FolderInsideKind.Sounds, inside.Kind);
+        Assert.Equal(33, inside.Files.Count);
+    }
+
+    [Fact]
+    public void Samples_WithTheirInstrument_AreTheSounds_TheSfzAnOther() {
+        var children = Enumerable.Range(0, 12).Select(i => File($"Cello_{i:D2}.wav"))
+            .Append(File("Cello Sus.sfz")).Append(File("Cello Stac.sfz")).ToArray();
+
+        var inside = FolderInside.Of(children);
+
+        Assert.Equal(FolderInsideKind.Sounds, inside.Kind);
+        Assert.Equal(12, inside.Files.Count);
+        Assert.Equal(FolderInsideKind.Single, FolderInside.Of(new[] { File("Cello Sus.sfz") }).Kind);
+    }
+
+    [Fact]
+    public void Subfolders_AreNotCounted() {
+        Assert.Equal(FolderInsideKind.Single, FolderInside.Of(new[] { File("a.jpg"), Folder("sub") }).Kind);
+        var node = new[] { File("a.wav"), File("b.wav"), File("c.wav") }
+            .Concat(Enumerable.Range(0, 6).Select(i => Folder($"d{i}"))).ToArray();
+        Assert.Equal(FolderInsideKind.Sounds, FolderInside.Of(node).Kind);
     }
 
     [Fact]

@@ -1,0 +1,75 @@
+{
+  // The .sfz path edit on the main road (FILEOPS, "Правка ссылок .sfz"):
+  // three instruments - with a default_path, without one, with an included
+  // header - cut into a sibling folder and copied there. After each, the
+  // moved files point at the samples that stayed; an undo gives back every
+  // byte (against the copies in ref) and the copy's undo takes the copies
+  // away. Whether sforzando opens the moved files is a look-with-your-eyes
+  // item.
+  "name": "sfz",
+  "sandbox": "sfz",
+  "profiles": [ "sfz" ],
+  "steps": [
+    { "do": "navigate", "path": "{sandbox}\\sfz\\lib" },
+
+    // --- Move --------------------------------------------------------
+    { "do": "select", "names": [ "Piano.sfz", "Harp.sfz", "Strings.sfz" ] },
+    { "do": "command", "name": "cut" },
+    { "do": "navigate", "path": "{sandbox}\\sfz\\out" },
+    { "do": "command", "name": "paste" },
+    { "do": "assert-operations" },
+    { "do": "assert-entries", "contains": [ "Piano.sfz", "Harp.sfz", "Strings.sfz" ] },
+    {
+      "do": "assert-files",
+      "exist": [ "{sandbox}\\sfz\\lib\\smp\\a.wav", "{sandbox}\\sfz\\lib\\parts\\strings.sfzh" ],
+      "absent": [ "{sandbox}\\sfz\\lib\\Piano.sfz" ],
+      "holds": {
+        "{sandbox}\\sfz\\out\\Piano.sfz": "default_path=..\\lib\\smp\\",
+        "{sandbox}\\sfz\\out\\Harp.sfz": "default_path=../lib/",
+        "{sandbox}\\sfz\\out\\Strings.sfz": "#include \"../lib/parts/strings.sfzh\""
+      }
+    },
+    { "do": "assert-log", "scope": "all", "contains": "SFZ paths edited" },
+    { "do": "note", "text": "the moved .sfz point at the samples left in lib" },
+
+    { "do": "command", "name": "undo" },
+    { "do": "assert-operations" },
+    {
+      "do": "assert-files",
+      "absent": [ "{sandbox}\\sfz\\out\\Piano.sfz", "{sandbox}\\sfz\\out\\Harp.sfz", "{sandbox}\\sfz\\out\\Strings.sfz" ],
+      "sameAs": {
+        "{sandbox}\\sfz\\lib\\Piano.sfz": "{sandbox}\\sfz\\ref\\Piano.sfz",
+        "{sandbox}\\sfz\\lib\\Harp.sfz": "{sandbox}\\sfz\\ref\\Harp.sfz",
+        "{sandbox}\\sfz\\lib\\Strings.sfz": "{sandbox}\\sfz\\ref\\Strings.sfz"
+      }
+    },
+    { "do": "note", "text": "undo of the move gave back every byte" },
+
+    // --- Copy --------------------------------------------------------
+    { "do": "navigate", "path": "{sandbox}\\sfz\\lib" },
+    { "do": "select", "names": [ "Piano.sfz", "Harp.sfz", "Strings.sfz" ] },
+    { "do": "command", "name": "copy" },
+    { "do": "navigate", "path": "{sandbox}\\sfz\\out" },
+    { "do": "command", "name": "paste" },
+    { "do": "assert-operations" },
+    {
+      "do": "assert-files",
+      "holds": {
+        "{sandbox}\\sfz\\out\\Piano.sfz": "default_path=..\\lib\\smp\\",
+        "{sandbox}\\sfz\\out\\Strings.sfz": "#include \"../lib/parts/strings.sfzh\""
+      },
+      "sameAs": {
+        "{sandbox}\\sfz\\lib\\Piano.sfz": "{sandbox}\\sfz\\ref\\Piano.sfz",
+        "{sandbox}\\sfz\\lib\\Harp.sfz": "{sandbox}\\sfz\\ref\\Harp.sfz",
+        "{sandbox}\\sfz\\lib\\Strings.sfz": "{sandbox}\\sfz\\ref\\Strings.sfz"
+      }
+    },
+    { "do": "note", "text": "the copies are edited, the originals are not" },
+    { "do": "screenshot", "name": "sfz-copied" },
+
+    { "do": "command", "name": "undo" },
+    { "do": "assert-operations" },
+    { "do": "assert-files", "absent": [ "{sandbox}\\sfz\\out\\Piano.sfz", "{sandbox}\\sfz\\out\\Harp.sfz", "{sandbox}\\sfz\\out\\Strings.sfz" ] },
+    { "do": "note", "text": "undo of the copy took the copies away" }
+  ]
+}

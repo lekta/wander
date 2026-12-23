@@ -80,6 +80,20 @@ public class PreviewRouterTests {
 
 
     /// <summary>
+    /// An SFZ instrument shows its keys, its text a switch away, and stays
+    /// text to the actions; a header (.sfzh) is a part with no root to count
+    /// its samples from - plain text.
+    /// </summary>
+    [Fact]
+    public void Sfz_IsAnInstrument_HeaderIsText() {
+        Assert.Equal(PreviewRoute.Sfz, PreviewRouter.ForExtension(".SFZ"));
+        Assert.Equal(PreviewRoute.Text, PreviewRouter.ForExtension(".sfzh"));
+        Assert.Contains(".sfz", (IEnumerable<string>)PreviewRouter.TextLike);
+        Assert.Contains(".sfzh", (IEnumerable<string>)PreviewRouter.TextLike);
+    }
+
+
+    /// <summary>
     /// A CSV is drawn as a table in the pane, its text a switch away, and
     /// stays text to the actions for text files - as an SVG does.
     /// </summary>

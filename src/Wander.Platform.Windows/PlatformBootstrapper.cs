@@ -98,6 +98,8 @@ public static class PlatformBootstrapper {
         ServiceLocator.Register<IExecutableInfoReader>(new WindowsExecutableInfo());
         ServiceLocator.Register<ICodecProbe>(new WindowsCodecProbe());
         ServiceLocator.Register<IWaveformSource>(new WaveformSource());
+        // Notes of an .sfz instrument; the engine starts on the first one.
+        ServiceLocator.Register<ISamplePlayer>(new XAudio2SamplePlayer(logger));
 
         // Search inside files. The extractors are tried in this order, and
         // the order is the whole design: the zip-based documents first

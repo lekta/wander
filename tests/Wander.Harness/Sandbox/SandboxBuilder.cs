@@ -45,6 +45,7 @@ public static class SandboxBuilder {
         ["attrs"] = Attributes,
         ["links"] = Links,
         ["archives"] = Archives,
+        ["sfz"] = Sfz,
     };
 
 
@@ -312,6 +313,36 @@ public static class SandboxBuilder {
     /// supplied is a note rather than a failure - the scenario that needs
     /// it asserts for itself.
     /// </summary>
+    /// <summary>
+    /// Three instruments and their samples for the .sfz path edit (FILEOPS,
+    /// SFZ path edits): with a default_path (CRLF, BOM), without one,
+    /// and one that keeps its regions in an included header. <c>ref</c> holds
+    /// copies of the three as written - what an undo must give back byte for
+    /// byte; <c>out</c> is where they are moved and copied to.
+    /// </summary>
+    private static void Sfz(SandboxContext c) {
+        string lib = c.Dir("sfz", "lib");
+        string reference = c.Dir("sfz", "ref");
+        c.Dir("sfz", "out");
+        Directory.CreateDirectory(Path.Combine(lib, "smp"));
+        Directory.CreateDirectory(Path.Combine(lib, "harp"));
+        Directory.CreateDirectory(Path.Combine(lib, "parts"));
+        MediaFactory.Wav(Path.Combine(lib, "smp", "a.wav"), seconds: 1, hertz: 262);
+        MediaFactory.Wav(Path.Combine(lib, "harp", "c4.wav"), seconds: 1, hertz: 262);
+
+        var files = new Dictionary<string, byte[]> {
+            ["Piano.sfz"] = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(
+                "// Piano\r\n<control>\r\ndefault_path=smp\\\r\n<region> sample=a.wav key=60\r\n")).ToArray(),
+            ["Harp.sfz"] = Encoding.UTF8.GetBytes("<region> sample=harp/c4.wav lokey=55 hikey=65 pitch_keycenter=60\n"),
+            ["Strings.sfz"] = Encoding.UTF8.GetBytes("<global> ampeg_release=0.3\n#include \"parts/strings.sfzh\"\n"),
+        };
+        foreach (var (name, data) in files) {
+            File.WriteAllBytes(Path.Combine(lib, name), data);
+            File.WriteAllBytes(Path.Combine(reference, name), data);
+        }
+        File.WriteAllText(Path.Combine(lib, "parts", "strings.sfzh"), "<region> sample=smp/a.wav key=62\n", new UTF8Encoding(false));
+    }
+
     private static void Media(SandboxContext c) {
         string dir = c.Dir("media");
         MediaFactory.WriteAll(dir);

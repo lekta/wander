@@ -144,6 +144,8 @@ public partial class App : Application {
 
 
     protected override void OnExit(ExitEventArgs e) {
+        // An instrument's notes do not outlive the window.
+        Preview.SfzVoices.StopAll();
         if (RestartRequested && Environment.ProcessPath is { } exe) {
             var start = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
             foreach (string arg in Environment.GetCommandLineArgs().Skip(1)) {

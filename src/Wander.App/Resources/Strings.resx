@@ -1193,6 +1193,35 @@
   <data name="ReplaceForGoodAction" xml:space="preserve">
     <value>Заменить навсегда</value>
   </data>
+  <data name="SfzRelinkTitle" xml:space="preserve">
+    <value>Пути в .sfz не поправить</value>
+  </data>
+  <data name="SfzRelinkText" xml:space="preserve">
+    <value>Ссылки на сэмплы в «{0}» (строка {1}) после переноса не поправить: {2}. Без правки они станут битыми.</value>
+    <comment>{0} — имя файла .sfz, {1} — номер строки, {2} — причина (SfzRelinkFixed и соседние)</comment>
+  </data>
+  <data name="SfzRelinkMore" xml:space="preserve">
+    <value>И ещё мест: {0}.</value>
+    <comment>{0} — число</comment>
+  </data>
+  <data name="SfzRelinkFixed" xml:space="preserve">
+    <value>путь записан переменной или абсолютным</value>
+  </data>
+  <data name="SfzRelinkSpread" xml:space="preserve">
+    <value>пути под одним default_path разъехались или файл общий для нескольких инструментов</value>
+  </data>
+  <data name="SfzRelinkOtherDrive" xml:space="preserve">
+    <value>сэмплы на другом диске</value>
+  </data>
+  <data name="SfzRelinkNotMoved" xml:space="preserve">
+    <value>правка нужна во включаемом файле, который остаётся на месте</value>
+  </data>
+  <data name="SfzRelinkEncoding" xml:space="preserve">
+    <value>в однобайтовой кодировке файла не записать новый путь</value>
+  </data>
+  <data name="SfzRelinkAction" xml:space="preserve">
+    <value>Без правки путей</value>
+  </data>
   <data name="UndoFolderGoneTitle" xml:space="preserve">
     <value>Папки больше нет</value>
   </data>
@@ -3684,5 +3713,65 @@
   </data>
   <data name="PinsNone" xml:space="preserve">
     <value>Пинов нет</value>
+  </data>
+  <data name="MenuCaptionSfzRegions" xml:space="preserve">
+    <value>{0:N0} регион|{0:N0} региона|{0:N0} регионов</value>
+    <comment>Факты инструмента SFZ в панели: регионов; формы — один|два|пять</comment>
+  </data>
+  <data name="MenuCaptionSfzSamples" xml:space="preserve">
+    <value>{0:N0} сэмпл|{0:N0} сэмпла|{0:N0} сэмплов</value>
+    <comment>Факты инструмента SFZ: разных файлов сэмплов</comment>
+  </data>
+  <data name="MenuCaptionSfzLayers" xml:space="preserve">
+    <value>{0:N0} слой по силе|{0:N0} слоя по силе|{0:N0} слоёв по силе</value>
+    <comment>Факты инструмента SFZ: слоёв по силе нажатия</comment>
+  </data>
+  <data name="MenuCaptionSfzParts" xml:space="preserve">
+    <value>{0:N0} часть|{0:N0} части|{0:N0} частей</value>
+    <comment>Факты инструмента SFZ: включённых файлов (#include)</comment>
+  </data>
+  <data name="MenuCaptionSfzMissing" xml:space="preserve">
+    <value>нет {0:N0} файла|нет {0:N0} файлов|нет {0:N0} файлов</value>
+    <comment>Факты инструмента SFZ, красным: сэмплов, которых нет на диске</comment>
+  </data>
+  <data name="PreviewSfzMissingFile" xml:space="preserve">
+    <value>Нет файла: {0}</value>
+    <comment>Инструмент SFZ: первый недостающий сэмпл; {0} — путь от папки инструмента</comment>
+  </data>
+  <data name="PreviewSfzSwitches" xml:space="preserve">
+    <value>Переключатели</value>
+    <comment>Инструмент SFZ: подпись ряда переключателей артикуляций (кейсвичей)</comment>
+  </data>
+  <data name="PreviewSfzPrompt" xml:space="preserve">
+    <value>Щёлкните клавишу</value>
+    <comment>Инструмент SFZ: строка под клавишами, пока ничего не нажато</comment>
+  </data>
+  <data name="PreviewSfzVelocity" xml:space="preserve">
+    <value>сила {0}</value>
+    <comment>Инструмент SFZ: сила нажатия ноты, 1–127</comment>
+  </data>
+  <data name="PreviewSfzOwnPitch" xml:space="preserve">
+    <value>свой тон</value>
+    <comment>Инструмент SFZ: нота играет сэмпл без транспонирования</comment>
+  </data>
+  <data name="PreviewSfzTranspose" xml:space="preserve">
+    <value>транспонирование {0}</value>
+    <comment>Инструмент SFZ: сэмпл сдвинут на {0} полутонов, со знаком</comment>
+  </data>
+  <data name="PreviewSfzNoSample" xml:space="preserve">
+    <value>на этой ноте сэмпла нет</value>
+    <comment>Инструмент SFZ: нота с этой силой и переключателем ничего не играет</comment>
+  </data>
+  <data name="PreviewSfzSwitch" xml:space="preserve">
+    <value>переключатель {0}</value>
+    <comment>Инструмент SFZ: нажат переключатель; {0} — его подпись</comment>
+  </data>
+  <data name="PreviewSfzFileMissing" xml:space="preserve">
+    <value>{0} — файла нет</value>
+    <comment>Инструмент SFZ: у ноты сэмпл, которого нет; {0} — путь</comment>
+  </data>
+  <data name="PreviewSfzSourceHint" xml:space="preserve">
+    <value>Текст инструмента вместо клавиш</value>
+    <comment>Подсказка переключателя «текст» у инструмента SFZ в панели</comment>
   </data>
 </root>

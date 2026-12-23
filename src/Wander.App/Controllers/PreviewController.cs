@@ -89,7 +89,7 @@ public sealed class RatingRequestedEventArgs : EventArgs {
 /// </summary>
 [SuppressMessage("Design", "CA1001",
     Justification = "Cancellation sources and one-at-a-time gates, managed only - no timer, no wait handle, nothing to release; a load still running holds their tokens after its pane or viewer has closed.")]
-public sealed class PreviewController : ObservableObject {
+public sealed partial class PreviewController : ObservableObject {
     /// <summary>
     /// Width a cover is decoded at. Twice what the card draws, so it stays
     /// sharp on a 200 % display without decoding a sleeve scan in full.
@@ -2285,6 +2285,7 @@ public sealed class PreviewController : ObservableObject {
         // asked again when it is loaded (LoadSvgAsync).
         IsSvg = _primary is { Kind: EntryKind.File } file && PreviewRouter.Route(file.FullPath) is PreviewRoute.Svg;
         IsTableText = _primary is { Kind: EntryKind.File } table && SheetReader.IsText(table.FullPath);
+        IsSfz = _primary is { Kind: EntryKind.File } sfz && PreviewRouter.Route(sfz.FullPath) is PreviewRoute.Sfz;
         CanShowHex = _primary is { Kind: EntryKind.File } bytes && HexPolicy.Offers(PreviewRouter.Route(bytes.FullPath));
         if (_hexChoiceFor != loadingFor) {
             _hexChoice = null;
@@ -2541,6 +2542,9 @@ public sealed class PreviewController : ObservableObject {
                 }
                 if (_kind is not (PreviewKind.Web or PreviewKind.Text)) {
                     IsTableText = false;
+                }
+                if (_kind is not (PreviewKind.Instrument or PreviewKind.Text)) {
+                    IsSfz = false;
                 }
                 CanShowHex = _hexOffered;
                 Raise(nameof(ShowHex));
@@ -2915,6 +2919,10 @@ public sealed class PreviewController : ObservableObject {
 
             case PreviewRoute.Font:
                 await LoadFontAsync(path, ct);
+                break;
+
+            case PreviewRoute.Sfz:
+                await LoadSfzAsync(path, ct);
                 break;
 
             // A shortcut is resolved before we get here; one pointing at
@@ -4371,6 +4379,7 @@ public sealed class PreviewController : ObservableObject {
         ModelWire = null;
         _modelPath = null;
         Font = null;
+        ClearSfz();
         ModelDetail = "";
         DocumentPath = null;
         LinkTarget = null;

@@ -21,6 +21,7 @@ using Wander.App.Resources;
 using Wander.App.Util;
 using Wander.App.ViewModels;
 using Wander.Core.FileSystem;
+using Wander.Core.Layout;
 using Wander.Core.Logging;
 using Wander.Core.Persistence;
 using Wander.Core.Preview;
@@ -59,6 +60,8 @@ public partial class PreviewPane : UserControl {
         InitializeComponent();
         TrackShape.StartRequested += TrackShape_StartRequested;
         TrackShape.StopRequested += (_, _) => PauseTransport();
+        SfzKeys.NoteDown += (note, velocity) => Controller.SfzNoteDown(note, velocity);
+        SfzKeys.NoteUp += () => Controller.SfzNoteUp();
         // Wander's own .xshd definitions (batch, ShaderLab, YAML) have to be
         // in the manager before the first file asks for one.
         HighlightingCatalog.EnsureRegistered();
@@ -79,10 +82,13 @@ public partial class PreviewPane : UserControl {
             InterfaceTheme.Changed += OnThemeChanged;
             QuickPlayer.Starting -= OnQuickPlayStarting;
             QuickPlayer.Starting += OnQuickPlayStarting;
+            SfzVoices.Starting -= OnSfzStarting;
+            SfzVoices.Starting += OnSfzStarting;
         };
         Unloaded += (_, _) => {
             InterfaceTheme.Changed -= OnThemeChanged;
             QuickPlayer.Starting -= OnQuickPlayStarting;
+            SfzVoices.Starting -= OnSfzStarting;
         };
 
         // The audio player has the same three events as the MediaElement,
@@ -267,13 +273,27 @@ public partial class PreviewPane : UserControl {
     /// <summary>
     /// What the field did not take stops here: Enter, Delete, Ctrl+Z and
     /// Ctrl+C with nothing to act on would otherwise reach the window's
-    /// bindings and open, delete or undo in the list. Esc and Tab go on -
+    /// bindings and open, delete or undo in the list. A key that types goes
+    /// on - stopped, it would type nothing (FieldKeys); Esc and Tab go on -
     /// out of the field.
     /// </summary>
     private void FontSample_KeyDown(object sender, KeyEventArgs e) {
-        if (e.Key is not (Key.Escape or Key.Tab)) {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        if (FieldKeys.Stops(
+                ctrl: modifiers.HasFlag(ModifierKeys.Control),
+                alt: modifiers.HasFlag(ModifierKeys.Alt),
+                character: TypesCharacter(key),
+                leaves: key is Key.Escape or Key.Tab)) {
             e.Handled = true;
         }
+    }
+
+    private static bool TypesCharacter(Key key) {
+        return key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9) or (>= Key.NumPad0 and <= Key.Divide)
+            or (>= Key.Oem1 and <= Key.Oem102) or Key.Space or Key.ImeProcessed or Key.DeadCharProcessed
+            // A character sent as a packet - the on-screen keyboard, a typing tool.
+            or Key.None;
     }
 
     private void FontRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) {
@@ -2176,6 +2196,7 @@ public partial class PreviewPane : UserControl {
         // One sound at a time: the list's play button gives way to this one.
         if (!_videoIsPlaying) {
             QuickPlayer.Stop();
+            SfzVoices.Silence();
         }
 
         if (_videoIsPlaying) {
@@ -2246,6 +2267,7 @@ public partial class PreviewPane : UserControl {
         }
 
         QuickPlayer.Stop();
+        SfzVoices.Silence();
         VideoSlider.Value = share * VideoSlider.Maximum;
         _finished = false;
         _clock.Reset();
@@ -2275,6 +2297,20 @@ public partial class PreviewPane : UserControl {
     /// <summary>The list's play button starts a sound: this pane's own stops talking over it.</summary>
     private void OnQuickPlayStarting() {
         PauseTransport();
+        SfzVoices.Silence();
+    }
+
+    /// <summary>A key of an instrument sounds: the list's play button and this pane's own player stop talking over it.</summary>
+    private void OnSfzStarting() {
+        QuickPlayer.Stop();
+        PauseTransport();
+    }
+
+    /// <summary>A switch chip under an instrument's keys: that articulation is down.</summary>
+    private void SfzChip_Click(object sender, RoutedEventArgs e) {
+        if (sender is FrameworkElement { Tag: int note }) {
+            Controller.PickSfzSwitch(note);
+        }
     }
 
     private void UpdateVideoTimeText() {

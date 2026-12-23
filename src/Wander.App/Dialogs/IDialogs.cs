@@ -36,6 +36,9 @@ public enum DialogKind {
 
     /// <summary>"Replace" was the answer and the recycle bin will not take the file replaced: replace for good, or skip?</summary>
     ReplaceForGood,
+
+    /// <summary>The .sfz files of a move or copy cannot keep their sample paths: go on without the edit, or cancel?</summary>
+    SfzRelink,
 }
 
 public enum DialogButtons {

@@ -61,4 +61,16 @@ internal sealed class FakeConflictResolver : IConflictResolver {
 
         return ForGood;
     }
+
+    /// <summary>The answer to "move without the .sfz path edit?" - no, unless a test says otherwise.</summary>
+    public bool WithoutRelink { get; set; }
+
+    /// <summary>The problems of every such question asked.</summary>
+    public List<IReadOnlyList<Wander.Core.Sfz.SfzProblem>> RelinkAsked { get; } = new();
+
+    public bool MoveWithoutRelink(IReadOnlyList<Wander.Core.Sfz.SfzProblem> problems) {
+        RelinkAsked.Add(problems);
+
+        return WithoutRelink;
+    }
 }

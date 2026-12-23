@@ -1061,6 +1061,33 @@
   <data name="ReplaceForGoodAction" xml:space="preserve">
     <value>Replace for good</value>
   </data>
+  <data name="SfzRelinkTitle" xml:space="preserve">
+    <value>Cannot fix the .sfz paths</value>
+  </data>
+  <data name="SfzRelinkText" xml:space="preserve">
+    <value>The sample references in “{0}” (line {1}) cannot be fixed after the move: {2}. Without the fix they will be broken.</value>
+  </data>
+  <data name="SfzRelinkMore" xml:space="preserve">
+    <value>And {0} more.</value>
+  </data>
+  <data name="SfzRelinkFixed" xml:space="preserve">
+    <value>the path is written with a variable or as an absolute one</value>
+  </data>
+  <data name="SfzRelinkSpread" xml:space="preserve">
+    <value>the paths under one default_path differ, or the file is shared by several instruments</value>
+  </data>
+  <data name="SfzRelinkOtherDrive" xml:space="preserve">
+    <value>the samples are on another drive</value>
+  </data>
+  <data name="SfzRelinkNotMoved" xml:space="preserve">
+    <value>the fix falls in an included file that stays where it is</value>
+  </data>
+  <data name="SfzRelinkEncoding" xml:space="preserve">
+    <value>the file’s 8-bit encoding cannot hold the new path</value>
+  </data>
+  <data name="SfzRelinkAction" xml:space="preserve">
+    <value>Without the fix</value>
+  </data>
   <data name="UndoFolderGoneTitle" xml:space="preserve">
     <value>Folder is gone</value>
   </data>
@@ -3400,5 +3427,65 @@
   </data>
   <data name="PinsNone" xml:space="preserve">
     <value>No pins</value>
+  </data>
+  <data name="MenuCaptionSfzRegions" xml:space="preserve">
+    <value>{0:N0} region|{0:N0} regions</value>
+    <comment>SFZ instrument facts in the preview: regions; forms one|other</comment>
+  </data>
+  <data name="MenuCaptionSfzSamples" xml:space="preserve">
+    <value>{0:N0} sample|{0:N0} samples</value>
+    <comment>SFZ instrument facts: distinct sample files</comment>
+  </data>
+  <data name="MenuCaptionSfzLayers" xml:space="preserve">
+    <value>{0:N0} velocity layer|{0:N0} velocity layers</value>
+    <comment>SFZ instrument facts: velocity layers</comment>
+  </data>
+  <data name="MenuCaptionSfzParts" xml:space="preserve">
+    <value>{0:N0} part|{0:N0} parts</value>
+    <comment>SFZ instrument facts: included files (#include)</comment>
+  </data>
+  <data name="MenuCaptionSfzMissing" xml:space="preserve">
+    <value>{0:N0} file missing|{0:N0} files missing</value>
+    <comment>SFZ instrument facts, in red: samples not on disk</comment>
+  </data>
+  <data name="PreviewSfzMissingFile" xml:space="preserve">
+    <value>Missing: {0}</value>
+    <comment>SFZ instrument: the first missing sample; {0} its path from the instrument's folder</comment>
+  </data>
+  <data name="PreviewSfzSwitches" xml:space="preserve">
+    <value>Switches</value>
+    <comment>SFZ instrument: label of the row of key switches</comment>
+  </data>
+  <data name="PreviewSfzPrompt" xml:space="preserve">
+    <value>Click a key</value>
+    <comment>SFZ instrument: the line under the keys before any is clicked</comment>
+  </data>
+  <data name="PreviewSfzVelocity" xml:space="preserve">
+    <value>velocity {0}</value>
+    <comment>SFZ instrument: velocity of the note, 1-127</comment>
+  </data>
+  <data name="PreviewSfzOwnPitch" xml:space="preserve">
+    <value>own pitch</value>
+    <comment>SFZ instrument: the note plays its sample untransposed</comment>
+  </data>
+  <data name="PreviewSfzTranspose" xml:space="preserve">
+    <value>transposed {0}</value>
+    <comment>SFZ instrument: the sample is shifted by {0} semitones, signed</comment>
+  </data>
+  <data name="PreviewSfzNoSample" xml:space="preserve">
+    <value>no sample on this note</value>
+    <comment>SFZ instrument: nothing plays at this note, velocity and switch</comment>
+  </data>
+  <data name="PreviewSfzSwitch" xml:space="preserve">
+    <value>key switch {0}</value>
+    <comment>SFZ instrument: a key switch was clicked; {0} its label</comment>
+  </data>
+  <data name="PreviewSfzFileMissing" xml:space="preserve">
+    <value>{0}: file missing</value>
+    <comment>SFZ instrument: the note's sample is not there; {0} the path</comment>
+  </data>
+  <data name="PreviewSfzSourceHint" xml:space="preserve">
+    <value>The instrument's text instead of its keys</value>
+    <comment>Tooltip of the text switch of an SFZ instrument in the preview</comment>
   </data>
 </root>

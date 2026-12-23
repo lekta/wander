@@ -1,6 +1,7 @@
 using Wander.App.Dialogs;
 using Wander.App.Resources;
 using Wander.Core.FileSystem;
+using Wander.Core.Sfz;
 
 namespace Wander.App.Conflict;
 
@@ -35,6 +36,10 @@ public sealed class InteractiveConflictResolver : IConflictResolver {
         return _dialogs.Choose(Question(refusal)) == 0;
     }
 
+    public bool MoveWithoutRelink(IReadOnlyList<SfzProblem> problems) {
+        return _dialogs.Choose(Question(problems)) == 0;
+    }
+
 
     /// <summary>
     /// "No Recycle Bin: replace for good?" (audit 2026-11-18, F6) - why, by
@@ -50,5 +55,28 @@ public sealed class InteractiveConflictResolver : IConflictResolver {
         return new ChoiceRequest(
             DialogKind.ReplaceForGood, Strings.ReplaceForGoodTitle, string.Format(why, NameShown.Of(name)),
             new[] { Strings.ReplaceForGoodAction }, ArmDelay: TimeSpan.FromMilliseconds(500));
+    }
+
+    /// <summary>
+    /// ".sfz paths cannot be kept: go on without the edit?" - the first
+    /// problem's file, line and why; how many more. Cancel - the whole
+    /// batch - is the default.
+    /// </summary>
+    public static ChoiceRequest Question(IReadOnlyList<SfzProblem> problems) {
+        var first = problems[0];
+        string why = first.Kind switch {
+            SfzProblemKind.IncludeVariable or SfzProblemKind.SampleVariable or SfzProblemKind.DefaultPathFixed => Strings.SfzRelinkFixed,
+            SfzProblemKind.OtherDrive => Strings.SfzRelinkOtherDrive,
+            SfzProblemKind.NotMoved => Strings.SfzRelinkNotMoved,
+            SfzProblemKind.Encoding => Strings.SfzRelinkEncoding,
+            _ => Strings.SfzRelinkSpread,
+        };
+        string text = string.Format(Strings.SfzRelinkText, NameShown.Of(System.IO.Path.GetFileName(first.File)), first.Line, why);
+        if (problems.Count > 1) {
+            text += " " + string.Format(Strings.SfzRelinkMore, problems.Count - 1);
+        }
+
+        return new ChoiceRequest(DialogKind.SfzRelink, Strings.SfzRelinkTitle, text, new[] { Strings.SfzRelinkAction },
+            ArmDelay: TimeSpan.FromMilliseconds(500));
     }
 }

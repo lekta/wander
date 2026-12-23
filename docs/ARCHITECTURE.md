@@ -123,6 +123,7 @@ src/
 │   ├── Preview/        маршруты панели просмотра и разбор форматов
 │   ├── Rename/         групповое переименование
 │   ├── Search/         маска, выражение, обход, экстракторы, кэш текста
+│   ├── Sfz/            SFZ: разбор, регионы инструмента, правило путей при переносе
 │   ├── Shell/          контракты оболочки: namespace, меню, ярлыки; архивы, извлечение;
 │   │                   устройства: путь, импорт
 │   ├── Undo/           UndoService, IUndoableAction
@@ -178,20 +179,27 @@ src/
 <!-- deps:generated:begin -->
 ```
 === Wander dependency graph (using sweep) ===
-date   : 2026-11-19
-commit : d6cd339
+date   : 2026-12-23
+commit : 99915a3
 
 -- Wander.Core: levels --
-  0: (root), Appearance, Imaging, Layout, Localization, Logging, Panels
+  0: (root), Appearance, Imaging, Layout, Localization, Logging, Panels, Sfz
   1: Diagnostics, Icons, Operations
   2: Undo
   3: FileSystem
-  4: Companions, Folders, Navigation, Pins, Preview
+  4: Companions, Folders, Preview
   5: Actions, Rename
-  6: Persistence, Search
-  7: Listing, Shell
-  8: Menu
-  9: Workspace
+  6: [Navigation+Persistence+Pins+Shell], Search
+  7: Listing, Menu
+  8: Workspace
+  cycle edges:
+    Navigation -> Pins
+    Navigation -> Shell
+    Persistence -> Navigation
+    Persistence -> Pins
+    Pins -> Navigation
+    Pins -> Shell
+    Shell -> Persistence
 
 -- Wander.Platform.Windows: levels --
   0: Diagnostics, Logging, Persistence, Power, Preview, Search, Shell
@@ -202,12 +210,16 @@ commit : d6cd339
 -- Wander.App: levels --
   0: Menu, Resources
   1: Util
-  2: Diagnostics, Highlighting, Preview, ViewModels
-  3: Conflict, Converters
-  4: Controls, Dialogs, DragPreview
-  5: Controllers
-  6: Views
-  7: (root)
+  2: Diagnostics, Highlighting, Preview
+  3: ViewModels
+  4: [Conflict+Dialogs], Converters
+  5: Controls, DragPreview
+  6: Controllers
+  7: Views
+  8: (root)
+  cycle edges:
+    Conflict -> Dialogs
+    Dialogs -> Conflict
 
 -- namespace <> folder mismatches --
   (none)

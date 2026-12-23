@@ -473,6 +473,8 @@ public sealed class MainViewModel : ObservableObject {
                 PreviewSecond.ShowSvgSource = Preview.ShowSvgSource;
             } else if (e.PropertyName == nameof(PreviewController.ShowTableSource)) {
                 PreviewSecond.ShowTableSource = Preview.ShowTableSource;
+            } else if (e.PropertyName == nameof(PreviewController.ShowSfzSource)) {
+                PreviewSecond.ShowSfzSource = Preview.ShowSfzSource;
             }
         };
         // One set of review helpers for the window: the strip edits it,

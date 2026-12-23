@@ -1829,6 +1829,103 @@
                     </DockPanel>
 
                     <!--
+                        An SFZ instrument (docs/prototypes/sfz/, variant A): the layer
+                        strip over the keys it plays, the line about the note last
+                        pressed, the facts, the key switches, the first missing file.
+                        The keyboard is screen-only: a click and a drag play.
+                    -->
+                    <ScrollViewer Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Instrument}"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,10,10,10">
+                        <StackPanel>
+                            <controls:SfzKeyboardView x:Name="SfzKeys"
+                                                      Card="{Binding Sfz}"
+                                                      ActiveSwitch="{Binding SfzSwitch}"
+                                                      DownNote="{Binding SfzDown}"
+                                                      Sounding="{Binding SfzSounding}"/>
+                            <!-- One line: the note, its sample trimmed when narrow, velocity and shift kept whole. -->
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding SfzNote}" Style="{StaticResource PaneText}" FontWeight="SemiBold"/>
+                                <TextBlock Grid.Column="1" Text="{Binding SfzStatus}" Margin="10,0,0,0" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PaneText}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SfzStatusMissing}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SfzMissing}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="2" Text="{Binding SfzDetail}" Style="{StaticResource PaneDim}" Margin="10,0,0,0" xml:space="preserve"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Sfz.Facts}" Focusable="False" Margin="0,6,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Text}" Margin="0,0,14,2">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource PaneDim}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SfzMissing}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,6,0,0"
+                                       Visibility="{Binding HasSfzChips, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{x:Static res:Strings.PreviewSfzSwitches}" Style="{StaticResource PaneDim}"
+                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ItemsControl ItemsSource="{Binding SfzChips}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Text}" Tag="{Binding Note}" Click="SfzChip_Click"
+                                                    Padding="6,1" Margin="0,0,6,2" FontSize="11" Focusable="False">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource SfzKeySwitch}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SfzKeySwitchBlack}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </WrapPanel>
+                            <DockPanel Margin="0,6,0,0"
+                                       Visibility="{Binding Sfz.HasMissing, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                <Path DockPanel.Dock="Left" Width="12" Height="12" StrokeThickness="1" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource SfzMissing}" Data="M6,1.5 L11,10.5 L1,10.5 Z M6,5 L6,7.5 M6,8.8 L6,9.2"/>
+                                <TextBlock Text="{Binding Sfz.MissingLine}" Foreground="{DynamicResource SfzMissing}"
+                                           ToolTip="{Binding Sfz.MissingLine}"
+                                           Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!--
                         A program or a library (B7): its icon, what it calls
                         itself, and the facts it carries - in the census's
                         clothes, as the archive listing is.
@@ -2308,6 +2405,13 @@
                                           ToolTip="{x:Static res:Strings.PreviewTableSourceHint}"
                                           IsChecked="{Binding ShowTableSource, Mode=TwoWay}"
                                           Visibility="{Binding IsTableText, Converter={StaticResource BoolToVisibility}}"
+                                          VerticalAlignment="Top" Margin="0,6,0,0" Padding="8,1" MinWidth="44"
+                                          FontSize="11" Focusable="False"/>
+                            <!-- An SFZ instrument: its keys, or the text it is written in; a mode too. -->
+                            <ToggleButton Content="{x:Static res:Strings.PreviewSvgSourceToggle}"
+                                          ToolTip="{x:Static res:Strings.PreviewSfzSourceHint}"
+                                          IsChecked="{Binding ShowSfzSource, Mode=TwoWay}"
+                                          Visibility="{Binding IsSfz, Converter={StaticResource BoolToVisibility}}"
                                           VerticalAlignment="Top" Margin="0,6,0,0" Padding="8,1" MinWidth="44"
                                           FontSize="11" Focusable="False"/>
                             <!-- Text, code, and a file without a viewer: its bytes, or back; for this file alone (HexPolicy). -->

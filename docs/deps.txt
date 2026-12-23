@@ -1,11 +1,11 @@
 === Wander dependency graph (using sweep) ===
-date   : 2026-11-19
-commit : d6cd339
+date   : 2026-12-23
+commit : 99915a3
 
 -- projects --
-Wander.App -> Wander.Core   (84 files)
+Wander.App -> Wander.Core   (89 files)
 Wander.App -> Wander.Platform.Windows   (2 files)
-Wander.Core.Tests -> Wander.Core   (222 files)
+Wander.Core.Tests -> Wander.Core   (242 files)
 Wander.Harness -> Wander.App   (4 files)
 Wander.Harness -> Wander.Core   (9 files)
 Wander.Harness -> Wander.Platform.Windows   (4 files)
@@ -27,9 +27,10 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Diagnostics    -> Logging        (2 files)
   FileSystem     -> Diagnostics    (2 files)
   FileSystem     -> Localization   (3 files)
-  FileSystem     -> Logging        (4 files)
+  FileSystem     -> Logging        (6 files)
   FileSystem     -> Operations     (5 files)
-  FileSystem     -> Undo           (4 files)
+  FileSystem     -> Sfz            (1 files)
+  FileSystem     -> Undo           (7 files)
   Folders        -> FileSystem     (2 files)
   Icons          -> Imaging        (1 files)
   Listing        -> Companions     (5 files)
@@ -49,6 +50,8 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Menu           -> Rename         (2 files)
   Menu           -> Shell          (2 files)
   Navigation     -> FileSystem     (3 files)
+  Navigation     -> Pins           (1 files)
+  Navigation     -> Shell          (1 files)
   Operations     -> Localization   (1 files)
   Persistence    -> Actions        (1 files)
   Persistence    -> Appearance     (1 files)
@@ -58,16 +61,19 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Persistence    -> Layout         (1 files)
   Persistence    -> Localization   (1 files)
   Persistence    -> Navigation     (1 files)
-  Persistence    -> Pins           (1 files)
+  Persistence    -> Pins           (2 files)
+  Persistence    -> Preview        (1 files)
   Persistence    -> Rename         (1 files)
   Pins           -> FileSystem     (2 files)
-  Preview        -> FileSystem     (16 files)
+  Pins           -> Navigation     (1 files)
+  Pins           -> Shell          (1 files)
+  Preview        -> FileSystem     (19 files)
   Preview        -> Icons          (2 files)
   Preview        -> Imaging        (1 files)
   Rename         -> Companions     (1 files)
   Rename         -> FileSystem     (2 files)
   Search         -> Actions        (1 files)
-  Search         -> FileSystem     (7 files)
+  Search         -> FileSystem     (8 files)
   Search         -> Localization   (1 files)
   Search         -> Logging        (1 files)
   Search         -> Preview        (1 files)
@@ -79,7 +85,7 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Shell          -> Persistence    (2 files)
   Shell          -> Preview        (1 files)
   Shell          -> Undo           (3 files)
-  Undo           -> Operations     (2 files)
+  Undo           -> Operations     (3 files)
   Workspace      -> FileSystem     (3 files)
   Workspace      -> Layout         (7 files)
   Workspace      -> Listing        (5 files)
@@ -89,16 +95,23 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Workspace      -> Preview        (1 files)
 
 -- Wander.Core: levels --
-  0: (root), Appearance, Imaging, Layout, Localization, Logging, Panels
+  0: (root), Appearance, Imaging, Layout, Localization, Logging, Panels, Sfz
   1: Diagnostics, Icons, Operations
   2: Undo
   3: FileSystem
-  4: Companions, Folders, Navigation, Pins, Preview
+  4: Companions, Folders, Preview
   5: Actions, Rename
-  6: Persistence, Search
-  7: Listing, Shell
-  8: Menu
-  9: Workspace
+  6: [Navigation+Persistence+Pins+Shell], Search
+  7: Listing, Menu
+  8: Workspace
+  cycle edges:
+    Navigation -> Pins
+    Navigation -> Shell
+    Persistence -> Navigation
+    Persistence -> Pins
+    Pins -> Navigation
+    Pins -> Shell
+    Shell -> Persistence
 
 -- Wander.Platform.Windows: folder -> folder --
   (root)         -> Diagnostics    (1 files)
@@ -133,7 +146,8 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   (root)         -> Util           (4 files)
   (root)         -> ViewModels     (2 files)
   (root)         -> Views          (2 files)
-  Conflict       -> Resources      (2 files)
+  Conflict       -> Dialogs        (1 files)
+  Conflict       -> Resources      (3 files)
   Conflict       -> Util           (3 files)
   Conflict       -> ViewModels     (2 files)
   Controllers    -> Controls       (1 files)
@@ -166,6 +180,7 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
   Preview        -> Resources      (5 files)
   Preview        -> Util           (2 files)
   Util           -> Resources      (2 files)
+  ViewModels     -> Preview        (1 files)
   ViewModels     -> Resources      (11 files)
   ViewModels     -> Util           (3 files)
   Views          -> Conflict       (1 files)
@@ -183,12 +198,16 @@ Wander.Platform.Windows -> Wander.Core   (59 files)
 -- Wander.App: levels --
   0: Menu, Resources
   1: Util
-  2: Diagnostics, Highlighting, Preview, ViewModels
-  3: Conflict, Converters
-  4: Controls, Dialogs, DragPreview
-  5: Controllers
-  6: Views
-  7: (root)
+  2: Diagnostics, Highlighting, Preview
+  3: ViewModels
+  4: [Conflict+Dialogs], Converters
+  5: Controls, DragPreview
+  6: Controllers
+  7: Views
+  8: (root)
+  cycle edges:
+    Conflict -> Dialogs
+    Dialogs -> Conflict
 
 -- namespace <> folder mismatches --
   (none)

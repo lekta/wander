@@ -518,6 +518,10 @@
 
 ## Код и инфраструктура
 
+- **Циклы между папками (O7)** (2026-12-23) — `deps.ps1 -UpdateDoc` в пачке
+  `sfz-base` показал: Core — Navigation, Persistence, Pins, Shell по кругу;
+  App — Conflict ↔ Dialogs (`Dialogs/WpfDialogs.cs` → `Conflict`). Не от
+  этой пачки; блок графа в ARCHITECTURE обновлён как есть.
 - **`SearchControllerTests.RatingFilter_AndTheNameFilter_BothApply`
   упал раз в полном прогоне** (2026-11-24): отдельно — зелёный, код
   поиска не менялся; похоже на тайминг.

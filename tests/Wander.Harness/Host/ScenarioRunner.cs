@@ -1230,6 +1230,26 @@ public sealed class ScenarioRunner {
                 }
             }
         }
+        // Byte for byte against another file - what an undo gives back - and
+        // a piece of text a file holds - what an edit wrote.
+        if (step.TryGetProperty("sameAs", out var same) && same.ValueKind == JsonValueKind.Object) {
+            foreach (var pair in same.EnumerateObject()) {
+                string path = _context.Expand(pair.Name);
+                string other = _context.Expand(pair.Value.GetString() ?? "");
+                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(File.ReadAllBytes(other))) {
+                    throw new InvalidOperationException($"{path} differs from {other}");
+                }
+            }
+        }
+        if (step.TryGetProperty("holds", out var holds) && holds.ValueKind == JsonValueKind.Object) {
+            foreach (var pair in holds.EnumerateObject()) {
+                string path = _context.Expand(pair.Name);
+                string text = pair.Value.GetString() ?? "";
+                if (!File.ReadAllText(path).Contains(text, StringComparison.Ordinal)) {
+                    throw new InvalidOperationException($"{Path.GetFileName(path)} does not hold \"{text}\"");
+                }
+            }
+        }
         foreach (var (raw, expected) in Numbers(step, "ranks")) {
             string path = _context.Expand(raw);
             var match = Regex.Match(File.ReadAllText(path), @"xmp:Rating(?:=""|>)(\d)|^Rank=(\d)", RegexOptions.Multiline);

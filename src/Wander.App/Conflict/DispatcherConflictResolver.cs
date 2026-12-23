@@ -30,4 +30,8 @@ public sealed class DispatcherConflictResolver : IConflictResolver {
     public bool ReplaceForGood(RecycleUnavailableException refusal) {
         return _dispatcher.Ask(() => _inner.ReplaceForGood(refusal));
     }
+
+    public bool MoveWithoutRelink(IReadOnlyList<Wander.Core.Sfz.SfzProblem> problems) {
+        return _dispatcher.Ask(() => _inner.MoveWithoutRelink(problems));
+    }
 }

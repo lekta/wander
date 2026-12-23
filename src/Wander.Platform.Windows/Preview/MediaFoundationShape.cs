@@ -62,7 +62,25 @@ internal static class MediaFoundationShape {
     }
 
 
+    /// <summary>
+    /// The whole sound as interleaved floats, for a sample player; more than
+    /// two channels are folded into two. Null when Media Foundation cannot
+    /// open or decode it, it changes its channels midway, or it runs longer
+    /// than <paramref name="limit"/>.
+    /// </summary>
+    public static SamplePcm? ReadPcm(string path, TimeSpan limit, CancellationToken cancel) {
+        return Open(path, limit, (reader, channels, rate, _) => DecodePcm(reader, channels, rate, limit, cancel));
+    }
+
+
     private static Waveform? Read(string path, TimeSpan? limit, bool sketch, CancellationToken cancel) {
+        return Open(path, limit, (reader, channels, rate, declared) => sketch && WaveformSketch.Worth(declared)
+            ? Sample(reader, channels, rate, declared!.Value, cancel)
+            : Decode(reader, channels, rate, declared, limit, cancel));
+    }
+
+
+    private static T? Open<T>(string path, TimeSpan? limit, Func<IntPtr, int, int, TimeSpan?, T?> body) where T : class {
         if (!_started.Value) {
             return null;
         }
@@ -91,9 +109,7 @@ internal static class MediaFoundationShape {
                 return null;
             }
 
-            return sketch && WaveformSketch.Worth(declared)
-                ? Sample(reader, channels, rate, declared!.Value, cancel)
-                : Decode(reader, channels, rate, declared, limit, cancel);
+            return body(reader, channels, rate, declared);
         } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) {
             return null;
         } finally {
@@ -150,6 +166,55 @@ internal static class MediaFoundationShape {
         }
 
         return builder.Build(declared ?? TimeSpan.FromSeconds((double)builder.Frames / rate));
+    }
+
+    private static SamplePcm? DecodePcm(IntPtr reader, int channels, int rate, TimeSpan limit, CancellationToken cancel) {
+        var readSample = Slot<ReadSampleFn>(reader, 9);
+        var output = new List<float>();
+        long most = (long)(limit.TotalSeconds * rate) * Math.Min(channels, 2);
+        float[] floats = [];
+
+        while (true) {
+            cancel.ThrowIfCancellationRequested();
+
+            if (readSample(reader, MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0,
+                    out _, out uint flags, out _, out IntPtr sample) < 0) {
+                return null;
+            }
+
+            try {
+                if ((flags & MF_SOURCE_READERF_ERROR) != 0) {
+                    return null;
+                }
+                if ((flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) != 0 && Format(reader) != (channels, rate)) {
+                    return null;
+                }
+                if (sample != IntPtr.Zero) {
+                    floats = Samples(sample, floats, out int count);
+                    count -= count % channels;
+                    if (channels <= 2) {
+                        output.AddRange(floats.AsSpan(0, count));
+                    } else {
+                        for (int i = 0; i < count; i += channels) {
+                            output.Add(floats[i]);
+                            output.Add(floats[i + 1]);
+                        }
+                    }
+                    if (output.Count > most) {
+                        return null;
+                    }
+                }
+                if ((flags & MF_SOURCE_READERF_ENDOFSTREAM) != 0) {
+                    break;
+                }
+            } finally {
+                if (sample != IntPtr.Zero) {
+                    Marshal.Release(sample);
+                }
+            }
+        }
+
+        return new SamplePcm(output.ToArray(), Math.Min(channels, 2), rate);
     }
 
     /// <summary>

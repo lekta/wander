@@ -184,6 +184,25 @@
     <SolidColorBrush x:Key="HexZero" Color="#C8C8C8"/>
     <SolidColorBrush x:Key="HexPrintable" Color="#0067C0"/>
 
+    <!-- The keys of an SFZ instrument (SfzKeyboardView, docs/prototypes/sfz/): plain,
+         covered by its regions, key switches, the key down, the dot of a sample's own
+         note, a missing sample's bar; the layer strip above - soft to loud. -->
+    <SolidColorBrush x:Key="SfzKeyWhite" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="SfzKeyBlack" Color="#1E1E1E"/>
+    <SolidColorBrush x:Key="SfzKeyLine" Color="#9A9A9A"/>
+    <SolidColorBrush x:Key="SfzKeyCovered" Color="#B9D5F3"/>
+    <SolidColorBrush x:Key="SfzKeyCoveredBlack" Color="#2B6CC4"/>
+    <SolidColorBrush x:Key="SfzKeySwitch" Color="#D9CBEF"/>
+    <SolidColorBrush x:Key="SfzKeySwitchBlack" Color="#7A4FB3"/>
+    <SolidColorBrush x:Key="SfzKeyDown" Color="#E8780C"/>
+    <SolidColorBrush x:Key="SfzKeyDot" Color="#0F3E78"/>
+    <SolidColorBrush x:Key="SfzKeyLabel" Color="#555555"/>
+    <SolidColorBrush x:Key="SfzMissing" Color="#B3362B"/>
+    <SolidColorBrush x:Key="SfzLayerStrip" Color="#F4F6F8"/>
+    <SolidColorBrush x:Key="SfzLayerSoft" Color="#B9D5F3"/>
+    <SolidColorBrush x:Key="SfzLayerLoud" Color="#2B6CC4"/>
+    <SolidColorBrush x:Key="SfzLayerMissing" Color="#F6D3CE"/>
+
 
     <!-- ===== Rows ====================================================== -->
     <!--

@@ -287,17 +287,34 @@ internal sealed class BatchExecutor {
             return plans.Select(p => Cancelled(p)).ToList();
         }
 
+        // The .sfz files among the items keep their sample paths: found
+        // with the walk, planned for the intended places, asked about if the
+        // plan does not come out - before anything moves (FILEOPS, SFZ path
+        // edits).
+        var relinker = new SfzRelinker(_fs, _log);
+        var items = plans.SelectMany(p => p.Members)
+            .Where(m => m.Choice != ConflictResolution.Skip)
+            .Select(m => (m.Source, m.Dest))
+            .ToList();
         if (weigh && progress is not null) {
             var weights = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
             progress.SetWeighing(true);
             try {
                 run.TotalBytes = Weigh(groups, weights, ct);
                 progress.SetTotalBytes(run.TotalBytes);
+                relinker.Collect(items, ct);
             } finally {
                 progress.SetWeighing(false);
             }
             run.Weights = weights;
+        } else {
+            relinker.Collect(items, ct);
         }
+        if (!relinker.Check(items, resolver, run.Verb)) {
+            _log.Info($"Batch {(isMove ? "move" : "copy")} cancelled by user: SFZ paths cannot be kept ({plans.Count} items)");
+            return plans.Select(p => Cancelled(p)).ToList();
+        }
+        run.Relinker = relinker;
 
         var results = new List<BatchItemResult>(plans.Count);
         int appliedCount = 0;
@@ -328,6 +345,9 @@ internal sealed class BatchExecutor {
             progress?.Advance(plan.Members[0].Source);
         }
 
+        // The .sfz edits once, by where the whole batch landed: a .sfz and
+        // its samples or parts moved as separate items plan together.
+        run.Relinker?.Apply(run.Landed, isMove, run.UndoSteps, 0, run.Verb);
         PushComposite(run.UndoSteps, isMove, appliedCount);
         return results;
     }
@@ -389,6 +409,7 @@ internal sealed class BatchExecutor {
         run.GroupAttempts = 1;
         run.GroupCopy = CopyReport.None;
         run.GroupAsides.Clear();
+        int landedBefore = run.Landed.Count;
 
         for (int m = 0; m < plan.Members.Count; m++) {
             var member = plan.Members[m];
@@ -436,6 +457,9 @@ internal sealed class BatchExecutor {
         if ((failure is not null || declined is not null) && run.IsMove && anyApplied && plan.Members.Count > 1) {
             wentBack = PutBack(run, stepsBefore, primary.Source);
             anyApplied = !wentBack;
+            if (wentBack) {
+                run.Landed.RemoveRange(landedBefore, run.Landed.Count - landedBefore);
+            }
         }
         // Always settled - not "failure ??= Settle()", which skips the call
         // once the group has a failure.
@@ -449,7 +473,6 @@ internal sealed class BatchExecutor {
                     false, run.GroupCopy.Engine), anyApplied)
                 : (new BatchItemResult(primary.Source, primary.Dest, BatchItemStatus.Skipped, null), false);
         }
-
         return failure is null
             ? (new BatchItemResult(primary.Source, primaryDest, primaryStatus, null, run.GroupBusy, run.GroupAttempts,
                 run.GroupCopy.Verified, run.GroupCopy.Engine, run.GroupCopy.LeftInSource), anyApplied)
@@ -590,6 +613,7 @@ internal sealed class BatchExecutor {
             run.UndoSteps.Add(run.IsMove
                 ? new MoveAction(_fs, src, dest, left)
                 : new CreateAction(_bin, dest, OperationVerbs.Copy));
+            run.Landed.Add((src, dest));
             if (aside is not null) {
                 // Goes for good with the group, not before: a group put back
                 // brings its targets back too (SettleAsides).
@@ -1275,6 +1299,12 @@ internal sealed class BatchExecutor {
         public Dictionary<string, ConflictResolution> Answers { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public List<IUndoableAction> UndoSteps { get; } = new();
+
+        /// <summary>Source and actual place of every entry the batch landed and kept - a group put back is taken off.</summary>
+        public List<(string From, string To)> Landed { get; } = new();
+
+        /// <summary>The batch's .sfz path edits, set once the check before the batch passed.</summary>
+        public SfzRelinker? Relinker { get; set; }
 
         /// <summary>A late question was answered with Cancel: nothing more is applied.</summary>
         public bool Cancelled { get; set; }

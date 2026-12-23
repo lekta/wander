@@ -36,4 +36,12 @@ public interface IConflictResolver {
     /// the default answer is false.
     /// </summary>
     bool ReplaceForGood(RecycleUnavailableException refusal);
+
+    /// <summary>
+    /// The batch carries .sfz files whose sample paths cannot be kept
+    /// (<see cref="SfzRelinker"/>): move them without the path edit? Asked
+    /// once, before anything moves. True moves them as plain files, false
+    /// cancels the batch; the default answer is false.
+    /// </summary>
+    bool MoveWithoutRelink(IReadOnlyList<Sfz.SfzProblem> problems) => false;
 }

@@ -507,4 +507,49 @@ public static partial class Strings {
 
     /// <summary>Показано начало различий</summary>
     public static string CompareCut => Get(nameof(CompareCut));
+
+    /// <summary>{0:N0} регион|{0:N0} региона|{0:N0} регионов</summary>
+    public static string MenuCaptionSfzRegions => Get(nameof(MenuCaptionSfzRegions));
+
+    /// <summary>{0:N0} сэмпл|{0:N0} сэмпла|{0:N0} сэмплов</summary>
+    public static string MenuCaptionSfzSamples => Get(nameof(MenuCaptionSfzSamples));
+
+    /// <summary>{0:N0} слой по силе|{0:N0} слоя по силе|{0:N0} слоёв по силе</summary>
+    public static string MenuCaptionSfzLayers => Get(nameof(MenuCaptionSfzLayers));
+
+    /// <summary>{0:N0} часть|{0:N0} части|{0:N0} частей</summary>
+    public static string MenuCaptionSfzParts => Get(nameof(MenuCaptionSfzParts));
+
+    /// <summary>нет {0:N0} файла|нет {0:N0} файлов|нет {0:N0} файлов</summary>
+    public static string MenuCaptionSfzMissing => Get(nameof(MenuCaptionSfzMissing));
+
+    /// <summary>Нет файла: {0}</summary>
+    public static string PreviewSfzMissingFile => Get(nameof(PreviewSfzMissingFile));
+
+    /// <summary>Переключатели</summary>
+    public static string PreviewSfzSwitches => Get(nameof(PreviewSfzSwitches));
+
+    /// <summary>Щёлкните клавишу</summary>
+    public static string PreviewSfzPrompt => Get(nameof(PreviewSfzPrompt));
+
+    /// <summary>сила {0}</summary>
+    public static string PreviewSfzVelocity => Get(nameof(PreviewSfzVelocity));
+
+    /// <summary>свой тон</summary>
+    public static string PreviewSfzOwnPitch => Get(nameof(PreviewSfzOwnPitch));
+
+    /// <summary>транспонирование {0}</summary>
+    public static string PreviewSfzTranspose => Get(nameof(PreviewSfzTranspose));
+
+    /// <summary>на этой ноте сэмпла нет</summary>
+    public static string PreviewSfzNoSample => Get(nameof(PreviewSfzNoSample));
+
+    /// <summary>переключатель {0}</summary>
+    public static string PreviewSfzSwitch => Get(nameof(PreviewSfzSwitch));
+
+    /// <summary>{0} — файла нет</summary>
+    public static string PreviewSfzFileMissing => Get(nameof(PreviewSfzFileMissing));
+
+    /// <summary>Текст инструмента вместо клавиш</summary>
+    public static string PreviewSfzSourceHint => Get(nameof(PreviewSfzSourceHint));
 }

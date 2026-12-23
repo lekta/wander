@@ -167,5 +167,10 @@ public sealed class ScriptedDialogs : IDialogs {
         public bool ReplaceForGood(RecycleUnavailableException refusal) {
             return _owner.Choose(InteractiveConflictResolver.Question(refusal)) == 0;
         }
+
+        /// <summary>By the scenario's answer for the kind, as any other choice.</summary>
+        public bool MoveWithoutRelink(IReadOnlyList<Wander.Core.Sfz.SfzProblem> problems) {
+            return _owner.Choose(InteractiveConflictResolver.Question(problems)) == 0;
+        }
     }
 }

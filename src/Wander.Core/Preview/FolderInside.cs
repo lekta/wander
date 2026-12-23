@@ -10,10 +10,10 @@ public enum FolderInsideKind {
     /// <summary>One file: the pane shows that file.</summary>
     Single,
 
-    /// <summary>Sounds only: their shapes one under another, as when they are selected.</summary>
+    /// <summary>Sounds: their shapes one under another, as when they are selected.</summary>
     Sounds,
 
-    /// <summary>Pictures, clips or models only: their thumbnails as tiles.</summary>
+    /// <summary>Pictures, clips or models: their thumbnails as tiles.</summary>
     Tiles,
 
     /// <summary>Two fonts or more, and texts at most (a licence, a readme): one text in each font (<see cref="FontStack"/>).</summary>
@@ -24,11 +24,14 @@ public enum FolderInsideKind {
 /// <summary>
 /// A selected folder shown by what it holds (decision 2026-11-27, PLAN
 /// "Просмотр папки - вложенное"): one file - that file; sounds - their
-/// shapes; pictures, clips or models - tiles of them; anything mixed, a
-/// subfolder, or nothing the pane can draw - the census. The pane says on
-/// top that it is the folder's inside, not the files themselves. Hidden and
-/// system files (desktop.ini, Thumbs.db) are left out; companions
-/// (<c>.meta</c>, <c>.xmp</c>) are folded into their files by the caller.
+/// shapes; pictures, clips or models - tiles of them; anything mixed, or
+/// nothing the pane can draw - the census. By what the folder
+/// mostly holds (decision 2026-12-23, <see cref="MainGroup"/>): a few other files beside it - a
+/// cover, a cue sheet, a readme - neither break the kind nor show
+/// (<see cref="IsFew"/>); subfolders are neither shown nor counted. The pane says on top that it is the folder's
+/// inside, not the files themselves. Hidden and system files (desktop.ini,
+/// Thumbs.db) are left out; companions (<c>.meta</c>, <c>.xmp</c>) are
+/// folded into their files by the caller.
 /// </summary>
 public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSystemEntry> Files) {
     public static readonly FolderInside None = new(FolderInsideKind.None, Array.Empty<FileSystemEntry>());
@@ -42,7 +45,13 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
     /// <summary>A folder of more sounds than this gets the census, not a stack.</summary>
     public const int MaxSounds = 100;
 
-    /// <summary>What a font family ships beside its faces - licences, readmes; they do not keep the folder from being one of fonts.</summary>
+    /// <summary>Other files beside the main ones are few at so many or fewer, whatever the folder's size (<see cref="IsFew"/>).</summary>
+    public const int FewOthers = 5;
+
+    /// <summary>In a bigger folder the others are few up to this percent of all its files (<see cref="IsFew"/>).</summary>
+    public const int FewPercent = 40;
+
+    /// <summary>What a font family ships beside its faces - licences, readmes; they do not count against its fonts at all.</summary>
     private static readonly HashSet<string> _fontCompanions = new(StringComparer.OrdinalIgnoreCase) { ".txt", ".md", ".pdf", ".html", ".htm" };
 
 
@@ -60,12 +69,17 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
     /// <summary>The inside of a folder from its first level, companions already folded.</summary>
     public static FolderInside Of(IReadOnlyList<FileSystemEntry> children) {
         var files = new List<FileSystemEntry>();
+        int folders = 0;
         foreach (var child in children) {
             if (child.IsHidden || child.IsSystem) {
                 continue;
             }
             if (child.Kind != EntryKind.File) {
-                return None;
+                // A subfolder neither shows nor counts: a library's node
+                // with its sounds is still its sounds (PLAN, run of
+                // 2026-12-23); beside it a lone file goes by its kind.
+                folders++;
+                continue;
             }
             files.Add(child);
         }
@@ -74,27 +88,64 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
         }
 
         files.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
-        if (files.Count == 1) {
+        if (files.Count == 1 && folders == 0) {
             return PreviewRouter.Route(files[0].FullPath) is PreviewRoute.Unsupported or PreviewRoute.Archive or PreviewRoute.Shortcut
                 ? None
                 : new FolderInside(FolderInsideKind.Single, files);
         }
 
-        if (files.All(f => AudioTags.IsAudio(f.FullPath))) {
+        if (MainGroup(files) is not { } group) {
+            return None;
+        }
+
+        var main = files.Where(f => GroupOf(f) == group).ToList();
+        int others = files.Count(f => GroupOf(f) != group && !(group == Group.Font && _fontCompanions.Contains(Path.GetExtension(f.Name))));
+        if (!IsFew(others, main.Count)) {
+            return None;
+        }
+
+        if (main.Count == 1) {
+            return new FolderInside(FolderInsideKind.Single, main);
+        }
+
+        return group switch {
             // A library of samples is no handful to compare: walked over
             // by arrows, each folder would read every header.
-            return files.Count <= MaxSounds ? new FolderInside(FolderInsideKind.Sounds, files) : None;
+            Group.Sound => main.Count <= MaxSounds ? new FolderInside(FolderInsideKind.Sounds, main) : None,
+            // Past the ceiling - the census, as a library of sounds
+            // (decision 6 of the fonts' spec).
+            Group.Font => main.Count > FontStack.MaxFonts ? None : new FolderInside(FolderInsideKind.Fonts, main),
+            _ => new FolderInside(FolderInsideKind.Tiles, main),
+        };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="others"/> files beside <paramref name="main"/>
+    /// of one kind leave the folder of that kind (decision 2026-12-23, "from
+    /// 5 to 40%"): <see cref="FewOthers"/> at most in any folder, past that
+    /// while they are <see cref="FewPercent"/>% of all or fewer.
+    /// </summary>
+    public static bool IsFew(int others, int main) {
+        return others <= FewOthers || others * 100 <= FewPercent * (others + main);
+    }
+
+    /// <summary>
+    /// The kind a folder is of: sounds when there are any - the pictures
+    /// beside them are covers and scans; else fonts - beside them,
+    /// specimens; else the tiles' kind with the most files, a tie - none.
+    /// </summary>
+    private static Group? MainGroup(List<FileSystemEntry> files) {
+        var counts = files.Select(GroupOf).OfType<Group>().GroupBy(g => g).ToDictionary(g => g.Key, g => g.Count());
+        if (counts.ContainsKey(Group.Sound)) {
+            return Group.Sound;
+        }
+        if (counts.ContainsKey(Group.Font)) {
+            return Group.Font;
         }
 
-        if (Fonts(files) is { } fonts) {
-            return fonts;
-        }
+        var tiles = counts.OrderByDescending(c => c.Value).ToList();
 
-        var group = TileGroup(files[0]);
-
-        return group is not null && files.All(f => TileGroup(f) == group)
-            ? new FolderInside(FolderInsideKind.Tiles, files)
-            : None;
+        return tiles.Count == 0 || (tiles.Count > 1 && tiles[1].Value == tiles[0].Value) ? null : tiles[0].Key;
     }
 
     /// <summary>
@@ -115,31 +166,22 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
     }
 
 
-    /// <summary>
-    /// Fonts and texts at most (decision 6 of the fonts' spec): two fonts or
-    /// more - the fonts, texts left out; one - that font; more than
-    /// <see cref="FontStack.MaxFonts"/> - the census, as a library of sounds.
-    /// Null when the folder is not of fonts.
-    /// </summary>
-    private static FolderInside? Fonts(List<FileSystemEntry> files) {
-        var fonts = files.Where(FontStack.IsFont).ToList();
-        if (fonts.Count == 0 || fonts.Count + files.Count(f => _fontCompanions.Contains(Path.GetExtension(f.Name))) != files.Count) {
-            return null;
+    /// <summary>What a folder can be made of; pictures, clips and models are tiles each, and do not mix.</summary>
+    private enum Group { Sound, Font, Picture, Clip, Model }
+
+    /// <summary>Which kind a file counts to; null for none - a text, a cue sheet, data.</summary>
+    private static Group? GroupOf(FileSystemEntry file) {
+        if (AudioTags.IsAudio(file.FullPath)) {
+            return Group.Sound;
+        }
+        if (FontStack.IsFont(file)) {
+            return Group.Font;
         }
 
-        return fonts.Count switch {
-            1 => new FolderInside(FolderInsideKind.Single, fonts),
-            > FontStack.MaxFonts => None,
-            _ => new FolderInside(FolderInsideKind.Fonts, fonts),
-        };
-    }
-
-    /// <summary>Which kind of tile a file makes: pictures, clips and models do not mix; null for none.</summary>
-    private static PreviewRoute? TileGroup(FileSystemEntry file) {
         return PreviewRouter.Route(file.FullPath) switch {
-            PreviewRoute.Image or PreviewRoute.Animation => PreviewRoute.Image,
-            PreviewRoute.Video => PreviewRoute.Video,
-            PreviewRoute.Model => PreviewRoute.Model,
+            PreviewRoute.Image or PreviewRoute.Animation => Group.Picture,
+            PreviewRoute.Video => Group.Clip,
+            PreviewRoute.Model => Group.Model,
             _ => null,
         };
     }

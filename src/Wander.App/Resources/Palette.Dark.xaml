@@ -79,6 +79,21 @@
     <SolidColorBrush x:Key="DiffHeaderLine" Color="#2D2D2D"/>
     <SolidColorBrush x:Key="HexZero" Color="#474747"/>
     <SolidColorBrush x:Key="HexPrintable" Color="#60B0F0"/>
+    <SolidColorBrush x:Key="SfzKeyWhite" Color="#D8D8D8"/>
+    <SolidColorBrush x:Key="SfzKeyBlack" Color="#121212"/>
+    <SolidColorBrush x:Key="SfzKeyLine" Color="#555555"/>
+    <SolidColorBrush x:Key="SfzKeyCovered" Color="#8DB6E3"/>
+    <SolidColorBrush x:Key="SfzKeyCoveredBlack" Color="#2F64A6"/>
+    <SolidColorBrush x:Key="SfzKeySwitch" Color="#B9A3DD"/>
+    <SolidColorBrush x:Key="SfzKeySwitchBlack" Color="#6A45A3"/>
+    <SolidColorBrush x:Key="SfzKeyDown" Color="#F5A04A"/>
+    <SolidColorBrush x:Key="SfzKeyDot" Color="#0F2E55"/>
+    <SolidColorBrush x:Key="SfzKeyLabel" Color="#444444"/>
+    <SolidColorBrush x:Key="SfzMissing" Color="#E06C5E"/>
+    <SolidColorBrush x:Key="SfzLayerStrip" Color="#232323"/>
+    <SolidColorBrush x:Key="SfzLayerSoft" Color="#3D6390"/>
+    <SolidColorBrush x:Key="SfzLayerLoud" Color="#72B2F0"/>
+    <SolidColorBrush x:Key="SfzLayerMissing" Color="#4A2522"/>
 
 
     <!-- ===== Rows ====================================================== -->
