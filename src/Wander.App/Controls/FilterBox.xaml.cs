@@ -38,6 +38,16 @@ public partial class FilterBox : UserControl {
     }
 
 
+    public static readonly DependencyProperty ClearsOnEscapeProperty = DependencyProperty.Register(
+        nameof(ClearsOnEscape), typeof(bool), typeof(FilterBox), new PropertyMetadata(true));
+
+    /// <summary>Esc empties the field before it goes through; off for a text that is kept (the fonts' sample), where Esc only leaves it.</summary>
+    public bool ClearsOnEscape {
+        get => (bool)GetValue(ClearsOnEscapeProperty);
+        set => SetValue(ClearsOnEscapeProperty, value);
+    }
+
+
     public FilterBox() {
         InitializeComponent();
     }
@@ -65,7 +75,7 @@ public partial class FilterBox : UserControl {
     }
 
     private void Box_PreviewKeyDown(object sender, KeyEventArgs e) {
-        if (e.Key == Key.Escape && Text.Length > 0) {
+        if (e.Key == Key.Escape && Text.Length > 0 && ClearsOnEscape) {
             SetCurrentValue(TextProperty, string.Empty);
             e.Handled = true;
         }

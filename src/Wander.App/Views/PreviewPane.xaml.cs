@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -227,6 +228,13 @@ public partial class PreviewPane : UserControl {
             return null;
         }
 
+        // The bytes under the keyboard: as hex, a row to a line. A selection
+        // past what is copied is still taken here - the list's files are not
+        // what the key was pressed over.
+        if (HexBytes.IsKeyboardFocused) {
+            return CopyHex(asHex: true) ?? 0;
+        }
+
         switch (Keyboard.FocusedElement) {
             case TextBox { SelectionLength: > 0 } box:
                 box.Copy();
@@ -250,6 +258,27 @@ public partial class PreviewPane : UserControl {
                 }
 
                 return null;
+        }
+    }
+
+    /// <summary>The keyboard is in the fonts' sample field - the card's or the list's: the window's keys are not for it.</summary>
+    public bool IsFontSampleFocused => FontSampleBox.IsKeyboardFocusWithin || FontsSampleBox.IsKeyboardFocusWithin;
+
+    /// <summary>
+    /// What the field did not take stops here: Enter, Delete, Ctrl+Z and
+    /// Ctrl+C with nothing to act on would otherwise reach the window's
+    /// bindings and open, delete or undo in the list. Esc and Tab go on -
+    /// out of the field.
+    /// </summary>
+    private void FontSample_KeyDown(object sender, KeyEventArgs e) {
+        if (e.Key is not (Key.Escape or Key.Tab)) {
+            e.Handled = true;
+        }
+    }
+
+    private void FontRow_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) {
+        if (sender is FrameworkElement { DataContext: FontRow row }) {
+            Controller.ChooseFontRow(row);
         }
     }
 
@@ -862,6 +891,7 @@ public partial class PreviewPane : UserControl {
         return Controller.Kind switch {
             PreviewKind.Text => PlainText.Focus(),
             PreviewKind.Code => CodeEditor.TextArea.Focus(),
+            PreviewKind.Hex => HexBytes.Focus(),
             PreviewKind.Document => DocumentPreview.Focus(),
             PreviewKind.Web => WebPreview.Focus(),
             PreviewKind.Video or PreviewKind.Audio => VideoPlayPauseButton.Focus(),
@@ -3096,5 +3126,104 @@ public partial class PreviewPane : UserControl {
 
         /// <summary>The last match was on show already, or there is none in the text on show.</summary>
         PastLast,
+    }
+
+
+    // --- Bytes (hex) -----------------------------------------------------
+    //
+    // The view draws and selects (HexView); here the strip under it: the
+    // numbers at the selection, the offset, the copies, the way to an offset.
+
+    private void Hex_SelectionChanged(object? sender, EventArgs e) {
+        if (Controller.HexFile is null) {
+            HexStatus.Text = "";
+            HexNumbersLine.Inlines.Clear();
+
+            return;
+        }
+
+        long length = HexBytes.SelectionLength;
+        string at = "0x" + HexBytes.Caret.ToString("X" + HexBytes.OffsetDigits.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        HexStatus.Text = length > 1
+            ? at + "   " + string.Format(CultureInfo.CurrentCulture, Strings.PreviewHexSelected, length.ToString("N0", CultureInfo.CurrentCulture))
+            : at;
+        bool copies = length <= HexSource.MaxCopy;
+        HexCopyHexButton.IsEnabled = copies;
+        HexCopyTextButton.IsEnabled = copies;
+
+        // Type names, not words: the same in every language.
+        var n = HexBytes.Numbers();
+        HexNumbersLine.Inlines.Clear();
+        Number("u8", n.U8.ToString(CultureInfo.CurrentCulture));
+        Number("i16", n.I16.ToString(CultureInfo.CurrentCulture));
+        Number("u32", n.U32.ToString(CultureInfo.CurrentCulture));
+        Number("i32", n.I32.ToString(CultureInfo.CurrentCulture));
+        Number("f32", Float(n.F32));
+        HexNumbersLine.Inlines.Add(new Run("LE") { Foreground = (Brush)FindResource("TextDim") });
+
+        void Number(string name, string value) {
+            HexNumbersLine.Inlines.Add(new Run(name + " ") { Foreground = (Brush)FindResource("TextDim") });
+            HexNumbersLine.Inlines.Add(new Run(value + "    "));
+        }
+    }
+
+    /// <summary>A float as the numbers' line shows it: three decimals, the exponent when that says nothing.</summary>
+    private static string Float(float f) {
+        double a = Math.Abs(f);
+
+        return float.IsNaN(f) || float.IsInfinity(f) || a > 1e9 || (a > 0 && a < 1e-6)
+            ? f.ToString("0.##E+0", CultureInfo.CurrentCulture)
+            : Math.Round(f, 3).ToString(CultureInfo.CurrentCulture);
+    }
+
+    private void Hex_GoToRequested(object? sender, EventArgs e) {
+        HexGoTo.Focus();
+        HexGoTo.SelectAll();
+    }
+
+    private void HexGoTo_KeyDown(object sender, KeyEventArgs e) {
+        if (e.Key == Key.Escape) {
+            HexBytes.Focus();
+            e.Handled = true;
+
+            return;
+        }
+        if (e.Key != Key.Enter) {
+            return;
+        }
+
+        e.Handled = true;
+        if (HexLayout.ParseOffset(HexGoTo.Text) is { } offset && HexBytes.GoTo(offset)) {
+            HexBytes.Focus();
+        } else {
+            HexStatus.Text = Strings.PreviewHexNoOffset;
+        }
+    }
+
+    private void HexCopyHex_Click(object sender, RoutedEventArgs e) {
+        CopyHex(asHex: true);
+    }
+
+    private void HexCopyText_Click(object sender, RoutedEventArgs e) {
+        CopyHex(asHex: false);
+    }
+
+    /// <summary>The selected bytes to the clipboard, as hex or as the text column; the characters put there, or null when nothing was.</summary>
+    private int? CopyHex(bool asHex) {
+        if (HexBytes.SelectedBytes() is not { Length: > 0 } bytes) {
+            return null;
+        }
+
+        string text = asHex ? HexLayout.CopyHex(bytes, 16) : HexLayout.CopyText(bytes);
+        try {
+            Clipboard.SetText(text);
+        } catch (Exception ex) {
+            // The clipboard is shared and lockable: another program holding it is not our bug.
+            Log.Warn($"Hex copy failed: {ex.Message}");
+
+            return null;
+        }
+
+        return text.Length;
     }
 }

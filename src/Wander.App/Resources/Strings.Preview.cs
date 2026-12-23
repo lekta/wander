@@ -123,6 +123,21 @@ public static partial class Strings {
     /// <summary>1 файл – {0}</summary>
     public static string PreviewInsideHeadlineOne => Get(nameof(PreviewInsideHeadlineOne));
 
+    /// <summary>{0:N0} шрифтов – {1}</summary>
+    public static string PreviewFontsHeadline => Get(nameof(PreviewFontsHeadline));
+
+    /// <summary>и {0:N0} других файлов</summary>
+    public static string PreviewFontsOthers => Get(nameof(PreviewFontsOthers));
+
+    /// <summary>Ещё {0:N0}…</summary>
+    public static string PreviewFontsMore => Get(nameof(PreviewFontsMore));
+
+    /// <summary>Свой текст</summary>
+    public static string PreviewFontSampleHint => Get(nameof(PreviewFontSampleHint));
+
+    /// <summary>Кегль: {0:N0}</summary>
+    public static string PreviewFontSizeHint => Get(nameof(PreviewFontSizeHint));
+
     /// <summary>Показаны {0:N0} лучших по оценке из {1:N0}</summary>
     public static string PreviewInsideMore => Get(nameof(PreviewInsideMore));
 
@@ -170,6 +185,27 @@ public static partial class Strings {
 
     /// <summary>Показать текст файла вместо таблицы — и обратно</summary>
     public static string PreviewTableSourceHint => Get(nameof(PreviewTableSourceHint));
+
+    /// <summary>0x</summary>
+    public static string PreviewHexToggle => Get(nameof(PreviewHexToggle));
+
+    /// <summary>Показать байты файла в hex — и обратно</summary>
+    public static string PreviewHexToggleHint => Get(nameof(PreviewHexToggleHint));
+
+    /// <summary>Копировать байты как hex (Ctrl+C)</summary>
+    public static string PreviewHexCopyHex => Get(nameof(PreviewHexCopyHex));
+
+    /// <summary>Копировать как текст</summary>
+    public static string PreviewHexCopyText => Get(nameof(PreviewHexCopyText));
+
+    /// <summary>Перейти к смещению, в hex (Ctrl+G)</summary>
+    public static string PreviewHexGoTo => Get(nameof(PreviewHexGoTo));
+
+    /// <summary>выделено {0} Б</summary>
+    public static string PreviewHexSelected => Get(nameof(PreviewHexSelected));
+
+    /// <summary>нет такого смещения</summary>
+    public static string PreviewHexNoOffset => Get(nameof(PreviewHexNoOffset));
 
     /// <summary>Показано строк: {0:N0} из {1:N0}</summary>
     public static string PreviewTableRowsOf => Get(nameof(PreviewTableRowsOf));

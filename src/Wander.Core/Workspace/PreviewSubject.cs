@@ -47,6 +47,9 @@ public sealed record PreviewSubject {
     /// <summary>The sounds whose shapes the pane stacks, in listing order; null when the target is not such a stack (<see cref="SoundStack"/>).</summary>
     public IReadOnlyList<FileSystemEntry>? Sounds { get; private init; }
 
+    /// <summary>The fonts the pane sets one text in, in listing order; null when the target holds fewer than two (<see cref="FontStack"/>).</summary>
+    public FontStack? Fonts { get; private init; }
+
     /// <summary>The panel row's folder, for <see cref="PreviewSubjectKind.Folder"/>.</summary>
     public string? Folder { get; private init; }
 
@@ -75,6 +78,7 @@ public sealed record PreviewSubject {
                     Primary = pair is { } p ? p.First : active,
                     Pair = pair,
                     Sounds = SoundStack.Of(target.Rows, listing),
+                    Fonts = FontStack.Of(target.Rows, listing),
                 };
 
             case TargetKind.PanelRow:

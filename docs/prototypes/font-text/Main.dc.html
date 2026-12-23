@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Wander: свой текст шрифтами</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&amp;family=Playfair+Display:ital@1&amp;family=PT+Serif&amp;family=Fira+Code&amp;family=Lobster&amp;family=Caveat&amp;family=Pacifico&amp;family=Bebas+Neue&amp;display=swap">
+<style>
+body{margin:0}
+.w{--chrome:#F3F3F3;--content:#FFFFFF;--sep:#DDDDDD;--text:#000000;--muted:#555555;--dim:#6E6E6E;--hover:#E5F3FB;--sel:#CCE8FF;--selb:#AFD9F2;--input:#FFFFFF;--inputb:#ABADB3;--status:#F1EDED;--accent:#0067C0;--headline:#E5E5E5;--track:#E6E6E6}
+.w.dark{--chrome:#202020;--content:#191919;--sep:#3A3A3A;--text:#F0F0F0;--muted:#BDBDBD;--dim:#999999;--hover:#2A2D30;--sel:#1E3F5C;--selb:#2F5D85;--input:#2B2B2B;--inputb:#5C5C5C;--status:#202020;--accent:#60B0F0;--headline:#3A3A3A;--track:#2E2E2E}
+.w{width:1180px;height:720px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--chrome);color:var(--text);font:12px "Segoe UI",system-ui,sans-serif;border:1px solid var(--sep);overflow:hidden}
+.w button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:default}
+.w .row{height:24px;display:grid;grid-template-columns:minmax(0,1fr) 150px 80px;align-items:center;border:1px solid transparent;box-sizing:border-box;width:100%}
+.w .row:hover,.w .fr:hover{background:var(--hover)}
+.w .row.sel{background:var(--sel);border-color:var(--selb)}
+.row span{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w .fld{flex:1;min-width:0;height:26px;box-sizing:border-box;padding:0 8px;background:var(--input);border:1px solid var(--inputb);color:var(--text);font:inherit;outline:none}
+.w .fld:focus{border-color:var(--accent)}
+.w .fld::placeholder{color:var(--dim)}
+.w input[type=range]{width:110px;accent-color:var(--accent)}
+.miss{color:var(--dim);font-family:"Segoe UI",sans-serif;opacity:.7}
+.w .fr{display:block;width:100%;box-sizing:border-box;padding:6px 12px 8px;border-bottom:1px solid var(--headline)}
+.lbl{display:flex;gap:8px;color:var(--dim);font-size:11px;line-height:16px}
+.lbl .f{margin-left:auto;white-space:nowrap}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dim{color:var(--dim)}
+</style>
+</helmet>
+<div class="w {{theme}}">
+<div style="height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--sep)">
+<div style="flex:1;height:26px;display:flex;align-items:center;padding:0 8px;background:var(--input);border:1px solid var(--inputb);color:var(--muted)">D:\Дизайн</div>
+</div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="flex:1;min-width:0;background:var(--content);display:flex;flex-direction:column;border-right:1px solid var(--sep)">
+<div style="height:24px;flex:none;display:grid;grid-template-columns:minmax(0,1fr) 150px 80px;align-items:center;color:var(--muted);border-bottom:1px solid var(--headline)"><span style="padding:0 8px">Имя</span><span style="padding:0 8px">Тип</span><span style="padding:0 8px">Размер</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+<button class="{{r.cls}}" onClick="{{r.pick}}" aria-label="{{r.name}}">
+<span style="display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 16 16" style="flex:none;fill:none;stroke:{{r.ink}};stroke-width:1.4;stroke-linejoin:round" aria-hidden="true"><path d="{{r.icon}}"></path></svg>{{r.name}}</span>
+<span class="dim">{{r.type}}</span>
+<span class="dim">{{r.size}}</span>
+</button>
+</sc-for>
+</div>
+<div style="width:{{paneW}}px;flex:none;background:var(--content);display:flex;flex-direction:column;min-height:0">
+<sc-if value="{{showHead}}" hint-placeholder-val="{{ true }}">
+<div style="flex:none;padding:10px 12px 8px;border-bottom:1px solid var(--headline);display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:10px">
+<svg width="24" height="24" viewBox="0 0 16 16" style="flex:none;fill:none;stroke:{{headInk}};stroke-width:1.2;stroke-linejoin:round" aria-hidden="true"><path d="{{headIcon}}"></path></svg>
+<div style="min-width:0"><div style="font-size:14px;font-weight:600" class="one">{{headTitle}}</div><div class="dim">{{headLine}}</div></div>
+</div>
+<sc-if value="{{showField}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:8px">
+<input class="fld" value="{{text}}" onChange="{{onText}}" placeholder="{{ph}}" aria-label="Свой текст">
+<input type="range" min="10" max="96" value="{{size}}" onChange="{{onSize}}" aria-label="Кегль">
+<span class="dim" style="width:22px;text-align:right">{{size}}</span>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<div style="flex:1;min-height:0;overflow:auto">
+<sc-if value="{{isRows}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{faces}}" as="f" hint-placeholder-count="6">
+<button class="fr" onClick="{{f.pick}}" aria-label="{{f.label}}">
+<div class="lbl"><span>{{f.label}}</span><span class="f">{{f.note}}</span></div>
+<div style="font-family:{{f.css}};font-weight:{{f.w}};font-style:{{f.st}};font-size:{{size}}px;line-height:1.25;overflow-wrap:anywhere;max-height:{{f.maxH}}px;overflow:hidden"><sc-for list="{{f.runs}}" as="u" hint-placeholder-count="1"><span class="{{u.cls}}">{{u.t}}</span></sc-for></div>
+</button>
+</sc-for>
+</sc-if>
+<sc-if value="{{isSide}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{faces}}" as="f" hint-placeholder-count="6">
+<button class="fr" onClick="{{f.pick}}" aria-label="{{f.name}}" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:6px 12px">
+<div style="font-family:{{f.css}};font-weight:{{f.w}};font-style:{{f.st}};font-size:{{size}}px;line-height:1.25;overflow-wrap:anywhere;max-height:{{f.maxH}}px;overflow:hidden"><sc-for list="{{f.runs}}" as="u" hint-placeholder-count="1"><span class="{{u.cls}}">{{u.t}}</span></sc-for></div>
+<div class="lbl one" style="max-width:150px;padding-top:2px">{{f.name}}</div>
+</button>
+</sc-for>
+</sc-if>
+<sc-if value="{{isTable}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{faces}}" as="f" hint-placeholder-count="6">
+<button class="fr" onClick="{{f.pick}}" aria-label="{{f.label}}" style="display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;align-items:center;padding:4px 12px">
+<div class="lbl" style="flex-direction:column;gap:0"><span class="one">{{f.label}}</span><span class="one">{{f.note}}</span></div>
+<div class="one" style="font-family:{{f.css}};font-weight:{{f.w}};font-style:{{f.st}};font-size:{{size}}px;line-height:1.3"><sc-for list="{{f.runs}}" as="u" hint-placeholder-count="1"><span class="{{u.cls}}">{{u.t}}</span></sc-for></div>
+</button>
+</sc-for>
+</sc-if>
+<sc-if value="{{isCards}}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px">
+<sc-for list="{{faces}}" as="f" hint-placeholder-count="6">
+<button onClick="{{f.pick}}" aria-label="{{f.label}}" style="border:1px solid var(--sep);border-radius:4px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:96px;box-sizing:border-box">
+<div style="flex:1;font-family:{{f.css}};font-weight:{{f.w}};font-style:{{f.st}};font-size:{{size}}px;line-height:1.2;overflow:hidden;overflow-wrap:anywhere;max-height:{{f.maxH}}px"><sc-for list="{{f.runs}}" as="u" hint-placeholder-count="1"><span class="{{u.cls}}">{{u.t}}</span></sc-for></div>
+<div class="lbl" style="flex-direction:column;gap:0"><span class="one">{{f.label}}</span><span class="one">{{f.note}}</span></div>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasMore}}" hint-placeholder-val="{{ false }}">
+<div class="dim" style="padding:8px 12px">{{moreText}}</div>
+</sc-if>
+<sc-if value="{{isCard}}" hint-placeholder-val="{{ false }}">
+<div style="padding:10px 12px;display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{facts}}" as="x" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:84px minmax(0,1fr)"><span class="dim">{{x.k}}</span><span>{{x.v}}</span></div></sc-for>
+<div style="height:10px"></div>
+<sc-for list="{{samples}}" as="s" hint-placeholder-count="5">
+<div style="font-family:{{s.css}};font-weight:{{s.w}};font-style:{{s.st}};font-size:{{s.size}}px;line-height:1.25;overflow-wrap:anywhere;margin-bottom:6px"><sc-for list="{{s.runs}}" as="u" hint-placeholder-count="1"><span class="{{u.cls}}">{{u.t}}</span></sc-for></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+<div class="dim" style="padding:24px 12px;text-align:center">{{otherText}}</div>
+</sc-if>
+</div>
+</div>
+</div>
+<div style="height:22px;flex:none;display:flex;align-items:center;padding:0 8px;background:var(--status);border-top:1px solid var(--sep);color:var(--muted)">{{status}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["rows","side","table","cards"],"default":"rows","section":"Вид"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Вид"},"paneWidth":{"editor":"range","min":320,"max":760,"step":20,"default":520,"unit":"px","section":"Вид"},"empty":{"editor":"enum","options":["pangram","name"],"default":"pangram","section":"Правила"},"missing":{"editor":"enum","options":["box","fallback","drop"],"default":"box","section":"Правила"},"symbol":{"editor":"enum","options":["map","own","note"],"default":"map","section":"Правила"},"ttc":{"editor":"enum","options":["each","first"],"default":"each","section":"Правила"},"label":{"editor":"enum","options":["face","file","both"],"default":"both","section":"Правила"},"mixed":{"editor":"enum","options":["fonts","census"],"default":"fonts","section":"Правила"},"cap":{"editor":"int","min":10,"max":300,"default":100,"section":"Правила"},"$preview":{"width":1180,"height":720}}'>
+const RU = 'Съешь же ещё этих мягких французских булок, да выпей чаю';
+const EN = 'The quick brown fox jumps over the lazy dog';
+const OWN = '! " # $ % & ( ) * + , - . / 0 1 2 3 4 5 6 7 8 9 : ; < = > ? @ A B C D E F';
+const FILE_ICON = 'M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3';
+const DIR_ICON = 'M1.5 4.5h4l1.5 1.5h7.5v7h-13z';
+const FONTS = [
+  { file: 'Roboto-Regular.ttf', size: '168 КБ', faces: [{ fam: 'Roboto', face: 'Regular', css: "'Roboto'", w: 400, cyr: true }] },
+  { file: 'Roboto-Bold.ttf', size: '167 КБ', faces: [{ fam: 'Roboto', face: 'Bold', css: "'Roboto'", w: 700, cyr: true }] },
+  { file: 'PlayfairDisplay-Italic.ttf', size: '290 КБ', faces: [{ fam: 'Playfair Display', face: 'Italic', css: "'Playfair Display'", st: 'italic', cyr: true }] },
+  { file: 'PTSerif-Regular.ttf', size: '214 КБ', faces: [{ fam: 'PT Serif', face: 'Regular', css: "'PT Serif'", cyr: true }] },
+  { file: 'FiraCode-Regular.ttf', size: '296 КБ', faces: [{ fam: 'Fira Code', face: 'Regular', css: "'Fira Code'", cyr: true }] },
+  { file: 'Lobster-Regular.ttf', size: '258 КБ', faces: [{ fam: 'Lobster', face: 'Regular', css: "'Lobster'", cyr: true }] },
+  { file: 'Caveat-Regular.ttf', size: '392 КБ', faces: [{ fam: 'Caveat', face: 'Regular', css: "'Caveat'", cyr: true }] },
+  { file: 'Pacifico-Regular.ttf', size: '74 КБ', faces: [{ fam: 'Pacifico', face: 'Regular', css: "'Pacifico'", cyr: false }] },
+  { file: 'BebasNeue-Regular.ttf', size: '61 КБ', faces: [{ fam: 'Bebas Neue', face: 'Regular', css: "'Bebas Neue'", cyr: false }] },
+  { file: 'cambria.ttc', size: '1,6 МБ', faces: [
+    { fam: 'Cambria', face: 'Regular', css: "Cambria, 'PT Serif'", cyr: true },
+    { fam: 'Cambria Math', face: 'Regular', css: "'Cambria Math', Cambria, 'PT Serif'", cyr: true }] },
+  { file: 'wingding.ttf', size: '80 КБ', faces: [{ fam: 'Wingdings', face: 'Regular', css: 'Wingdings', symbol: true }] },
+];
+const OTHERS = [{ file: 'OFL.txt', type: 'Текст', size: '4 КБ' }, { file: 'обложка.jpg', type: 'JPEG', size: '2,1 МБ' }];
+const DIRS = [
+  { id: 'dir:fonts', name: 'Шрифты', note: '11 шрифтов, OFL.txt' },
+  { id: 'dir:many', name: 'Шрифты — коллекция', note: '150 шрифтов' },
+  { id: 'dir:mix', name: 'Макет', note: 'шрифты, PSD, JPG' },
+];
+
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+  return many;
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: ['dir:fonts'], text: '', size: 28, msg: '' };
+  }
+
+  pick(id) {
+    const sel = this.state.sel;
+    if (id.startsWith('dir:')) {
+      this.setState({ sel: [id], msg: '' });
+      return;
+    }
+    const files = sel.filter(s => !s.startsWith('dir:'));
+    const next = files.includes(id) ? files.filter(s => s !== id) : files.concat([id]);
+    this.setState({ sel: next, msg: '' });
+  }
+
+  runs(face, text, p) {
+    if (face.symbol) {
+      if (p.symbol === 'note') return [{ t: 'символьный шрифт: буквы — значками', cls: 'miss' }];
+      return [{ t: p.symbol === 'own' ? OWN : text, cls: '' }];
+    }
+    if (face.cyr) return [{ t: text, cls: '' }];
+    const out = [];
+    for (const ch of text) {
+      const lost = /[\u0400-\u04FF]/.test(ch);
+      let t = ch, cls = '';
+      if (lost) {
+        if (p.missing === 'drop') continue;
+        cls = 'miss';
+        if (p.missing === 'box') t = '\u25A1';
+      }
+      const last = out[out.length - 1];
+      if (last && last.cls === cls) last.t += t; else out.push({ t, cls });
+    }
+    return out;
+  }
+
+  textFor(face, p) {
+    const own = this.state.text.trim();
+    if (own) return own;
+    if (p.empty === 'name') return face.fam + (face.face !== 'Regular' ? ' ' + face.face : '');
+    return face.cyr ? RU : EN;
+  }
+
+  renderVals() {
+    const p = {
+      variant: this.props.variant ?? 'rows', theme: this.props.theme ?? 'light',
+      paneWidth: this.props.paneWidth ?? 520, empty: this.props.empty ?? 'pangram',
+      missing: this.props.missing ?? 'box', symbol: this.props.symbol ?? 'map',
+      ttc: this.props.ttc ?? 'each', label: this.props.label ?? 'both',
+      mixed: this.props.mixed ?? 'fonts', cap: this.props.cap ?? 100,
+    };
+    const s = this.state;
+    const sel = s.sel;
+
+    const rows = DIRS.map(d => ({ name: d.name, type: 'Папка', size: '', icon: DIR_ICON, ink: '#C99A2E',
+      cls: sel.includes(d.id) ? 'row sel' : 'row', pick: () => this.pick(d.id) }))
+      .concat(FONTS.map((f, i) => ({ name: f.file, type: f.file.endsWith('.ttc') ? 'Коллекция шрифтов' : 'Шрифт TrueType', size: f.size,
+        icon: FILE_ICON, ink: 'currentColor', cls: sel.includes('f:' + i) ? 'row sel' : 'row', pick: () => this.pick('f:' + i) })))
+      .concat(OTHERS.map((o, i) => ({ name: o.file, type: o.type, size: o.size, icon: FILE_ICON, ink: 'currentColor',
+        cls: sel.includes('o:' + i) ? 'row sel' : 'row', pick: () => this.pick('o:' + i) })));
+
+    let mode = 'other', files = [], extra = 0, folder = null, otherText = '';
+    if (sel[0] === 'dir:fonts') {
+      folder = 'Шрифты'; files = FONTS; extra = 1;
+      mode = p.mixed === 'census' ? 'other' : 'list';
+      otherText = 'Перепись папки, как сейчас: рядом со шрифтами лежит OFL.txt';
+    } else if (sel[0] === 'dir:many') {
+      folder = 'Шрифты — коллекция'; mode = 'list';
+      files = [];
+      for (let i = 0; i < 150; i++) {
+        const b = FONTS[i % 9];
+        const n = String(i + 1).padStart(3, '0');
+        files.push({ file: 'Set-' + n + '.ttf', size: b.size, faces: [Object.assign({}, b.faces[0], { fam: b.faces[0].fam + ' ' + n })] });
+      }
+    } else if (sel[0] === 'dir:mix') {
+      otherText = 'Перепись папки, как сейчас: шрифты вперемешку с картинками';
+    } else {
+      files = sel.filter(x => x.startsWith('f:')).map(x => FONTS[+x.slice(2)]);
+      extra = sel.filter(x => x.startsWith('o:')).length;
+      if (files.length === 0) {
+        otherText = sel.length ? 'Не шрифт: обычный просмотр файла' : 'Ничего не выделено: перепись открытой папки';
+      } else if (extra > 0 && p.mixed === 'census') {
+        otherText = 'Вперемешку: просмотр файла под кареткой, как сейчас';
+      } else if (files.length === 1 && extra === 0) {
+        mode = 'card';
+      } else {
+        mode = 'list';
+      }
+    }
+
+    const all = [];
+    files.forEach(f => (p.ttc === 'first' ? f.faces.slice(0, 1) : f.faces).forEach((face, k) => all.push({ f, face, k })));
+    const shown = all.slice(0, p.cap);
+    const inFolder = !!folder;
+    const faces = shown.map(({ f, face, k }) => {
+      const name = face.fam + (face.face !== 'Regular' ? ' ' + face.face : '');
+      const tail = f.faces.length > 1 && p.ttc === 'each' ? f.file + ' ' + (k + 1) + '/' + f.faces.length : f.file;
+      return {
+        name,
+        label: p.label === 'file' ? tail : name,
+        note: p.label === 'both' ? tail : '',
+        css: face.css, w: face.w || 400, st: face.st || 'normal', maxH: Math.round(s.size * 1.25 * 2 + 2),
+        runs: this.runs(face, this.textFor(face, p), p),
+        pick: () => this.setState({ msg: inFolder
+          ? 'Щелчок: войти в «' + folder + '», каретка на ' + f.file
+          : 'Щелчок: каретка на ' + f.file + ', выделение не меняется' }),
+      };
+    });
+    const more = all.length - shown.length;
+
+    let facts = [], samples = [];
+    if (mode === 'card') {
+      const face = files[0].faces[0];
+      facts = [{ k: 'Начертание', v: face.face }, { k: 'Версия', v: 'Version 2.137' }, { k: 'Автор', v: '[из таблицы name]' }, { k: 'Глифов', v: '1 294' }];
+      if (files[0].faces.length > 1) facts.push({ k: 'Начертаний', v: String(files[0].faces.length) });
+      const t = this.textFor(face, p);
+      samples = [12, 16, 24, 32, 48].map(sz => ({ size: sz, css: face.css, w: face.w || 400, st: face.st || 'normal', runs: this.runs(face, t, p) }));
+      if (!face.symbol) {
+        ['АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '0123456789']
+          .filter(l => face.cyr || !/[\u0400-\u04FF]/.test(l))
+          .forEach(l => samples.push({ size: 20, css: face.css, w: face.w || 400, st: face.st || 'normal', runs: [{ t: l, cls: '' }] }));
+      }
+    }
+
+    const n = all.length;
+    const nFiles = files.length;
+    let headTitle = '', headLine = '', headIcon = FILE_ICON, headInk = 'currentColor';
+    if (mode === 'list') {
+      if (inFolder) {
+        headTitle = folder; headIcon = DIR_ICON; headInk = '#C99A2E';
+      } else {
+        headTitle = 'Выделено ' + nFiles + ' ' + plural(nFiles, 'шрифт', 'шрифта', 'шрифтов');
+      }
+      headLine = n + ' ' + plural(n, 'начертание', 'начертания', 'начертаний') + (n !== nFiles ? ' в ' + nFiles + ' ' + plural(nFiles, 'файле', 'файлах', 'файлах') : '')
+        + (extra ? ', и ' + extra + ' ' + plural(extra, 'другой файл', 'других файла', 'других файлов') : '');
+    } else if (mode === 'card') {
+      const face = files[0].faces[0];
+      headTitle = face.fam + (face.face !== 'Regular' ? ' ' + face.face : '');
+      headLine = files[0].file + ', ' + files[0].size;
+    }
+
+    const status = s.msg || (sel.length ? 'Выделено: ' + sel.length : 'Ничего не выделено');
+
+    return {
+      theme: p.theme, paneW: p.paneWidth, rows,
+      showHead: mode === 'list' || mode === 'card', showField: mode === 'list' || mode === 'card',
+      headTitle, headLine, headIcon, headInk,
+      text: s.text, size: s.size,
+      ph: p.empty === 'name' ? 'Свой текст; пусто — имя шрифта' : 'Свой текст; пусто — панграмма',
+      onText: e => this.setState({ text: e.target.value }),
+      onSize: e => this.setState({ size: +e.target.value }),
+      isRows: mode === 'list' && p.variant === 'rows',
+      isSide: mode === 'list' && p.variant === 'side',
+      isTable: mode === 'list' && p.variant === 'table',
+      isCards: mode === 'list' && p.variant === 'cards',
+      faces, hasMore: mode === 'list' && more > 0,
+      moreText: 'Ещё ' + more + ' — выделите нужные в списке',
+      isCard: mode === 'card', facts, samples,
+      isOther: mode === 'other', otherText, status,
+    };
+  }
+}
+</script>
+</body>
+</html>

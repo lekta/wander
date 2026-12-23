@@ -819,6 +819,20 @@ public sealed class MainViewModel : ObservableObject {
                 Preview.MediaVolume = PreviewSecond.MediaVolume;
             }
         };
+        // One sample text and size for every font and both halves, kept between sessions.
+        Preview.PropertyChanged += (_, e) => {
+            if (e.PropertyName is nameof(PreviewController.FontSampleText) or nameof(PreviewController.FontSampleSize)) {
+                PreviewSecond.FontSampleText = Preview.FontSampleText;
+                PreviewSecond.FontSampleSize = Preview.FontSampleSize;
+                SaveState();
+            }
+        };
+        PreviewSecond.PropertyChanged += (_, e) => {
+            if (e.PropertyName is nameof(PreviewController.FontSampleText) or nameof(PreviewController.FontSampleSize)) {
+                Preview.FontSampleText = PreviewSecond.FontSampleText;
+                Preview.FontSampleSize = PreviewSecond.FontSampleSize;
+            }
+        };
         // The subfolders switch beside the search box, kept between sessions.
         ContentSearch.PropertyChanged += (_, e) => {
             if (e.PropertyName == nameof(ContentSearchController.SearchSubfolders)) {
@@ -1378,6 +1392,7 @@ public sealed class MainViewModel : ObservableObject {
         _panelFolderPath = null;
         Preview.SetSelection(subject.Selection);
         Preview.SetSounds(subject.Sounds);
+        Preview.SetFonts(subject.Fonts);
         if (subject.Pair is { } p) {
             PreviewSecond.SetSelection(new[] { p.Second });
             PreviewSecond.SetPrimary(p.Second);
@@ -1516,6 +1531,7 @@ public sealed class MainViewModel : ObservableObject {
         var shown = entry is null ? Array.Empty<FileSystemEntry>() : new[] { entry };
         Preview.SetSelection(shown);
         Preview.SetSounds(null);
+        Preview.SetFonts(null);
         Preview.SetPrimary(entry);
         PreviewSecond.SetSelection(Array.Empty<FileSystemEntry>());
         PreviewSecond.SetPrimary(null);
@@ -2967,6 +2983,8 @@ public sealed class MainViewModel : ObservableObject {
         Raise(nameof(IsFoldersVisible));
         Preview.MediaVolume = session.MediaVolume;
         PreviewSecond.MediaVolume = session.MediaVolume;
+        Preview.FontSampleText = session.FontSampleText;
+        Preview.FontSampleSize = session.FontSampleSize;
         ContentSearch.SearchSubfolders = session.SearchSubfolders;
         _detailsColumns = session.DetailsColumns;
         // Not applied here: what a saved pane size means depends on the
@@ -3193,6 +3211,8 @@ public sealed class MainViewModel : ObservableObject {
                 IsDrivesExpanded = _isDrivesExpanded,
                 RecentPaths = _nav.RecentPaths.ToArray(),
                 MediaVolume = Preview.MediaVolume,
+                FontSampleText = Preview.FontSampleText,
+                FontSampleSize = Preview.FontSampleSize,
                 SearchSubfolders = ContentSearch.SearchSubfolders,
                 DetailsColumns = _detailsColumns,
             },

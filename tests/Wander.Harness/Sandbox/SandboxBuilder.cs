@@ -284,6 +284,16 @@ public static class SandboxBuilder {
                 new UTF8Encoding(false));
         }
 
+        // Bytes (hex): a file no viewer takes, past one page of the view,
+        // and UTF-16 without a mark under a text name.
+        var firmware = new byte[200_000];
+        new Random(23).NextBytes(firmware);
+        Array.Clear(firmware, 16, 240);
+        "WFW\u0001firmware"u8.CopyTo(firmware);
+        File.WriteAllBytes(Path.Combine(dir, "firmware.bin"), firmware);
+        File.WriteAllBytes(Path.Combine(dir, "utf16-no-bom.txt"),
+            Encoding.Unicode.GetBytes("2026-12-10 10:00:01 service start\r\n2026-12-10 10:00:02 config read\r\n"));
+
         foreach (string program in new[] { "cmd.exe", "version.dll" }) {
             string source = Path.Combine(Environment.SystemDirectory, program);
             if (File.Exists(source)) {
@@ -312,6 +322,11 @@ public static class SandboxBuilder {
         // A cover beside a track, which is the other half of the audio
         // card: tags from the file, picture from the folder.
         PictureFactory.SaveJpeg(Path.Combine(dir, "cover.jpg"), 600, 600, 1, "COVER", seed: 42);
+
+        // A family as it is shipped: fonts and their licence - still a
+        // folder of fonts (FolderInside), one text in each; Inconsolata
+        // has no Cyrillic.
+        c.Fixtures.CopyNamed(c, c.Dir("fonts"), "Inconsolata.ttf", "JetBrainsMono-Regular.ttf", "Inter-Regular.otf", "OFL.txt");
     }
 
     /// <summary>

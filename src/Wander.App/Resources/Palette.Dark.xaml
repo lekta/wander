@@ -77,6 +77,8 @@
     <SolidColorBrush x:Key="DiffRemovedLine" Color="#442526"/>
     <SolidColorBrush x:Key="DiffHunkLine" Color="#1D3349"/>
     <SolidColorBrush x:Key="DiffHeaderLine" Color="#2D2D2D"/>
+    <SolidColorBrush x:Key="HexZero" Color="#474747"/>
+    <SolidColorBrush x:Key="HexPrintable" Color="#60B0F0"/>
 
 
     <!-- ===== Rows ====================================================== -->

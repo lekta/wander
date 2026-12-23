@@ -47,6 +47,17 @@ public class FontHeaderTests {
     }
 
     [Fact]
+    public void FaceCount_IsTheCollectionsOrOne() {
+        byte[] face = Font(Name(3, 1, 0x0409, NameFamily, Utf16("Collected")));
+        byte[] collection = Collection(face);
+        BinaryPrimitives.WriteUInt32BigEndian(collection.AsSpan(8), 3);
+
+        Assert.Equal(3, FontHeader.FaceCount(new MemoryStream(collection)));
+        Assert.Equal(1, FontHeader.FaceCount(new MemoryStream(face)));
+        Assert.Equal(1, FontHeader.FaceCount(new MemoryStream(new byte[] { 1, 2 })));
+    }
+
+    [Fact]
     public void NotAFont_IsNull() {
         Assert.Null(FontHeader.Read(new MemoryStream(Encoding.ASCII.GetBytes("%PDF-1.7\nhello world"))));
         Assert.Null(FontHeader.Read(new MemoryStream(new byte[] { 0, 1, 0, 0, 0, 1 })));

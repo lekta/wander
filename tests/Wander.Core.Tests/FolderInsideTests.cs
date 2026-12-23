@@ -32,6 +32,30 @@ public class FolderInsideTests {
     }
 
     [Fact]
+    public void Fonts_AreFonts_LicencesLeftOut() {
+        var inside = FolderInside.Of(new[] { File("Serif.otf"), File("OFL.txt"), File("Sans.ttf"), File("readme.md") });
+
+        Assert.Equal(FolderInsideKind.Fonts, inside.Kind);
+        Assert.Equal(new[] { "Sans.ttf", "Serif.otf" }, inside.Files.Select(f => f.Name));
+    }
+
+    [Fact]
+    public void OneFontAndALicence_IsThatFont() {
+        var inside = FolderInside.Of(new[] { File("OFL.txt"), File("Sans.ttf") });
+
+        Assert.Equal(FolderInsideKind.Single, inside.Kind);
+        Assert.Equal("Sans.ttf", Assert.Single(inside.Files).Name);
+    }
+
+    [Fact]
+    public void FontsWithAPicture_OrASubfolder_OrPastTheCeiling_AreTheCensus() {
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), File("specimen.jpg") }).Kind);
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("Sans.ttf"), File("Serif.otf"), Folder("static") }).Kind);
+        var many = Enumerable.Range(0, FontStack.MaxFonts + 1).Select(i => File($"f{i:D3}.ttf")).ToArray();
+        Assert.Equal(FolderInsideKind.None, FolderInside.Of(many).Kind);
+    }
+
+    [Fact]
     public void OneFileWithNothingToShow_IsTheCensus() {
         Assert.Equal(FolderInsideKind.None, FolderInside.Of(new[] { File("data.bin") }).Kind);
     }

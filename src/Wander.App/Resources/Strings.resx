@@ -226,6 +226,26 @@
     <value>1 файл – {0}</value>
     <comment>Шапка папки с одним файлом: {0} — вес</comment>
   </data>
+  <data name="PreviewFontsHeadline" xml:space="preserve">
+    <value>{0:N0} шрифтов – {1}</value>
+    <comment>Шапка папки шрифтов в панели просмотра: {0} — шрифтов, {1} — вес</comment>
+  </data>
+  <data name="PreviewFontsOthers" xml:space="preserve">
+    <value>и {0:N0} других файлов</value>
+    <comment>Список шрифтов в панели: выделены ещё и не шрифты; {0} — их число</comment>
+  </data>
+  <data name="PreviewFontsMore" xml:space="preserve">
+    <value>Ещё {0:N0}…</value>
+    <comment>Список шрифтов в панели: файлы сверх потолка не показаны; {0} — их число</comment>
+  </data>
+  <data name="PreviewFontSampleHint" xml:space="preserve">
+    <value>Свой текст</value>
+    <comment>Пустое поле текста образца шрифтов в панели просмотра</comment>
+  </data>
+  <data name="PreviewFontSizeHint" xml:space="preserve">
+    <value>Кегль: {0:N0}</value>
+    <comment>Подсказка ползунка кегля списка шрифтов; {0} — кегль</comment>
+  </data>
   <data name="PreviewInsideMore" xml:space="preserve">
     <value>Показаны {0:N0} лучших по оценке из {1:N0}</value>
     <comment>Подсказка плитки «…»: не все файлы папки влезли</comment>
@@ -253,6 +273,27 @@
   <data name="PreviewTableSourceHint" xml:space="preserve">
     <value>Показать текст файла вместо таблицы — и обратно</value>
     <comment>Подсказка переключателя &lt;/&gt; у CSV и TSV: таблица или текст</comment>
+  </data>
+  <data name="PreviewHexToggle" xml:space="preserve">
+    <value>0x</value>
+  </data>
+  <data name="PreviewHexToggleHint" xml:space="preserve">
+    <value>Показать байты файла в hex — и обратно</value>
+  </data>
+  <data name="PreviewHexCopyHex" xml:space="preserve">
+    <value>Копировать байты как hex (Ctrl+C)</value>
+  </data>
+  <data name="PreviewHexCopyText" xml:space="preserve">
+    <value>Копировать как текст</value>
+  </data>
+  <data name="PreviewHexGoTo" xml:space="preserve">
+    <value>Перейти к смещению, в hex (Ctrl+G)</value>
+  </data>
+  <data name="PreviewHexSelected" xml:space="preserve">
+    <value>выделено {0} Б</value>
+  </data>
+  <data name="PreviewHexNoOffset" xml:space="preserve">
+    <value>нет такого смещения</value>
   </data>
   <data name="PreviewTableRowsOf" xml:space="preserve">
     <value>Показано строк: {0:N0} из {1:N0}</value>
@@ -2101,6 +2142,9 @@
   </data>
   <data name="HotkeyPreviewEscape" xml:space="preserve">
     <value>Вернуть клавиатуру к файлам</value>
+  </data>
+  <data name="HotkeyHexGoTo" xml:space="preserve">
+    <value>Байты в панели просмотра: перейти к смещению</value>
   </data>
   <data name="HotkeyToTree" xml:space="preserve">
     <value>В текущую панель папок, на открытую папку. Повторное нажатие — в другую панель (закладки ↔ компьютер)</value>

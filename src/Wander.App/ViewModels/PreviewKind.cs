@@ -17,5 +17,7 @@ public enum PreviewKind {
     Archive,    // An archive file: the listing of its first level, names and sizes.
     Executable, // .exe / .dll / .msi - a card: version, publisher, platform, signature.
     Font,       // .ttf / .otf / .ttc - the face at several sizes, and its names.
+    Fonts,      // Several fonts selected, or a folder of them: one text in each face (FontStack).
+    Hex,        // A file's bytes: nothing else shows it, its text is not text, or the 0x switch asks (HexView).
     Unsupported,
 }

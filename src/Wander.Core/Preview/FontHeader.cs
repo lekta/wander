@@ -33,6 +33,18 @@ public sealed record FontHeader(string Family, int Weight, bool Italic) {
     }
 
 
+    /// <summary>Faces in a TrueType collection (<c>ttcf</c> header); 1 for a single font or bytes that are not a collection.</summary>
+    public static int FaceCount(Stream stream) {
+        try {
+            byte[] head = Bytes(stream, 0, 12);
+
+            return Ascii(head, "ttcf") ? (int)Math.Clamp(BinaryPrimitives.ReadUInt32BigEndian(head.AsSpan(8)), 1, 0xFFFF) : 1;
+        } catch (Exception ex) when (ex is IOException or EndOfStreamException or ArgumentException or NotSupportedException) {
+            return 1;
+        }
+    }
+
+
     private static FontHeader? ReadOrThrow(Stream stream) {
         long face = 0;
         byte[] head = Bytes(stream, 0, 12);

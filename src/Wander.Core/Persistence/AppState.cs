@@ -1,6 +1,7 @@
 using Wander.Core.FileSystem;
 using Wander.Core.Layout;
 using Wander.Core.Navigation;
+using Wander.Core.Preview;
 using Wander.Core.Rename;
 
 namespace Wander.Core.Persistence;
@@ -252,6 +253,16 @@ public sealed record SessionState {
     /// what every file played at before there was a slider.
     /// </summary>
     public double MediaVolume { get; init; } = 0.5;
+
+    /// <summary>
+    /// The text the preview sets fonts in, and its size in their list
+    /// (PLAN "Просмотр - доработки", fonts): one for every font, kept as
+    /// the pane's width is - state, not a setting. Empty - a pangram.
+    /// </summary>
+    public string FontSampleText { get; init; } = "";
+
+    /// <summary>See <see cref="FontSampleText"/>; clamped by the pane.</summary>
+    public double FontSampleSize { get; init; } = FontStack.DefaultSize;
 
     /// <summary>
     /// The switch beside the search box: walk into subfolders (2026-10-14).

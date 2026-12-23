@@ -111,6 +111,13 @@
     { "do": "wait-idle" },
     { "do": "screenshot", "name": "maybetext-binary" },
     { "do": "note", "text": "the same extension twice: one is YAML and shows as code, the other is a blob and should refuse" },
+    { "do": "select", "names": [ "firmware.bin" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "hex-bin" },
+    { "do": "select", "names": [ "utf16-no-bom.txt" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "hex-utf16" },
+    { "do": "note", "text": "bytes in hex: a file no viewer takes, and UTF-16 without a mark under .txt; zeros dimmed, the 0x switch under both" },
 
     // --- Programs -----------------------------------------------------
     // Copies of the system's own cmd.exe and version.dll: a version
@@ -125,6 +132,17 @@
     { "do": "note", "text": "the program card: description, company, versions and the header of cmd.exe and version.dll; a system file is often signed in a catalog rather than in itself, so 'no signature' is a fair answer for these two" },
 
     // --- Media --------------------------------------------------------
+    // --- Fonts: a folder of them, a selection of two, one card ---------
+    { "do": "navigate", "path": "{sandbox}\\fonts" },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "fonts-folder" },
+    { "do": "select", "names": [ "Inconsolata.ttf", "Inter-Regular.otf", "OFL.txt" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "fonts-selection" },
+    { "do": "select", "names": [ "JetBrainsMono-Regular.ttf" ] },
+    { "do": "wait-idle" },
+    { "do": "screenshot", "name": "font-card" },
+
     { "do": "navigate", "path": "{sandbox}\\media" },
     { "do": "select", "names": [ "tone.wav" ] },
     { "do": "wait-idle" },

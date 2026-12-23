@@ -456,6 +456,14 @@ Each half has its own stars, label, sharpness, and histogram.
 `F3` and `Shift+F3` step through the matches without leaving the files.
 For a long file, the pane shows the first megabyte, but matches beyond it are counted too: “N more later in the file”.
 
+**Bytes.** A file with no viewer, and a binary one under a text name, are shown in hex: offset, bytes, and the same row as characters.
+The `0x` button under text and code switches that file to its bytes and back.
+
+- a row holds 8, 16, 24, or 32 bytes, as many as the pane's width takes; zeros are dimmed, characters coloured;
+- select with the mouse or with `Shift` and the arrows; under the bytes are the numbers at the selection's start: u8, i16, u32, i32, f32;
+- `Ctrl+C` copies the selection as hex, the buttons below as hex or as text, up to a megabyte;
+- `Ctrl+G` or the field below goes to an offset, in hex.
+
 **Video and music** play in the built-in player with pause, seeking, repeat, and volume.
 The volume is shared by all files and is remembered between launches.
 `Ctrl+3` moves the keyboard to the play button.
@@ -520,7 +528,7 @@ The histogram, when turned on, sits in the corner of the photo.
 This page lists which formats are supported and to what extent.
 An empty cell means “not supported”.
 A file with no extension, an unknown one or a wrong one (a PDF named `scan.png`, a video named `clip.dat`) is shown in the Preview pane by what's actually inside it.
-For other files not in the table, you see the system icon instead of a thumbnail, the Preview pane shows the name, size, and date, and content search reads them if they look like text.
+For other files not in the table, you see the system icon instead of a thumbnail, the Preview pane shows their bytes in hex, and content search reads them if they look like text.
 
 | Files | Thumbnail | Preview pane | Full screen, ratings, helpers | Content search | Conversion |
 |---|---|---|---|---|---|
@@ -576,7 +584,7 @@ What the [Preview pane](#preview-pane) shows for each file type and what you can
 | Video | A player: play and pause, repeat (on from the start for clips under three seconds), seeking; `Ctrl`+wheel to zoom 2× and 4×. Below it, a table read from the file itself (MP4, MOV, MKV, WebM, AVI): resolution, codec, color depth, HDR, frame rate, bitrate, up to four audio tracks, subtitles. WebM, OGV and whatever the built-in player can't open play in the system player. If neither can open it, the pane names the codec, and if an extension from the Store is missing (HEVC, AV1, VP9, MPEG-2, Ogg), its name and a button for its page |
 | Music | Cover art, title, artist, album, year, a player, and a line about the audio: codec, bitrate, sample rate, bit depth, channels. Below the card, the waveform: click to play from that spot, click while playing to stop; several selected tracks stack their waveforms. Tags are read from MP3, FLAC, M4A and M4B, WAV, Ogg and Opus; for other formats, the name and duration. The cover art comes from the file, or else from an image next to it (`Cover.jpg`, `folder.jpg`, `front.*`, one with the same name, or the only image in the folder). Cyrillic tags in Windows-1251 are read correctly |
 | 3D (STL, OBJ, glTF, GLB, PLY, 3MF, FBX, BLEND) | The model at a three-quarter angle: drag to rotate, wheel to zoom, middle-drag to move; Wander remembers a model you rotated, and the thumbnail shows it the same way. Triangle and vertex counts at the bottom. Colors come from the model file. The texture is the one the file names or, if it names none, a matching one by name next to the model or in a `textures` folder; you see it both in the pane and on the thumbnail. Only the color map is shown, no relief or metal. 3MF includes slicer projects, Bambu Studio and Orca among them; FBX, both binary and text. BLEND: from Blender 4, without modifiers, so a half with a mirror stays a half; `.blend1` backups open the same way, with a darker thumbnail. An FBX with only animation and no mesh isn't shown. DAE and DXF aren't supported |
-| Fonts (TTF, OTF, TTC) | Sample text in sizes from 12 to 48, the letters and digits the font has (for icon and symbol fonts, their characters), name, style, version, author. The font file stays free: you can rename or delete it without leaving the preview |
+| Fonts (TTF, OTF, TTC) | Sample text in sizes from 12 to 48, the letters and digits the font has (for icon and symbol fonts, their characters), name, style, version, author. Type your own text in the field at the top to replace the sample. Several selected fonts, or a folder of fonts, show as a list: your text in each font, with a slider for the size; a TTC collection shows each of its faces. A character the font lacks is a box. The text and size are remembered. The font file stays free: you can rename or delete it without leaving the preview |
 | Spreadsheets (CSV, TSV, XLSX, XLSM, ODS) | A grid: sheets as tabs, columns as letters, rows as numbers, dates and percentages as in a spreadsheet app; long text wraps to the column width. The first 1000 rows and 100 columns are shown. The `</>` button shows CSV and TSV as text |
 | Text | The encoding is detected automatically, including 1251 and 866. A large file is shown from the start, with “… showing the start of the file, 12 MB in total” at the bottom. Subtitles, playlists, `.nfo`, contacts and calendars are shown as text too |
 | Code | Syntax highlighting: common languages, bat and cmd, sh, shaders, YAML, Unity and Godot assets. Patches `.diff` and `.patch`: added lines on green, removed lines on red |
@@ -1098,6 +1106,7 @@ After operations and dialogs, the keyboard stays where it was: after deleting, t
 | `Ctrl+2` | To the files |
 | `Ctrl+3` | To the Preview pane: text, code, document, page, player button; press again for the other half of a pair |
 | `Esc` *in the Preview pane* | Return the keyboard to the files |
+| `Ctrl+G` *in bytes* | Go to an offset |
 | `Ctrl+Shift+E` | Show the current folder in the tree and move to it |
 | `Ctrl+Q` | Show / hide the Preview pane |
 | `Ctrl+B` | Show / hide the Folders pane; the button to the left of “←” does the same |

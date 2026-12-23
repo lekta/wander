@@ -60,6 +60,9 @@ public static partial class Strings {
     /// <summary>Вернуть клавиатуру к файлам</summary>
     public static string HotkeyPreviewEscape => Get(nameof(HotkeyPreviewEscape));
 
+    /// <summary>Байты в панели просмотра: перейти к смещению</summary>
+    public static string HotkeyHexGoTo => Get(nameof(HotkeyHexGoTo));
+
     /// <summary>В текущую панель папок, на открытую папку. Повторное нажатие — в другую панель (закладки ↔ компьютер)</summary>
     public static string HotkeyToTree => Get(nameof(HotkeyToTree));
 

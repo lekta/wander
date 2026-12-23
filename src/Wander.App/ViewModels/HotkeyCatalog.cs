@@ -51,6 +51,7 @@ public static class HotkeyCatalog {
             new HotkeyRow("Ctrl + 2", Strings.HotkeyToList),
             new HotkeyRow("Ctrl + 3", Strings.HotkeyToPreview),
             new HotkeyRow(Strings.HotkeyGesturePreviewEscape, Strings.HotkeyPreviewEscape),
+            new HotkeyRow("Ctrl + G", Strings.HotkeyHexGoTo),
             new HotkeyRow("Ctrl + Shift + E", Strings.HotkeyRevealInTree),
             new HotkeyRow("Ctrl + Q", Strings.HotkeyTogglePreview),
             new HotkeyRow("Ctrl + B", Strings.HotkeyToggleFolders),

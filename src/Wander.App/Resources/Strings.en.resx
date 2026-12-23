@@ -196,6 +196,26 @@
     <value>1 file – {0}</value>
     <comment>Folder head, one file: {0} size</comment>
   </data>
+  <data name="PreviewFontsHeadline" xml:space="preserve">
+    <value>{0:N0} fonts – {1}</value>
+    <comment>Head of a folder of fonts in the preview: {0} fonts, {1} size</comment>
+  </data>
+  <data name="PreviewFontsOthers" xml:space="preserve">
+    <value>and {0:N0} other files</value>
+    <comment>Fonts list in the preview: files that are not fonts are selected too; {0} their count</comment>
+  </data>
+  <data name="PreviewFontsMore" xml:space="preserve">
+    <value>{0:N0} more…</value>
+    <comment>Fonts list in the preview: files past the ceiling, not shown; {0} their count</comment>
+  </data>
+  <data name="PreviewFontSampleHint" xml:space="preserve">
+    <value>Your text</value>
+    <comment>Empty sample text field of fonts in the preview</comment>
+  </data>
+  <data name="PreviewFontSizeHint" xml:space="preserve">
+    <value>Size: {0:N0}</value>
+    <comment>Tooltip of the fonts list size slider; {0} the size</comment>
+  </data>
   <data name="PreviewInsideMore" xml:space="preserve">
     <value>The {0:N0} best rated of {1:N0} shown</value>
     <comment>Tooltip of the "…" tile: not all of the folder fits</comment>
@@ -221,6 +241,27 @@
   </data>
   <data name="PreviewTableSourceHint" xml:space="preserve">
     <value>Show the file's text instead of the table, and back</value>
+  </data>
+  <data name="PreviewHexToggle" xml:space="preserve">
+    <value>0x</value>
+  </data>
+  <data name="PreviewHexToggleHint" xml:space="preserve">
+    <value>Show the file's bytes in hex, and back</value>
+  </data>
+  <data name="PreviewHexCopyHex" xml:space="preserve">
+    <value>Copy the bytes as hex (Ctrl+C)</value>
+  </data>
+  <data name="PreviewHexCopyText" xml:space="preserve">
+    <value>Copy as text</value>
+  </data>
+  <data name="PreviewHexGoTo" xml:space="preserve">
+    <value>Go to an offset, in hex (Ctrl+G)</value>
+  </data>
+  <data name="PreviewHexSelected" xml:space="preserve">
+    <value>{0} B selected</value>
+  </data>
+  <data name="PreviewHexNoOffset" xml:space="preserve">
+    <value>no such offset</value>
   </data>
   <data name="PreviewTableRowsOf" xml:space="preserve">
     <value>Rows shown: {0:N0} of {1:N0}</value>
@@ -1913,6 +1954,9 @@
   </data>
   <data name="HotkeyPreviewEscape" xml:space="preserve">
     <value>Return the keyboard to the files</value>
+  </data>
+  <data name="HotkeyHexGoTo" xml:space="preserve">
+    <value>Bytes in the preview: go to an offset</value>
   </data>
   <data name="HotkeyToTree" xml:space="preserve">
     <value>To the current folder tree, at the open folder. Press again for the other tree (Bookmarks ↔ Computer)</value>

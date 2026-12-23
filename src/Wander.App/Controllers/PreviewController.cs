@@ -294,6 +294,11 @@ public sealed class PreviewController : ObservableObject {
     private bool _isTableText;
     private bool _showTableSource;
     private string? _codeText;
+    private HexFile? _hexFile;
+    private bool _canShowHex;
+    private bool _hexOffered;
+    private bool? _hexChoice;
+    private string? _hexChoiceFor;
     private string? _codeExtension;
     private Uri? _webUri;
     private string? _webHtml;
@@ -325,6 +330,16 @@ public sealed class PreviewController : ObservableObject {
     // The model on screen, for the view it is turned to (RememberModelView).
     private string? _modelPath;
     private FontFace? _font;
+    private IReadOnlyList<FontSample> _fontSamples = Array.Empty<FontSample>();
+    private string _fontSampleText = "";
+    private double _fontSampleSize = FontStack.DefaultSize;
+    // The selected fonts (SetFonts); a folder's go through FolderInside.
+    private FontStack? _fontStack;
+    private IReadOnlyList<FontRow> _fontRows = Array.Empty<FontRow>();
+    // The files the rows are of (path, time, size), to keep them when the same fonts come again.
+    private IReadOnlyList<string> _fontRowsOf = Array.Empty<string>();
+    private string _fontsMore = "";
+    private string _fontsOthers = "";
     private IReadOnlyList<MediaRow> _mediaRows = Array.Empty<MediaRow>();
     private string _mediaSubtitles = "";
     private string _summary = "";
@@ -607,6 +622,7 @@ public sealed class PreviewController : ObservableObject {
                 Raise(nameof(IsPlaceholderVisible));
                 Raise(nameof(PlaceholderText));
                 Raise(nameof(ShowsHelperSwitches));
+                Raise(nameof(ShowHex));
             }
         }
     }
@@ -797,6 +813,35 @@ public sealed class PreviewController : ObservableObject {
     public string? CodeText {
         get => _codeText;
         private set => SetField(ref _codeText, value);
+    }
+
+    /// <summary>The file shown as bytes (<see cref="PreviewKind.Hex"/>), its first page read.</summary>
+    public HexFile? HexFile {
+        get => _hexFile;
+        private set => SetField(ref _hexFile, value);
+    }
+
+    /// <summary>The file on screen has the <c>0x</c> switch (<see cref="HexPolicy.Offers"/>).</summary>
+    public bool CanShowHex {
+        get => _canShowHex;
+        private set => SetField(ref _canShowHex, value);
+    }
+
+    /// <summary>
+    /// The file is shown as its bytes. Set by the <c>0x</c> switch for this
+    /// file alone, not as a mode (decision 2026-12-15): a mode would turn
+    /// every text after it into bytes, and a binary file goes to bytes by
+    /// itself. Another file, and the choice is forgotten.
+    /// </summary>
+    public bool ShowHex {
+        get => _kind == PreviewKind.Hex;
+        set {
+            if (value != (_kind == PreviewKind.Hex) && _canShowHex) {
+                _hexChoice = value;
+                _hexChoiceFor = _primary?.FullPath;
+                SchedulePreviewUpdate();
+            }
+        }
     }
 
     public string? CodeExtension {
@@ -1007,7 +1052,115 @@ public sealed class PreviewController : ObservableObject {
     /// <summary>The font on screen (<see cref="PreviewKind.Font"/>); null for anything else.</summary>
     public FontFace? Font {
         get => _font;
-        private set => SetField(ref _font, value);
+        private set {
+            if (SetField(ref _font, value)) {
+                FontSamples = value is null ? Array.Empty<FontSample>() : FontCard.Samples(value, _fontSampleText);
+            }
+        }
+    }
+
+    /// <summary>The card's sample lines: the pangram or the user's text at each size, then the alphabet (<see cref="FontCard.Samples"/>).</summary>
+    public IReadOnlyList<FontSample> FontSamples {
+        get => _fontSamples;
+        private set => SetField(ref _fontSamples, value);
+    }
+
+    /// <summary>
+    /// The text the fonts are set in - the card's and the list's; empty for
+    /// a pangram. One for every font and both panes, kept between runs
+    /// (<c>SessionState.FontSampleText</c>): the window hands it over.
+    /// </summary>
+    public string FontSampleText {
+        get => _fontSampleText;
+        set {
+            if (!SetField(ref _fontSampleText, value ?? "")) {
+                return;
+            }
+            if (_font is { } face) {
+                FontSamples = FontCard.Samples(face, _fontSampleText);
+            }
+            foreach (var row in _fontRows) {
+                if (row.Face is { } read) {
+                    row.Runs = FontCard.Line(read, _fontSampleText);
+                }
+            }
+        }
+    }
+
+    /// <summary>The list's text size (<see cref="FontStack.MinSize"/> to <see cref="FontStack.MaxSize"/>), kept as the text is.</summary>
+    public double FontSampleSize {
+        get => _fontSampleSize;
+        set {
+            if (SetField(ref _fontSampleSize, Math.Round(Math.Clamp(value, FontStack.MinSize, FontStack.MaxSize)))) {
+                Raise(nameof(FontSampleSizeHint));
+                Raise(nameof(FontLineHeight));
+                Raise(nameof(FontRowMaxHeight));
+            }
+        }
+    }
+
+    /// <summary>A line of a row's text: fixed, so that two of them are a height the row is cut at.</summary>
+    public double FontLineHeight => Math.Ceiling(_fontSampleSize * 1.3);
+
+    /// <summary>A row's text wraps to two lines at most (decision 2026-12-15, view D).</summary>
+    public double FontRowMaxHeight => FontLineHeight * 2;
+
+    public string FontSampleSizeHint => string.Format(CultureInfo.CurrentCulture, Strings.PreviewFontSizeHint, _fontSampleSize);
+
+    /// <summary>The list of fonts (<see cref="PreviewKind.Fonts"/>): a row a face, in listing order.</summary>
+    public IReadOnlyList<FontRow> FontRows {
+        get => _fontRows;
+        private set => SetField(ref _fontRows, value);
+    }
+
+    /// <summary>"12 more..." under the list past <see cref="FontStack.MaxFonts"/>; empty otherwise.</summary>
+    public string FontsMore {
+        get => _fontsMore;
+        private set {
+            if (SetField(ref _fontsMore, value)) {
+                Raise(nameof(HasFontsMore));
+            }
+        }
+    }
+
+    public bool HasFontsMore => _fontsMore.Length > 0;
+
+    /// <summary>"and 3 other files" over the list, when the selection holds more than fonts; empty otherwise.</summary>
+    public string FontsOthers {
+        get => _fontsOthers;
+        private set {
+            if (SetField(ref _fontsOthers, value)) {
+                Raise(nameof(HasFontsOthers));
+            }
+        }
+    }
+
+    public bool HasFontsOthers => _fontsOthers.Length > 0;
+
+    /// <summary>
+    /// Two fonts or more selected (<see cref="FontStack"/>): the pane lists
+    /// them, one text in each, instead of one font's card; null otherwise.
+    /// The same fonts again - a selection event that changed nothing - keep
+    /// what is shown.
+    /// </summary>
+    public void SetFonts(FontStack? fonts) {
+        if (fonts is null && _fontStack is null) {
+            return;
+        }
+        if (fonts is not null && _fontStack is { } shown && shown.Others == fonts.Others
+            && shown.Fonts.Select(e => e.FullPath).SequenceEqual(fonts.Fonts.Select(e => e.FullPath), StringComparer.OrdinalIgnoreCase)) {
+            return;
+        }
+
+        _fontStack = fonts;
+        SchedulePreviewUpdate();
+    }
+
+    /// <summary>A row of the list clicked: in a folder's list, into the folder with its file under the caret; in a selection, nothing.</summary>
+    public void ChooseFontRow(FontRow row) {
+        if (_insideShown) {
+            RevealRequested?.Invoke(this, row.FullPath);
+        }
     }
 
     /// <summary>How the model opens turned: as it was last left (<see cref="IModelViews"/>), or the default view.</summary>
@@ -2132,10 +2285,24 @@ public sealed class PreviewController : ObservableObject {
         // asked again when it is loaded (LoadSvgAsync).
         IsSvg = _primary is { Kind: EntryKind.File } file && PreviewRouter.Route(file.FullPath) is PreviewRoute.Svg;
         IsTableText = _primary is { Kind: EntryKind.File } table && SheetReader.IsText(table.FullPath);
+        CanShowHex = _primary is { Kind: EntryKind.File } bytes && HexPolicy.Offers(PreviewRouter.Route(bytes.FullPath));
+        if (_hexChoiceFor != loadingFor) {
+            _hexChoice = null;
+            _hexChoiceFor = null;
+        }
 
         if (!_isVisible) {
             Kind = PreviewKind.None;
             IsLoading = false;
+            return;
+        }
+
+        // Several fonts selected: the list, whatever the caret is on.
+        if (_fontStack is { } stack) {
+            ResetInside();
+            IsLoading = false;
+            await ShowFontsAsync(stack.Fonts, stack.Others, ct);
+
             return;
         }
 
@@ -2200,6 +2367,13 @@ public sealed class PreviewController : ObservableObject {
                 if (inside.Kind == FolderInsideKind.Tiles) {
                     IsLoading = false;
                     await ShowInsideTilesAsync(folder, inside, ct);
+                    return;
+                }
+                if (inside.Kind == FolderInsideKind.Fonts) {
+                    IsLoading = false;
+                    StackInsideSounds(null);
+                    ShowInsideHead(folder, inside);
+                    await ShowFontsAsync(inside.Files, 0, ct);
                     return;
                 }
                 ShowInsideHead(folder, inside);
@@ -2368,6 +2542,8 @@ public sealed class PreviewController : ObservableObject {
                 if (_kind is not (PreviewKind.Web or PreviewKind.Text)) {
                     IsTableText = false;
                 }
+                CanShowHex = _hexOffered;
+                Raise(nameof(ShowHex));
                 _pictureOf = _kind == PreviewKind.Image ? loadingFor : null;
                 _settledFor = loadingFor;
                 Raise(nameof(PictureName));
@@ -2525,6 +2701,20 @@ public sealed class PreviewController : ObservableObject {
             // Named by nothing: text is shown as text, whatever the file is called.
             if (route == PreviewRoute.Unsupported && real is null && await Task.Run(() => LooksLikeTextAsync(path, ct), ct)) {
                 route = PreviewRoute.Text;
+            }
+        }
+
+        // Bytes (HexPolicy): nothing else shows the file, its text is not
+        // text, or the 0x switch asks for them. Text and code are asked by
+        // their first bytes before they are read; a file that will not open
+        // goes on to the loaders, which say why.
+        if (HexPolicy.Offers(route)) {
+            _hexOffered = true;
+            bool? choice = _hexChoiceFor == _primary?.FullPath ? _hexChoice : null;
+            bool looksLikeText = route != PreviewRoute.Unsupported
+                && (choice is not null || await Task.Run(() => LooksLikeTextAsync(path, ct), ct));
+            if (HexPolicy.Shows(route, looksLikeText, choice) && await LoadHexAsync(path, ct)) {
+                return;
             }
         }
 
@@ -3083,6 +3273,35 @@ public sealed class PreviewController : ObservableObject {
         }
     }
 
+
+    /// <summary>
+    /// The file as bytes: its length and first page read on the pool, so
+    /// the view has its first rows when it shows (pillar 4). False when the
+    /// file would not open - the loaders after it say why.
+    /// </summary>
+    private async Task<bool> LoadHexAsync(string path, CancellationToken ct) {
+        var file = await Task.Run(() => {
+            try {
+                using var stream = SharedRead.Open(path);
+                long length = stream.Length;
+                var head = new byte[(int)Math.Min(length, HexWindow.PageSize)];
+                stream.ReadExactly(head);
+
+                return new HexFile(path, length, head);
+            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                return null;
+            }
+        }, ct);
+        ct.ThrowIfCancellationRequested();
+        if (file is null) {
+            return false;
+        }
+
+        HexFile = file;
+        Kind = PreviewKind.Hex;
+
+        return true;
+    }
 
     private static async Task<bool> LooksLikeTextAsync(string path, CancellationToken ct) {
         try {
@@ -3876,21 +4095,7 @@ public sealed class PreviewController : ObservableObject {
     /// is a new copy, the held one waits for the sweep.
     /// </summary>
     private async Task LoadFontAsync(string path, CancellationToken ct) {
-        string? copy = await Task.Run(() => {
-            try {
-                var info = new FileInfo(path);
-                string folder = TempFiles.FolderFor($"{path}|{info.LastWriteTimeUtc.Ticks}|{info.Length}");
-                string target = Path.Combine(folder, info.Name);
-                if (!File.Exists(target)) {
-                    Directory.CreateDirectory(folder);
-                    File.Copy(path, target);
-                }
-
-                return target;
-            } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                return null;
-            }
-        }, ct);
+        string? copy = await Task.Run(() => FontCopy(path), ct);
         if (ct.IsCancellationRequested) {
             return;
         }
@@ -3910,6 +4115,88 @@ public sealed class PreviewController : ObservableObject {
 
         Font = face;
         Kind = PreviewKind.Font;
+    }
+
+    /// <summary>
+    /// The copy of a font file WPF reads instead of it, alone in its scratch
+    /// folder (<see cref="LoadFontAsync"/>); null when it cannot be made.
+    /// Pool thread.
+    /// </summary>
+    private static string? FontCopy(string path) {
+        try {
+            var info = new FileInfo(path);
+            string folder = TempFiles.FolderFor($"{path}|{info.LastWriteTimeUtc.Ticks}|{info.Length}");
+            string target = Path.Combine(folder, info.Name);
+            if (!File.Exists(target)) {
+                // Under another name first: a copy a cancelled reading left
+                // half written must not pass for the font.
+                Directory.CreateDirectory(folder);
+                string part = target + "." + Guid.NewGuid().ToString("N") + ".part";
+                File.Copy(path, part);
+                try {
+                    File.Move(part, target);
+                } catch (IOException) when (File.Exists(target)) {
+                    // Another reading got there first: its copy is whole.
+                    File.Delete(part);
+                }
+            }
+
+            return target;
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Several fonts as a list (<see cref="PreviewKind.Fonts"/>): a row a
+    /// face - a collection's faces each - up to <see cref="FontStack.MaxFonts"/>,
+    /// rows at once under the files' names, then each face read on the pool
+    /// in turn (copy, as <see cref="LoadFontAsync"/>) and its row filled.
+    /// A newer selection cancels the reading. The same files again keep the
+    /// rows; a face WPF does not read is tried again then - it costs a look
+    /// at a copy already made.
+    /// </summary>
+    private async Task ShowFontsAsync(IReadOnlyList<FileSystemEntry> files, int others, CancellationToken ct) {
+        FontsOthers = others > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.PreviewFontsOthers, others) : "";
+        Kind = PreviewKind.Fonts;
+        var paths = files.Select(f => f.FullPath).ToList();
+        // A font replaced in place is a new face: the time and the size are in the key.
+        var keys = files.Select(f => $"{f.FullPath}|{f.ModifiedUtc.Ticks}|{f.Size}").ToList();
+        var rows = _fontRows;
+        if (!keys.SequenceEqual(_fontRowsOf, StringComparer.OrdinalIgnoreCase)) {
+            FontRows = Array.Empty<FontRow>();
+            FontsMore = "";
+            _fontRowsOf = Array.Empty<string>();
+            IReadOnlyList<(int File, int Face)> faces;
+            int rest;
+            try {
+                (faces, rest) = await Task.Run(() => FontStack.Faces(paths.Count, i => FontCard.CollectionSize(paths[i])), ct);
+            } catch (OperationCanceledException) {
+                return;
+            }
+            if (ct.IsCancellationRequested) {
+                return;
+            }
+
+            rows = faces.Select(f => new FontRow(paths[f.File], files[f.File].Name, f.Face)).ToList();
+            FontRows = rows;
+            _fontRowsOf = keys;
+            FontsMore = rest > 0 ? string.Format(CultureInfo.CurrentCulture, Strings.PreviewFontsMore, rest) : "";
+        }
+        // The same files again read only what a cancelled reading left.
+        foreach (var row in rows.Where(r => r.Face is null).ToList()) {
+            FontFace? face;
+            try {
+                face = await Task.Run(() => FontCopy(row.FullPath) is { } copy ? FontCard.Read(copy, row.FaceIndex) : null, ct);
+            } catch (OperationCanceledException) {
+                return;
+            }
+            if (ct.IsCancellationRequested) {
+                return;
+            }
+            row.Face = face;
+            row.Runs = face is null ? Array.Empty<FontRun>() : FontCard.Line(face, _fontSampleText);
+        }
     }
 
     /// <summary>The whole file, or null when it is bigger than <paramref name="limit"/> or cannot be read.</summary>
@@ -4061,6 +4348,8 @@ public sealed class PreviewController : ObservableObject {
         }
         CodeText = null;
         CodeExtension = null;
+        HexFile = null;
+        _hexOffered = false;
         WebUri = null;
         WebHtml = null;
         GifUri = null;
@@ -4565,7 +4854,8 @@ public sealed class PreviewController : ObservableObject {
         long size = inside.Files.Sum(f => f.Size ?? 0);
         InsideHeadline = inside.Files.Count == 1
             ? string.Format(Strings.PreviewInsideHeadlineOne, SizeFormatter.Format(size))
-            : string.Format(Strings.PreviewInsideHeadline, inside.Files.Count, SizeFormatter.Format(size));
+            : string.Format(inside.Kind == FolderInsideKind.Fonts ? Strings.PreviewFontsHeadline : Strings.PreviewInsideHeadline,
+                inside.Files.Count, SizeFormatter.Format(size));
         InsideDate = _primary is { } shown ? TimeFormat.FromUtc(shown.ModifiedUtc) : "";
         IsInsideShown = true;
     }

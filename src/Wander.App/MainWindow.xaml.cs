@@ -735,6 +735,14 @@ public partial class MainWindow : Window {
             return;
         }
 
+        // The fonts' sample field types text: the window's keys - F2, the
+        // pin key, the arrows' chords - are not for it. Esc goes on: out of
+        // the field to the list, below. What the field leaves unhandled stops
+        // in it (PreviewPane.FontSample_KeyDown).
+        if (e.Key != Key.Escape && (Preview.IsFontSampleFocused || _previewSecond?.IsFontSampleFocused == true)) {
+            return;
+        }
+
         // Ctrl+C with the keyboard in the preview pane and no text selected
         // there, a picture on show: the picture, pixels and file (decision
         // 2026-12-10). Anything else in the pane copies the list's target.

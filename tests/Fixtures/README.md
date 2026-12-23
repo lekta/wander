@@ -51,6 +51,10 @@ download and use» без формальной лицензии и без сло
 | `Новый документ.docx` | Word 2007+, экспорт Google Docs, с картинкой (`word/media/image1.png`); `docProps` нет вовсе, то есть и автора нет | да, `ZipDocumentExtractor` на реальной разметке |
 | `Новый документ.epub` | EPUB 3, экспорт Google Docs (`GoogleDoc/Untitled.xhtml` + картинка) | да |
 | `Новый документ.rtf` | RTF 1, ANSI cp1252, 200 КБ (картинка внутри) | да, панель RTF на реальной разметке |
+| `Inconsolata.ttf` | TrueType, латиница без кириллицы, 22 КБ (Raph Levien, 2006) | да, профиль `media` — папка `fonts`: квадраты вместо кириллицы |
+| `JetBrainsMono-Regular.ttf` | TrueType, с кириллицей (JetBrains Mono, 2020) | да, папка `fonts` |
+| `Inter-Regular.otf` | OpenType CFF, с кириллицей (Inter, 2020) | да, папка `fonts` |
+| `OFL.txt` | текст SIL Open Font License 1.1 — лицензия трёх шрифтов выше | да, папка `fonts`: шрифты + лицензия — всё ещё папка шрифтов |
 | `Новый документ.pdf` | PDF 1.4, 2 страницы, `Skia/PDF … Google Docs Renderer`, 7 изображений | да — первая страница в миниатюре, WebView2, `IFilter` при установленной читалке |
 
 ## Лицензии
@@ -62,6 +66,13 @@ download and use» без формальной лицензии и без сло
 `Документ из openoffice.doc`, `Новый документ.docx` / `.epub` / `.rtf` /
 `.pdf` (экспорт собственного текста из Google Docs — в метаданных ни
 имени, ни аккаунта).
+
+**Не своё — шрифты под SIL OFL 1.1** (2026-12-15): `Inconsolata.ttf`,
+`JetBrainsMono-Regular.ttf`, `Inter-Regular.otf` — из поставки Rider
+(`jbr\lib\fonts`), лицензия и правообладатель — в таблице `name` каждого
+файла; текст лицензии — `OFL.txt` рядом. OFL разрешает раздавать шрифт с
+программой, не продавая его отдельно. `.ttc` нет: свободной коллекции на
+машине не нашлось, системные не кладём.
 
 **Скачанное убрано** (2026-09-02): `voice-sample-96kbps.m4a` (в атоме
 `cprt` прямым текстом `© 2026 Sample-Files.com. All rights reserved.` — не

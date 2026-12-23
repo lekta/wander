@@ -179,6 +179,11 @@
     <SolidColorBrush x:Key="DiffHunkLine" Color="#DDF4FF"/>
     <SolidColorBrush x:Key="DiffHeaderLine" Color="#EEEEEE"/>
 
+    <!-- The bytes of the hex view (HexView): zeros dimmed well below the rest
+         (decision 2026-12-15), printable ASCII in the accent. -->
+    <SolidColorBrush x:Key="HexZero" Color="#C8C8C8"/>
+    <SolidColorBrush x:Key="HexPrintable" Color="#0067C0"/>
+
 
     <!-- ===== Rows ====================================================== -->
     <!--

@@ -15,6 +15,9 @@ public enum FolderInsideKind {
 
     /// <summary>Pictures, clips or models only: their thumbnails as tiles.</summary>
     Tiles,
+
+    /// <summary>Two fonts or more, and texts at most (a licence, a readme): one text in each font (<see cref="FontStack"/>).</summary>
+    Fonts,
 }
 
 
@@ -38,6 +41,9 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
 
     /// <summary>A folder of more sounds than this gets the census, not a stack.</summary>
     public const int MaxSounds = 100;
+
+    /// <summary>What a font family ships beside its faces - licences, readmes; they do not keep the folder from being one of fonts.</summary>
+    private static readonly HashSet<string> _fontCompanions = new(StringComparer.OrdinalIgnoreCase) { ".txt", ".md", ".pdf", ".html", ".htm" };
 
 
     /// <summary>
@@ -80,6 +86,10 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
             return files.Count <= MaxSounds ? new FolderInside(FolderInsideKind.Sounds, files) : None;
         }
 
+        if (Fonts(files) is { } fonts) {
+            return fonts;
+        }
+
         var group = TileGroup(files[0]);
 
         return group is not null && files.All(f => TileGroup(f) == group)
@@ -104,6 +114,25 @@ public sealed record FolderInside(FolderInsideKind Kind, IReadOnlyList<FileSyste
             .ToArray();
     }
 
+
+    /// <summary>
+    /// Fonts and texts at most (decision 6 of the fonts' spec): two fonts or
+    /// more - the fonts, texts left out; one - that font; more than
+    /// <see cref="FontStack.MaxFonts"/> - the census, as a library of sounds.
+    /// Null when the folder is not of fonts.
+    /// </summary>
+    private static FolderInside? Fonts(List<FileSystemEntry> files) {
+        var fonts = files.Where(FontStack.IsFont).ToList();
+        if (fonts.Count == 0 || fonts.Count + files.Count(f => _fontCompanions.Contains(Path.GetExtension(f.Name))) != files.Count) {
+            return null;
+        }
+
+        return fonts.Count switch {
+            1 => new FolderInside(FolderInsideKind.Single, fonts),
+            > FontStack.MaxFonts => None,
+            _ => new FolderInside(FolderInsideKind.Fonts, fonts),
+        };
+    }
 
     /// <summary>Which kind of tile a file makes: pictures, clips and models do not mix; null for none.</summary>
     private static PreviewRoute? TileGroup(FileSystemEntry file) {

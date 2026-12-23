@@ -1343,6 +1343,62 @@
                              HorizontalScrollBarVisibility="Auto"
                              Padding="6"/>
 
+                    <!--
+                        Bytes (docs/prototypes/hex/): the view, the numbers at
+                        the selection's start, and a strip with the offset,
+                        the copies and the way to an offset. On the pane's
+                        own surface, as text is - a page, not a picture.
+                    -->
+                    <Grid Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Hex}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <controls:HexView x:Name="HexBytes"
+                                          Source="{Binding HexFile}"
+                                          SelectionChanged="Hex_SelectionChanged"
+                                          GoToRequested="Hex_GoToRequested"/>
+                        <Border Grid.Row="1" Height="22"
+                                BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Separator}"
+                                Background="{DynamicResource PaneBackground}">
+                            <TextBlock x:Name="HexNumbersLine" Margin="8,0"
+                                       FontFamily="Consolas" FontSize="11"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                        <Border Grid.Row="2" Height="28"
+                                BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Separator}"
+                                Background="{DynamicResource PaneBackground}">
+                            <DockPanel Margin="8,0,4,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="HexCopyHexButton" Style="{StaticResource GlyphButton}" Width="26" Height="24"
+                                            ToolTip="{x:Static res:Strings.PreviewHexCopyHex}" Click="HexCopyHex_Click">
+                                        <Path Width="16" Height="16" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M6,5 L13,5 Q14,5 14,6 L14,13 Q14,14 13,14 L6,14 Q5,14 5,13 L5,6 Q5,5 6,5 Z M3,11 L3,3 Q3,2 4,2 L11,2 M7.5,8.5 L7.5,11.5 M9.5,8.5 L9.5,11.5 M7,10 L10,10"/>
+                                    </Button>
+                                    <Button x:Name="HexCopyTextButton" Style="{StaticResource GlyphButton}" Width="26" Height="24"
+                                            ToolTip="{x:Static res:Strings.PreviewHexCopyText}" Click="HexCopyText_Click">
+                                        <Path Width="16" Height="16" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                              Data="M6,5 L13,5 Q14,5 14,6 L14,13 Q14,14 13,14 L6,14 Q5,14 5,13 L5,6 Q5,5 6,5 Z M3,11 L3,3 Q3,2 4,2 L11,2 M7.5,8 L11.5,8 M9.5,8 L9.5,12"/>
+                                    </Button>
+                                    <Path Width="16" Height="16" Margin="6,0,4,0" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Stroke="{DynamicResource TextMuted}" Data="M3,8 L12,8 M9,5 L12,8 L9,11"
+                                          ToolTip="{x:Static res:Strings.PreviewHexGoTo}"/>
+                                    <TextBox x:Name="HexGoTo" Width="76" Height="20" Padding="2,0"
+                                             FontFamily="Consolas" FontSize="11" VerticalContentAlignment="Center"
+                                             ToolTip="{x:Static res:Strings.PreviewHexGoTo}"
+                                             KeyDown="HexGoTo_KeyDown"/>
+                                </StackPanel>
+                                <TextBlock x:Name="HexStatus"
+                                           FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+
                     <!-- Code with syntax highlighting -->
                     <hl:ThemedTextEditor x:Name="CodeEditor"
                                    Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Code}"
@@ -1643,6 +1699,12 @@
                     <ScrollViewer Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Font}"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,10,12,10">
                         <StackPanel>
+                            <!-- The same field as the list's: one text for every font (fonts' spec, fork 1). -->
+                            <controls:FilterBox x:Name="FontSampleBox"
+                                                Text="{Binding FontSampleText, UpdateSourceTrigger=PropertyChanged}"
+                                                Prompt="{x:Static res:Strings.PreviewFontSampleHint}"
+                                                ClearsOnEscape="False" KeyDown="FontSample_KeyDown"
+                                                Margin="0,0,0,10"/>
                             <TextBlock Text="{Binding Font.Title}"
                                        Style="{StaticResource PaneText}"
                                        FontSize="14" FontWeight="SemiBold"
@@ -1664,14 +1726,15 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <ItemsControl ItemsSource="{Binding Font.Samples}" Focusable="False" Margin="0,14,0,0"
+                            <ItemsControl ItemsSource="{Binding FontSamples}" Focusable="False" Margin="0,14,0,0"
                                           TextElement.FontFamily="{Binding Font.Family}"
                                           TextElement.FontStyle="{Binding Font.Style}"
                                           TextElement.FontWeight="{Binding Font.Weight}"
                                           TextElement.FontStretch="{Binding Font.Stretch}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Text}" FontSize="{Binding Size}"
+                                        <TextBlock controls:FontRunsText.Runs="{Binding Runs}" FontSize="{Binding Size}"
+                                                   controls:FontRunsText.MissingBrush="{Binding DataContext.ContentPalette.Dim, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                    Style="{StaticResource PaneText}"
                                                    TextWrapping="Wrap" Margin="0,0,0,6"/>
                                     </DataTemplate>
@@ -1679,6 +1742,91 @@
                             </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
+
+                    <!--
+                        Several fonts - selected, or a folder of them
+                        (FontStack): one text in each face, a row a face.
+                        The field and the size on top, for every font and
+                        kept between runs; a row - the text on the left,
+                        wrapped to two lines, the face's name dimmed at the
+                        top right (decision 2026-12-15, view D), the file's
+                        name under the mouse. A character the face lacks is
+                        a dimmed box (FontRunsText). Virtualized: a hundred
+                        faces draw only the screenful.
+                    -->
+                    <DockPanel Visibility="{Binding Kind, Converter={StaticResource EnumToVisibility}, ConverterParameter=Fonts}">
+                        <DockPanel DockPanel.Dock="Top" Margin="12,10,12,4">
+                            <Slider DockPanel.Dock="Right" Width="80" Margin="10,0,0,0" VerticalAlignment="Center"
+                                    Focusable="False"
+                                    Minimum="10" Maximum="96" SmallChange="1" LargeChange="8"
+                                    Value="{Binding FontSampleSize}"
+                                    ToolTip="{Binding FontSampleSizeHint}"
+                                    AutomationProperties.Name="{Binding FontSampleSizeHint}"/>
+                            <controls:FilterBox x:Name="FontsSampleBox"
+                                                Text="{Binding FontSampleText, UpdateSourceTrigger=PropertyChanged}"
+                                                Prompt="{x:Static res:Strings.PreviewFontSampleHint}"
+                                                ClearsOnEscape="False" KeyDown="FontSample_KeyDown"/>
+                        </DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding FontsOthers}"
+                                   Style="{StaticResource PaneDim}" Margin="12,0,12,4"
+                                   Visibility="{Binding HasFontsOthers, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding FontsMore}"
+                                   Style="{StaticResource PaneDim}" Margin="12,4,12,8"
+                                   Visibility="{Binding HasFontsMore, Converter={StaticResource BoolToVisibility}}"/>
+                        <ItemsControl ItemsSource="{Binding FontRows}"
+                                      Margin="12,6,12,0" Focusable="False"
+                                      VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.ScrollUnit="Pixel"
+                                      ScrollViewer.CanContentScroll="True">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer CanContentScroll="True" Focusable="False"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" ToolTip="{Binding FileName}"
+                                            MouseLeftButtonUp="FontRow_MouseLeftButtonUp">
+                                        <StackPanel>
+                                        <Grid Margin="0,6,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       controls:FontRunsText.Runs="{Binding Runs}"
+                                                       controls:FontRunsText.MissingBrush="{Binding DataContext.ContentPalette.Dim, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       FontFamily="{Binding Family}" FontStyle="{Binding Style}"
+                                                       FontWeight="{Binding Weight}" FontStretch="{Binding Stretch}"
+                                                       FontSize="{Binding DataContext.FontSampleSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       LineStackingStrategy="BlockLineHeight"
+                                                       LineHeight="{Binding DataContext.FontLineHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       MaxHeight="{Binding DataContext.FontRowMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       Style="{StaticResource PaneText}"
+                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                                       Style="{StaticResource PaneDim}" FontSize="11"
+                                                       MaxWidth="150" Margin="12,2,0,0" VerticalAlignment="Top"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
+                                        <!-- The hairline: the text's dim colour, faded, as between the sounds of a stack. -->
+                                        <Rectangle Height="1" Opacity="0.35"
+                                                   Fill="{Binding DataContext.ContentPalette.Dim, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
 
                     <!--
                         A program or a library (B7): its icon, what it calls
@@ -2160,6 +2308,13 @@
                                           ToolTip="{x:Static res:Strings.PreviewTableSourceHint}"
                                           IsChecked="{Binding ShowTableSource, Mode=TwoWay}"
                                           Visibility="{Binding IsTableText, Converter={StaticResource BoolToVisibility}}"
+                                          VerticalAlignment="Top" Margin="0,6,0,0" Padding="8,1" MinWidth="44"
+                                          FontSize="11" Focusable="False"/>
+                            <!-- Text, code, and a file without a viewer: its bytes, or back; for this file alone (HexPolicy). -->
+                            <ToggleButton Content="{x:Static res:Strings.PreviewHexToggle}"
+                                          ToolTip="{x:Static res:Strings.PreviewHexToggleHint}"
+                                          IsChecked="{Binding ShowHex, Mode=TwoWay}"
+                                          Visibility="{Binding CanShowHex, Converter={StaticResource BoolToVisibility}}"
                                           VerticalAlignment="Top" Margin="0,6,0,0" Padding="8,1" MinWidth="44"
                                           FontSize="11" Focusable="False"/>
                         </WrapPanel>
