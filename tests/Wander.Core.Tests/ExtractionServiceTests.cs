@@ -194,6 +194,41 @@ public class ExtractionServiceTests {
     }
 
     [Fact]
+    public async Task Extract_TwoOfOneName_FromDifferentFolders_KeepBoth() {
+        // What a search inside the archive selects: the engine would write
+        // the second over the first.
+        var (service, ns, fs, _, _) = Setup();
+        ns.AddFile(@"C:\packs\nested.zip\docs\readme.txt", "another");
+        ns.AddFile(@"C:\packs\nested.zip\old\readme.txt", "a third");
+
+        var results = await service.ExtractAsync(
+            new[] { InnerReadme, @"C:\packs\nested.zip\docs\readme.txt", @"C:\packs\nested.zip\old\readme.txt" },
+            Target, new FakeConflictResolver(), CancellationToken.None);
+
+        Assert.Equal(
+            new[] { BatchItemStatus.Ok, BatchItemStatus.Renamed, BatchItemStatus.Renamed }, results.Select(r => r.Status));
+        Assert.Equal("readme"u8.ToArray(), fs.Files[TargetReadme]);
+        Assert.Equal("another"u8.ToArray(), fs.Files[TargetRenamed]);
+        Assert.Equal("a third"u8.ToArray(), fs.Files[@"C:\out\readme (2).txt"]);
+    }
+
+    [Fact]
+    public async Task Extract_TwoOfOneName_OntoATakenOne_ReplaceIsForTheFirstOnly() {
+        var (service, ns, fs, bin, _) = Setup();
+        ns.AddFile(@"C:\packs\nested.zip\docs\readme.txt", "another");
+        fs.Files[TargetReadme] = "already here"u8.ToArray();
+
+        var results = await service.ExtractAsync(
+            new[] { InnerReadme, @"C:\packs\nested.zip\docs\readme.txt" },
+            Target, new FakeConflictResolver(ConflictResolution.Replace), CancellationToken.None);
+
+        Assert.Equal(new[] { BatchItemStatus.Replaced, BatchItemStatus.Renamed }, results.Select(r => r.Status));
+        Assert.Equal("readme"u8.ToArray(), fs.Files[TargetReadme]);
+        Assert.Equal("another"u8.ToArray(), fs.Files[TargetRenamed]);
+        Assert.Equal(new[] { "Recycle:" + TargetReadme }, bin.CallLog);
+    }
+
+    [Fact]
     public async Task Extract_Replace_RecyclesTheOldFile_AndUndoBringsItBack() {
         var (service, _, fs, bin, undo) = Setup();
         fs.Files[TargetReadme] = "already here"u8.ToArray();

@@ -119,7 +119,8 @@ public static class PlatformBootstrapper {
                 new PlainTextExtractor(searchFs),
             },
             searchCache,
-            logger));
+            logger,
+            Archives.Of));
 
         // Undo + recycle bin + ops are the single shared instances every
         // caller (VM, drop handlers, future scripting) must reach for.

@@ -223,16 +223,24 @@ public static class ContextMenuBuilder {
     /// read-only location.
     /// </summary>
     private static List<MenuEntry> BuildInsideArchive(ContextMenuTarget t) {
-        return new List<MenuEntry> {
+        var items = new List<MenuEntry> {
             // Open is single-item here for the same reason as everywhere
             // else: it opens the row under the cursor, not a selection.
             Cmd(MenuCommandId.Open, t.IsSingle, isDefault: true),
+        };
+        // Found by a search somewhere below in the archive: where, as in a folder.
+        if (t.IsSingle && t.IsSearchResult) {
+            items.Add(Cmd(MenuCommandId.GoToLocation));
+        }
+        items.AddRange(new[] {
             MenuEntry.Divider,
             Cmd(MenuCommandId.Copy),
             Cmd(MenuCommandId.ExtractHere),
             Cmd(MenuCommandId.Extract),
             Cmd(MenuCommandId.CopyPath),
-        };
+        });
+
+        return items;
     }
 
     /// <summary>

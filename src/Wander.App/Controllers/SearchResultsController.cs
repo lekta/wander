@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using Wander.App.Resources;
 using Wander.Core.FileSystem;
 using Wander.Core.Search;
+using Wander.Core.Shell;
 
 namespace Wander.App.Controllers;
 
@@ -215,11 +216,16 @@ public sealed class SearchResultsController {
     /// growing under a running search - and only what was found missing is
     /// taken out, whatever the list holds by the time the answer is back.
     /// </para>
+    ///
+    /// <para>
+    /// A row inside an archive stays: the filesystem has no such path, and
+    /// nothing in an archive is deleted or renamed.
+    /// </para>
     /// </summary>
     public async Task PruneMissingAsync() {
         var rows = _rows.ToArray();
         var gone = await Task.Run(() => rows
-            .Where(entry => !_fs.FileExists(entry.FullPath) && !_fs.DirectoryExists(entry.FullPath))
+            .Where(entry => !Archives.Inside(entry.FullPath) && !_fs.FileExists(entry.FullPath) && !_fs.DirectoryExists(entry.FullPath))
             .Select(entry => entry.FullPath)
             .ToHashSet(StringComparer.OrdinalIgnoreCase));
 

@@ -291,6 +291,18 @@ public class ContextMenuBuilderTests {
     }
 
     [Fact]
+    public void InsideArchive_ASearchResult_OffersItsLocation_RightAfterOpen() {
+        var target = SelectionOf(File("readme.txt")) with { IsReadOnlyLocation = true, IsArchive = true, IsSearchResult = true };
+        var several = SelectionOf(File("a.txt"), File("b.txt")) with { IsReadOnlyLocation = true, IsArchive = true, IsSearchResult = true };
+
+        var menu = ContextMenuBuilder.Build(target, ContextMenuSettings.Default);
+
+        Assert.Equal(MenuCommandId.GoToLocation, menu[1].Id);
+        Assert.True(menu[2].IsSeparator);
+        Assert.Null(Find(ContextMenuBuilder.Build(several, ContextMenuSettings.Default), MenuCommandId.GoToLocation));
+    }
+
+    [Fact]
     public void InsideArchive_BackgroundOffersHowItIsShownAndThePath() {
         var target = Background() with { IsReadOnlyLocation = true, IsArchive = true };
 

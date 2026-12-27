@@ -26,6 +26,26 @@ public sealed record RecycleHandle(
     /// bring it back: it counts as deleted for good.
     /// </summary>
     public bool IsUntraceable => BinItemId is null && BinFilePath is null;
+
+
+    /// <summary>
+    /// The handle of a row of the bin's listing. The row's path is the
+    /// <c>$R</c> file and its time the moment of deletion; the name it comes
+    /// back under is the row's own, never the file's. Null when there is no
+    /// folder to bring it back to.
+    /// </summary>
+    /// <param name="row">A row of the recycle bin.</param>
+    /// <param name="into">The folder to restore into; null - where it was deleted from, which is the shell's to say.</param>
+    /// <exception cref="IOException"><paramref name="into"/> is in the Windows tree (<see cref="SystemPathGuard.MayWriteInto"/>).</exception>
+    public static RecycleHandle? OfRow(FileSystemEntry row, string? into = null) {
+        if (into is not null && !SystemPathGuard.MayWriteInto(into, out string reason)) {
+            throw new IOException(reason);
+        }
+
+        return (into ?? row.OriginalLocation) is { } folder
+            ? new RecycleHandle(Path.Combine(folder, row.Name), row.ModifiedUtc, BinFilePath: row.FullPath)
+            : null;
+    }
 }
 
 

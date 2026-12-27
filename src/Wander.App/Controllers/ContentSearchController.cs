@@ -436,11 +436,16 @@ public sealed class ContentSearchController : ObservableObject {
         // Inside an archive there is nothing to walk: the search service
         // reads the filesystem, and these paths are not on it. The live
         // name filter still works — it filters the rows already listed,
-        // which is the whole archive level anyway. The computer is the
-        // same to the walker, and a walk of every drive is not what the
-        // box above the drives is for; the bookmarks' page has no files.
-        if (Containers.Contains(root) || string.Equals(root, ShellPaths.Computer, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(root, ShellPaths.Bookmarks, StringComparison.OrdinalIgnoreCase) || PinsPlace.Is(root)) {
+        // which is the whole archive level anyway. A zip is the exception,
+        // for names and types: its own directory answers for every folder
+        // in it at once (ContentSearchService), text it does not. The
+        // computer is the same to the walker, and a walk of every drive is
+        // not what the box above the drives is for; the bookmarks' page
+        // has no files.
+        bool zipByName = !IsDeep && Archives.Of(root) is { } archive && ZipCatalog.Reads(archive.Archive);
+        if (!zipByName
+            && (Containers.Contains(root) || string.Equals(root, ShellPaths.Computer, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(root, ShellPaths.Bookmarks, StringComparison.OrdinalIgnoreCase) || PinsPlace.Is(root))) {
             return;
         }
 

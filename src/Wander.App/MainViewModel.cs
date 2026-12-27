@@ -2282,6 +2282,21 @@ public sealed class MainViewModel : ObservableObject {
             return;
         }
 
+        // Rows dragged out of the recycle bin are restored, into the folder
+        // they were dropped on: a plain move would carry the bin's own file,
+        // $R7JI16V.torrent, name and all. Whatever the modifier - Explorer
+        // only ever moves out of the bin too - and, like the menu's restore,
+        // not undoable.
+        if (IsCurrentRecycleBin) {
+            var dragged = sourcePaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var rows = Entries.Where(e => dragged.Contains(e.FullPath)).ToList();
+            if (rows.Count == dragged.Count) {
+                _log.Info($"Drop: restore {rows.Count} item(s) from the recycle bin into {targetFolder}");
+                RestoreRows(rows, targetFolder);
+                return;
+            }
+        }
+
         // Entries dragged out of an archive take the one route bytes leave
         // an archive by - the same one a paste of them takes, with its own
         // progress, conflict dialog and undo. The modifiers do not apply:
@@ -6984,23 +6999,24 @@ public sealed class MainViewModel : ObservableObject {
     /// </para>
     /// </summary>
     private void RestoreFromRecycleBin() {
+        RestoreRows(_selectedEntries.ToList(), into: null);
+    }
+
+
+    /// <param name="rows">Rows of the recycle bin.</param>
+    /// <param name="into">The folder they were dropped on; null - back where each was deleted from.</param>
+    private void RestoreRows(IReadOnlyList<FileSystemEntry> rows, string? into) {
         var bin = ServiceLocator.Get<IRecycleBin>();
         int restored = 0;
         var failures = new List<string>();
 
-        foreach (var entry in _selectedEntries.ToList()) {
-            if (entry.OriginalLocation is null) {
-                failures.Add(entry.Name);
-                continue;
-            }
-
+        foreach (var entry in rows) {
             try {
-                // ModifiedUtc carries the deletion time for bin entries, and
-                // FullPath the $R file the bin keeps the item in - that is
-                // what the enumerator puts there, and what Restore finds it by.
-                bin.Restore(new RecycleHandle(
-                    Path.Combine(entry.OriginalLocation, entry.Name), entry.ModifiedUtc,
-                    BinFilePath: entry.FullPath));
+                if (RecycleHandle.OfRow(entry, into) is not { } handle) {
+                    failures.Add(entry.Name);
+                    continue;
+                }
+                bin.Restore(handle);
                 restored++;
             } catch (Exception ex) {
                 _log.Error($"Restore failed: {Log.Path(entry.Name)}", ex);

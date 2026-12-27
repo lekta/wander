@@ -1,5 +1,7 @@
+using System.Globalization;
 using Wander.Core.FileSystem;
 using Wander.Core.Logging;
+using Wander.Core.Shell;
 
 namespace Wander.Core.Search;
 
@@ -35,6 +37,7 @@ public sealed class ContentSearchService {
     private readonly IReadOnlyList<IContentExtractor> _extractors;
     private readonly ExtractedTextCache _cache;
     private readonly ILogger _log;
+    private readonly Func<string, ArchivePath?>? _archiveOf;
 
     // A failed extraction's stack, once per extractor and kind of fault (audit 2026-11-18, L12).
     private readonly StackOnce _failures = new();
@@ -45,15 +48,21 @@ public sealed class ContentSearchService {
     /// the format-specific ones go first and <see cref="PlainTextExtractor"/>
     /// — which is willing to try anything — goes last.
     /// </param>
+    /// <param name="archiveOf">
+    /// The archive / inner split of a path (<see cref="IShellNamespace.ParseArchive"/>);
+    /// null - no root is taken for an archive.
+    /// </param>
     public ContentSearchService(
         IFileSystem fs,
         IReadOnlyList<IContentExtractor> extractors,
         ExtractedTextCache cache,
-        ILogger? log = null) {
+        ILogger? log = null,
+        Func<string, ArchivePath?>? archiveOf = null) {
         _fs = fs;
         _extractors = extractors;
         _cache = cache;
         _log = log ?? NullLogger.Instance;
+        _archiveOf = archiveOf;
     }
 
 
@@ -123,6 +132,9 @@ public sealed class ContentSearchService {
         // the tree to prove it is a disk read for an answer known now.
         if (request.IsEmpty || request.Type.Group is null) {
             return new SearchOutcome(0, 0, false, 0);
+        }
+        if (_archiveOf?.Invoke(request.Root) is { } archive) {
+            return RunInArchive(archive, request, onBatch, progress, token);
         }
 
         var counters = new PassCounters();
@@ -204,6 +216,79 @@ public sealed class ContentSearchService {
             (truncated ? ", truncated" : ""));
 
         return new SearchOutcome(counters.Scanned, found, truncated, counters.Unreadable);
+    }
+
+
+    /// <summary>
+    /// A search started inside an archive: names and types of a zip, out of
+    /// its own directory in one pass (<see cref="ZipCatalog"/>). Nothing is
+    /// found where that cannot answer - text, which would mean unpacking;
+    /// another kind of archive, which only the shell lists, a level at a
+    /// time and some 4.5 ms a file (stand 2026-12-27); a zip whose directory
+    /// or names do not read.
+    /// </summary>
+    private SearchOutcome RunInArchive(
+        ArchivePath archive,
+        SearchRequest request,
+        Action<IReadOnlyList<SearchHit>> onBatch,
+        IProgress<SearchProgress>? progress,
+        CancellationToken token) {
+        IReadOnlyList<FileSystemEntry>? rows = null;
+        if (!request.HasText && ZipCatalog.Reads(archive.Archive)) {
+            try {
+                using var stream = _fs.OpenRead(archive.Archive);
+                var catalog = ZipCatalog.Read(stream, CultureInfo.CurrentCulture.TextInfo.OEMCodePage, token);
+                if (catalog.NamesRead) {
+                    rows = request.Scope == SearchScope.Subfolders
+                        ? catalog.Under(archive.Archive, archive.Inner)
+                        : catalog.List(archive.Archive, archive.Inner);
+                }
+            } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+                _log.Info($"Search: zip directory not read: {archive.Archive} ({ex.Message})");
+            }
+        }
+        if (rows is null) {
+            _log.Info($"Search in {request.Root}: inside an archive and nothing to go by - text, not a zip, or its names did not read");
+
+            return new SearchOutcome(0, 0, false, 0);
+        }
+
+        // A folder the settings hide (a Mac's __MACOSX) takes what is in it
+        // along: a walk would not have entered it.
+        var hidden = rows
+            .Where(entry => entry.Kind == EntryKind.Directory && !request.Visibility.Allows(entry))
+            .Select(entry => entry.FullPath + Path.DirectorySeparatorChar)
+            .ToList();
+
+        var hits = new List<SearchHit>();
+        int scanned = 0;
+        bool truncated = false;
+        foreach (var entry in rows) {
+            token.ThrowIfCancellationRequested();
+            if (!request.Name.Matches(entry.Name) || !request.Type.Matches(entry) || !request.Visibility.Allows(entry)
+                || hidden.Exists(folder => entry.FullPath.StartsWith(folder, StringComparison.OrdinalIgnoreCase))) {
+                continue;
+            }
+
+            if (entry.Kind != EntryKind.Directory) {
+                scanned++;
+            }
+            hits.Add(new SearchHit(entry, null, 0));
+            if (hits.Count >= request.MaxResults) {
+                truncated = true;
+                break;
+            }
+        }
+
+        if (hits.Count > 0) {
+            onBatch(hits);
+        }
+        progress?.Report(new SearchProgress(scanned, hits.Count, request.Root));
+        _log.Info(
+            $"Search name '{request.Name.Text}' type {request.Type.Group} in {request.Root} ({request.Scope}, zip directory): " +
+            $"{hits.Count} hits of {rows.Count} entries" + (truncated ? ", truncated" : ""));
+
+        return new SearchOutcome(scanned, hits.Count, truncated, 0);
     }
 
 

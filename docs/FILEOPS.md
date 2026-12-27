@@ -17,6 +17,8 @@ ARCHITECTURE; поведение и пределы — DONE «Ход файло�
 - откат созданного сайдкара → `CreatedSidecar.PlanUndo`, исполняет
   `CompanionMetadataService.UndoCreation`;
 - правленая временная копия → `TempExtraction.Judge` / `CopyOutAsync`;
+- одноимённые из разных папок архива в одном извлечении →
+  `ExtractionService.ResolveConflicts` (`taken`);
 - новое имя при переименовании → `FileOperationService.Checked`
   (`FileNames.TrimTail`, `IsValidName`); текст — `DescribeError`;
 - замена там, где корзина не берёт цель → `ReplaceForGood` (вопрос —
@@ -514,6 +516,11 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
   (`$R…`); время удаления — `PKEY_Recycle_DateDeleted` в `ModifiedUtc`;
   «откуда» — `PKEY_Recycle_DeletedFrom`. «Восстановить» ищет по
   `$R`-файлу (`RecycleHandle.BinFilePath`), `Ctrl+Z` — по `BinItemId`.
+  Перетаскивание строк корзины на папку — то же восстановление, в папку
+  броска и под именем строки (`RecycleHandle.OfRow`, тест;
+  `MainViewModel.HandleDropAsync`), при любом модификаторе; обычный
+  перенос унёс бы `$R…`-файл с его именем. Цель — через
+  `SystemPathGuard.MayWriteInto` (в `OfRow`).
 - **Корзина — на своём STA-потоке** (`OwnApartment.Run`): её
   apartment-threaded папка с потока пула попала бы в общий host-STA, и
   долгий вызов держал бы overlay-запросы значков (`SHGetFileInfo`) —
@@ -546,8 +553,13 @@ VM / drop / hotkey → FileOperationService (фасад: одиночные ops 
   совпадениях — листинг раз на папку архива за извлечение.
 - **Внутри архива выключено решением**: удаление, переименование,
   вырезать, вставка, создание, drop внутрь, сторож, оценки, спутники,
-  поиск по содержимому и подпапкам, статистика папки. Меню внутри — пять
-  строк, не серые: серая строка обещает «потом». «Извлечь сюда» броска
+  поиск по содержимому, по подпапкам — кроме имени и типа в zip (LISTING,
+  «Поиск»), статистика папки. Меню внутри — пять строк, у строки выдачи
+  поиска шестая — «Перейти к расположению»; не серые: серая строка
+  обещает «потом». Два одноимённых файла из разных папок архива в одном
+  извлечении (выделены в выдаче) — второй получает номер, что бы ни
+  ответили про цель (`ExtractionService.ResolveConflicts`, `taken`):
+  движок записал бы его поверх первого. «Извлечь сюда» броска
   (`DropExtractHere`) — `ExtractionService.ExtractIntoNewFolderAsync`:
   новая папка по имени архива, откат — `ExtractAction` на папку.
   «Извлечь рядом» —

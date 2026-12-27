@@ -18,6 +18,16 @@ drop, слежение за папкой, поиск и фильтры, гале
   `FollowRelocated`, а мимо него — `MainViewModel.FollowPins`; удаление —
   `DropOrHidePins`, чистка — `SweepPins` из `RefreshFolderAsync`.
 
+Правки (поиск в архиве):
+- хочу, чтобы поиск стартовал в другом месте или с текстом → ворота
+  `ContentSearchController.RunNow` (`zipByName`);
+- хочу другой ответ изнутри архива → `ContentSearchService.RunInArchive`,
+  тест `ContentSearchServiceTests` «Inside a zip»; строки —
+  `ZipCatalog.Under`, какие архивы — `ZipCatalog.Reads`;
+- хочу, чтобы строка выдачи в архиве пережила обновление →
+  `SearchResultsController.PruneMissingAsync`; её меню —
+  `ContextMenuBuilder.BuildInsideArchive`.
+
 Правки (пины — строка, клавиша, фильтр):
 - хочу правило клавиши над несколькими → `Core/Pins/PinToggle`, тест
   `PinToggleTests`; цели и где пин можно ставить —
@@ -370,6 +380,18 @@ undo в корзину, ничего не заменяет (`IFileSystem.WriteNe
   `SearchResultsController._seen`, `HereFirst` держит найденное здесь
   выше. Окно ходит тем же путём. Текст (`маска:текст`) ищется там же, где
   велит флаг, без засева.
+- **В архиве — имя и тип, только zip** (решения человека 2026-12-27:
+  [сначала стоя внутри архива], [пока без содержимого]). Корень в
+  архиве (`archiveOf` — `Archives.Of`) — не обход, а один проход по
+  каталогу: `ContentSearchService.RunInArchive` читает `ZipCatalog` и
+  берёт `Under` (всё под папкой) либо `List` (уровень); пути строк те же,
+  что даёт шелл, — засев и найденное не двоятся. Папка, скрытая
+  настройками (`__MACOSX`), уносит своё содержимое. Текст, 7z / rar / tar
+  и zip с нечитаемыми именами (`ZipCatalog.NamesRead`) — не запускаются
+  (`RunNow`, `zipByName`) либо пусты: шелл отдаёт уровень за вызов, ~4,5 мс
+  на файл в любом формате — 10 000 файлов за 45–50 с против 30–120 мс
+  каталога (стенд). Каталог читается на каждый проход. Запреты — по месту
+  (`CurrentArchive`), меню — архивное плюс «Перейти к расположению».
 - **Тип — `/слово`** в половине имени (`маска /тип:текст`; косая черта
   запрещена в именах): `SearchExpression.SplitType`, `TypeFilter`. У группы
   ключевое слово (`img raw vid aud txt doc zip dir`) и имя на языке

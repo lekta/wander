@@ -313,9 +313,19 @@ public sealed class ExtractionService {
             }
         }
 
+        // Where the queued ones land. Two entries of one name come out of
+        // different folders of the archive when they were found by a search:
+        // the engine would write the second over the first without a word,
+        // so the later one keeps both, whatever was answered about the
+        // target that stood there before.
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < plans.Count; i++) {
             var plan = plans[i];
-            switch (answers[i]) {
+            var answer = answers[i];
+            if (answer != ConflictResolution.Skip && taken.Contains(plan.Destination)) {
+                answer = ConflictResolution.Rename;
+            }
+            switch (answer) {
                 case ConflictResolution.Skip:
                     results[i] = new BatchItemResult(plan.Source, plan.Destination, BatchItemStatus.Skipped, null);
                     continue;
@@ -323,7 +333,10 @@ public sealed class ExtractionService {
                 // A folder inside an archive cannot be merged - only the
                 // shell can walk it - so "keep both" means a new name here.
                 case ConflictResolution.Merge:
-                    plan.Destination = UniqueName(plan.Destination);
+                    plan.Destination = UniqueNames.Resolve(
+                        plan.Destination,
+                        path => Exists(path) || taken.Contains(path),
+                        folder => _fs.Enumerate(folder).Select(e => e.Name).Concat(taken.Select(NameOf)));
                     plan.NewName = NameOf(plan.Destination);
                     plan.Status = BatchItemStatus.Renamed;
                     break;
@@ -361,6 +374,7 @@ public sealed class ExtractionService {
                     break;
             }
 
+            taken.Add(plan.Destination);
             queue.Add(new CopyOutItem(plan.Source, plan.NewName));
             queued.Add(i);
         }

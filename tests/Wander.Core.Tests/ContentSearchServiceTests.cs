@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using Wander.Core.Actions;
 using Wander.Core.FileSystem;
@@ -446,6 +447,95 @@ public class ContentSearchServiceTests {
 
         Assert.Empty(hits);
         Assert.Equal(0, outcome.FilesScanned);
+    }
+
+
+    // --- Inside a zip ----------------------------------------------------
+
+    private const string Pack = @"C:\packs\p.zip";
+
+    [Fact]
+    public async Task InAZip_NamesAreFoundInEveryFolder_FromItsDirectory() {
+        var (hits, outcome) = await RunInArchive(ByName("report", SearchScope.Subfolders) with { Root = Pack });
+
+        Assert.Equal(
+            new[] { Pack + @"\docs\old\report-2.txt", Pack + @"\docs\report.txt", Pack + @"\reports" },
+            Paths(hits).Order(StringComparer.Ordinal).ToArray());
+        // Folders are found, not scanned.
+        Assert.Equal(2, outcome.FilesScanned);
+        Assert.Equal(3, outcome.Found);
+    }
+
+
+    [Fact]
+    public async Task InAZip_FromAFolderInside_OnlyWhatIsBelowIt() {
+        var below = await RunInArchive(ByName("report", SearchScope.Subfolders) with { Root = Pack + @"\docs\old" });
+        var level = await RunInArchive(ByName("report", SearchScope.CurrentFolder) with { Root = Pack + @"\docs" });
+
+        Assert.Equal(new[] { Pack + @"\docs\old\report-2.txt" }, Paths(below.Hits));
+        Assert.Equal(new[] { Pack + @"\docs\report.txt" }, Paths(level.Hits));
+    }
+
+
+    [Fact]
+    public async Task InAZip_TheTypeIsAGate_AndTheCapCutsThePassShort() {
+        var images = await RunInArchive(
+            Request("", "", SearchScope.Subfolders) with { Root = Pack, Type = TypeFilter.Of(FileTypeGroup.Images) });
+        var capped = await RunInArchive(ByName("*", SearchScope.Subfolders) with { Root = Pack, MaxResults = 2 });
+
+        Assert.Equal(new[] { Pack + @"\pics\cat.png" }, Paths(images.Hits));
+        Assert.Equal(2, capped.Hits.Count);
+        Assert.True(capped.Outcome.Truncated);
+    }
+
+
+    [Fact]
+    public async Task InAnArchive_TextAndOtherKinds_FindNothing() {
+        // Text would mean unpacking; a 7z only the shell lists, a level at a time.
+        var text = await RunInArchive(Request("report", "quarterly", SearchScope.Subfolders) with { Root = Pack });
+        var sevenZip = await RunInArchive(ByName("report", SearchScope.Subfolders) with { Root = @"C:\packs\p.7z" });
+
+        Assert.Empty(text.Hits);
+        Assert.Empty(sevenZip.Hits);
+        Assert.Equal(0, sevenZip.Outcome.FilesScanned);
+    }
+
+
+    [Fact]
+    public async Task InAZip_AFolderTheSettingsHide_TakesWhatIsInItAlong() {
+        // A walk would not have entered __MACOSX; the directory lists its files all the same.
+        var hiding = new EntryVisibility(ShowHidden: false, ShowSystem: false, HideSystemRootFolders: true);
+        var shown = await RunInArchive(ByName("notes", SearchScope.Subfolders) with { Root = Pack });
+        var hidden = await RunInArchive(ByName("notes", SearchScope.Subfolders) with { Root = Pack, Visibility = hiding });
+
+        Assert.Equal(2, shown.Hits.Count);
+        Assert.Equal(new[] { Pack + @"\docs\notes.md" }, Paths(hidden.Hits));
+    }
+
+
+    private static async Task<(List<SearchHit> Hits, SearchOutcome Outcome)> RunInArchive(SearchRequest request) {
+        var fs = new FakeFileSystem();
+        fs.Directories.Add(@"C:\packs");
+        using (var stream = new MemoryStream()) {
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true)) {
+                foreach (string name in new[] {
+                    "docs/report.txt", "docs/old/report-2.txt", "pics/cat.png", "reports/x.bin", "docs/notes.md", "__MACOSX/docs/._notes.md",
+                }) {
+                    using var body = zip.CreateEntry(name).Open();
+                    body.WriteByte(1);
+                }
+            }
+            fs.Files[Pack] = stream.ToArray();
+            fs.Files[@"C:\packs\p.7z"] = stream.ToArray();
+        }
+
+        var service = new ContentSearchService(
+            fs, new IContentExtractor[] { new PlainTextExtractor(fs) }, new ExtractedTextCache(),
+            archiveOf: new FakeShellNamespace(fs, ".zip", ".7z").ParseArchive);
+        var hits = new List<SearchHit>();
+        var outcome = await service.RunAsync(request, batch => hits.AddRange(batch), null, default);
+
+        return (hits, outcome);
     }
 
 

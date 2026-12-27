@@ -23,7 +23,8 @@ namespace Wander.Core.Shell;
 ///
 /// <para>
 /// A zip the shell lists as empty is listed from here too, a level at a
-/// time (<see cref="List"/>, <see cref="ZipFallback"/>).
+/// time (<see cref="List"/>, <see cref="ZipFallback"/>). A search by name
+/// takes a folder with everything below it (<see cref="Under"/>).
 /// </para>
 /// </summary>
 public sealed class ZipCatalog {
@@ -34,21 +35,38 @@ public sealed class ZipCatalog {
     private Dictionary<string, long>? _sizes;
 
 
-    private ZipCatalog(List<(string Path, long Size, DateTime ModifiedUtc)> files, HashSet<string> folders) {
+    private ZipCatalog(List<(string Path, long Size, DateTime ModifiedUtc)> files, HashSet<string> folders, bool namesRead) {
         _files = files;
         _folders = folders;
+        NamesRead = namesRead;
     }
 
 
     /// <summary>Files in the whole archive.</summary>
     public int FileCount => _files.Count;
 
+    /// <summary>
+    /// False when a name not flagged UTF-8 holds more than ASCII and the
+    /// machine's page has no table here: such a name reads differently from
+    /// the shell's, and a path made of it leads nowhere.
+    /// </summary>
+    public bool NamesRead { get; }
+
+
+    /// <summary>True for a file this class reads the directory of - a zip, by its extension.</summary>
+    public static bool Reads(string archive) {
+        return string.Equals(Path.GetExtension(archive), ".zip", StringComparison.OrdinalIgnoreCase);
+    }
+
 
     /// <summary>Reads the directory of the zip in <paramref name="stream"/>.</summary>
     /// <param name="oemCodePage">The machine's OEM code page, for names not flagged UTF-8.</param>
     /// <exception cref="InvalidDataException">Not a zip, or a broken one.</exception>
     public static ZipCatalog Read(Stream stream, int oemCodePage, CancellationToken ct = default) {
-        using var zip = Open(stream, oemCodePage);
+        var watched = oemCodePage == 866 ? null : new WatchedLatin1();
+        using var zip = watched is null
+            ? Open(stream, oemCodePage)
+            : new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true, entryNameEncoding: watched);
 
         var files = new List<(string Path, long Size, DateTime ModifiedUtc)>(zip.Entries.Count);
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -74,7 +92,7 @@ public sealed class ZipCatalog {
             }
         }
 
-        return new ZipCatalog(files, folders);
+        return new ZipCatalog(files, folders, namesRead: watched is not { SawMoreThanAscii: true });
     }
 
     /// <summary>
@@ -180,6 +198,37 @@ public sealed class ZipCatalog {
         return rows;
     }
 
+    /// <summary>
+    /// Everything below <paramref name="inner"/> at any depth, in the rows
+    /// <see cref="List"/> gives a level at a time - what a search by name
+    /// goes through. A path with a name Windows cannot hold anywhere below
+    /// the folder is left out. Null when there is no such folder in the
+    /// archive.
+    /// </summary>
+    public IReadOnlyList<FileSystemEntry>? Under(string archive, string inner) {
+        string folder = Normalize(inner);
+        if (!IsFolder(folder)) {
+            return null;
+        }
+
+        string prefix = folder.Length == 0 ? "" : folder + "/";
+        var rows = new List<FileSystemEntry>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in _folders) {
+            if (IsPlainBelow(path, prefix) && seen.Add(path)) {
+                rows.Add(Row(archive, path, path[(path.LastIndexOf('/') + 1)..], EntryKind.Directory, null, DateTime.MinValue));
+            }
+        }
+        foreach (var (path, size, modified) in _files) {
+            // The same name twice: the first one, as on a level.
+            if (IsPlainBelow(path, prefix) && seen.Add(path)) {
+                rows.Add(Row(archive, path, path[(path.LastIndexOf('/') + 1)..], EntryKind.File, size, modified));
+            }
+        }
+
+        return rows;
+    }
+
     /// <summary>The zip in <paramref name="stream"/>, its names read the way <see cref="Read"/> reads them.</summary>
     internal static ZipArchive Open(Stream stream, int oemCodePage) {
         var names = oemCodePage == 866 ? new Dos866Names() : (Encoding)Encoding.Latin1;
@@ -206,6 +255,25 @@ public sealed class ZipCatalog {
         string name = path[prefix.Length..];
 
         return IsPlainName(name) ? name : null;
+    }
+
+    /// <summary>True when <paramref name="path"/> lies below <paramref name="prefix"/> and every name on the way down is plain.</summary>
+    private static bool IsPlainBelow(string path, string prefix) {
+        if (path.Length == prefix.Length || !path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) {
+            return false;
+        }
+
+        int start = prefix.Length;
+        while (start <= path.Length) {
+            int slash = path.IndexOf('/', start);
+            int end = slash < 0 ? path.Length : slash;
+            if (!IsPlainName(path[start..end])) {
+                return false;
+            }
+            start = end + 1;
+        }
+
+        return true;
     }
 
     private static FileSystemEntry Row(string archive, string path, string name, EntryKind kind, long? size, DateTime modifiedUtc) {
@@ -241,6 +309,38 @@ public sealed class ZipCatalog {
             text.CopyTo(0, chars, charIndex, text.Length);
 
             return text.Length;
+        }
+
+        public override int GetMaxByteCount(int charCount) => charCount;
+
+        public override int GetMaxCharCount(int byteCount) => byteCount;
+    }
+
+
+    /// <summary>
+    /// Latin-1 for a machine whose OEM page has no table here, noting
+    /// whether it was given anything past ASCII: <see cref="ZipArchive"/>
+    /// asks it only for the names not flagged UTF-8.
+    /// </summary>
+    private sealed class WatchedLatin1 : Encoding {
+        public bool SawMoreThanAscii { get; private set; }
+
+        public override int GetByteCount(char[] chars, int index, int count) => count;
+
+        public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex) {
+            throw new NotSupportedException("Reading only.");
+        }
+
+        public override int GetCharCount(byte[] bytes, int index, int count) => count;
+
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex) {
+            for (int i = 0; i < byteCount; i++) {
+                byte value = bytes[byteIndex + i];
+                SawMoreThanAscii |= value >= 0x80;
+                chars[charIndex + i] = (char)value;
+            }
+
+            return byteCount;
         }
 
         public override int GetMaxByteCount(int charCount) => charCount;

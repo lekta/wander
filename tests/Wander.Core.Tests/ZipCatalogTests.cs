@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using Wander.Core.FileSystem;
 using Wander.Core.Shell;
 
 namespace Wander.Core.Tests;
@@ -67,6 +68,49 @@ public class ZipCatalogTests {
 
         Assert.Equal(1, stats.Files);
         Assert.Equal(42, stats.TotalSize);
+    }
+
+
+    [Fact]
+    public void Under_GivesEverythingBelowAFolder_AtAnyDepth_WithTheShellsPaths() {
+        using var zip = Zip(("docs/a.txt", 1), ("docs/deep/er/b.txt", 2), ("docsx/c.txt", 3), ("top.txt", 4));
+        var catalog = ZipCatalog.Read(zip, 866);
+
+        var rows = catalog.Under(@"C:\p.zip", "docs")!;
+
+        Assert.Equal(
+            new[] { @"C:\p.zip\docs\a.txt", @"C:\p.zip\docs\deep", @"C:\p.zip\docs\deep\er", @"C:\p.zip\docs\deep\er\b.txt" },
+            rows.Select(r => r.FullPath).Order(StringComparer.Ordinal));
+        Assert.Equal("b.txt", rows.Single(r => r.FullPath.EndsWith("b.txt", StringComparison.Ordinal)).Name);
+        Assert.Equal(2, rows.Single(r => r.Name == "b.txt").Size);
+        Assert.Equal(4, catalog.Under(@"C:\p.zip", "")!.Count(r => r.Kind == EntryKind.File));
+        Assert.Null(catalog.Under(@"C:\p.zip", "nowhere"));
+    }
+
+
+    [Fact]
+    public void Under_LeavesOutAPathWithANameWindowsCannotHold_AndTheSecondOfTwoAlike() {
+        using var zip = Zip(("ok/a.txt", 1), ("ok/../evil.txt", 2), ("bad:name/b.txt", 3), ("ok/a.txt", 9));
+
+        var rows = ZipCatalog.Read(zip, 866).Under(@"C:\p.zip", "")!;
+
+        Assert.Equal(new[] { @"C:\p.zip\ok", @"C:\p.zip\ok\a.txt" }, rows.Select(r => r.FullPath).Order(StringComparer.Ordinal));
+        Assert.Equal(1, rows.Single(r => r.Name == "a.txt").Size);
+    }
+
+
+    [Fact]
+    public void NamesRead_IsFalse_WhenANameIsPastAsciiAndThePageHasNoTable() {
+        string dosBytes = Encoding.Latin1.GetString(new byte[] { 0x94, 0xAE, 0xE2, 0xAE }) + "/1.jpg";
+        using var dos = Zip(Encoding.Latin1, (dosBytes, 42));
+        using var dosAgain = Zip(Encoding.Latin1, (dosBytes, 42));
+        using var plain = Zip(("docs/a.txt", 1));
+        using var flagged = Zip(("Фото/1.jpg", 1));
+
+        Assert.False(ZipCatalog.Read(dos, 437).NamesRead);
+        Assert.True(ZipCatalog.Read(dosAgain, 866).NamesRead);
+        Assert.True(ZipCatalog.Read(plain, 437).NamesRead);
+        Assert.True(ZipCatalog.Read(flagged, 437).NamesRead);
     }
 
 
