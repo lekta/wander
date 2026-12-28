@@ -295,6 +295,19 @@ public sealed class FolderSession {
             var place = _places[_placeOrder[i]];
             var moved = place with { Folder = Moved(place.Folder, from, to)!, Place = place.Place?.Moved(from, to) };
             _places.Remove(place.Folder);
+            // Moved onto the name of a folder remembered before and gone
+            // since: that place goes, or the name stood in the order twice
+            // over one record - and Places threw once the first was pushed
+            // out.
+            if (!IsSamePath(moved.Folder, place.Folder)) {
+                int stale = _placeOrder.FindIndex(folder => IsSamePath(folder, moved.Folder));
+                if (stale >= 0) {
+                    _placeOrder.RemoveAt(stale);
+                    if (stale < i) {
+                        i--;
+                    }
+                }
+            }
             _places[moved.Folder] = moved;
             _placeOrder[i] = moved.Folder;
         }

@@ -65,7 +65,7 @@ public sealed class WorkspaceController {
 
     /// <summary>
     /// An effect only the controls can carry out - <see cref="FocusZone"/>,
-    /// <see cref="FocusRow"/>, <see cref="ApplyListSelection"/>,
+    /// <see cref="FocusRow"/>, <see cref="ShowRow"/>, <see cref="ApplyListSelection"/>,
     /// <see cref="OpenEditor"/>: the window's, as the controls are its.
     /// </summary>
     public event Action<WorkspaceEffect>? ViewEffectRequested;
@@ -127,7 +127,7 @@ public sealed class WorkspaceController {
             case ScheduleThrottle schedule:
                 Schedule(schedule.AtMs);
                 break;
-            case FocusZone or FocusRow or ApplyListSelection or OpenEditor:
+            case FocusZone or FocusRow or ShowRow or ApplyListSelection or OpenEditor:
                 ViewEffectRequested?.Invoke(effect);
                 break;
         }

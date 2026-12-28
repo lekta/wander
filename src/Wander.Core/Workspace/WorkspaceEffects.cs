@@ -44,6 +44,14 @@ public sealed record FocusZone(WindowZone Zone, ZoneReason Reason) : WorkspaceEf
 public sealed record FocusRow(WindowZone Surface, string Path, bool Scroll = true) : WorkspaceEffect;
 
 /// <summary>
+/// Scroll <paramref name="Pane"/> up or down to its line on
+/// <paramref name="Path"/>: the panel was opened down to it. The keyboard
+/// stays where it is - a folder opened from the address bar or the list
+/// is still shown where it is in the panel.
+/// </summary>
+public sealed record ShowRow(Pane Pane, string Path) : WorkspaceEffect;
+
+/// <summary>
 /// Put <paramref name="List"/> on the list as the selection it shows - in
 /// one call, not told back as the user's; <paramref name="Scroll"/> brings
 /// its main row into view, after <paramref name="Top"/> - when there is one

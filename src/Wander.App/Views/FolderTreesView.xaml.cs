@@ -218,6 +218,19 @@ public partial class FolderTreesView : UserControl {
     }
 
     /// <summary>
+    /// The model's <see cref="Wander.Core.Workspace.ShowRow"/>: the line of
+    /// <paramref name="pane"/> on <paramref name="path"/> scrolled into view,
+    /// the keyboard left where it is. The projection has drawn the line by
+    /// now - the state is told before its effects.
+    /// </summary>
+    public void ShowRow(Pane pane, string path) {
+        var list = ListOf(pane);
+        if (list.IsVisible && Vm.Trees.LineAt(pane, path) is { } line) {
+            list.ScrollIntoView(line);
+        }
+    }
+
+    /// <summary>
     /// Puts the bookmarks strip back to idle. The drag that lit it up is run
     /// by the window, which owns the plaque and ends the gesture.
     /// </summary>

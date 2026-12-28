@@ -528,6 +528,38 @@ public class FolderSessionTests {
         Assert.Equal(@"D:\moved\a.txt", session.Arrival.Top);
     }
 
+    /// <summary>
+    /// A folder moved onto the name of one remembered and gone since: one
+    /// place under that name, the moved folder's - two of them in the order
+    /// made <see cref="FolderSession.Places"/> throw once the older one was
+    /// pushed out, at every write of the state.
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:\gone", @"C:\folder")]
+    [InlineData(@"C:\folder", @"C:\gone")]
+    public void AFolderMovedOntoARememberedName_LeavesOnePlace(string leftFirst, string leftSecond) {
+        var session = new FolderSession { RestoresPlace = true };
+        foreach (string folder in new[] { leftFirst, leftSecond }) {
+            session.NoteListed(folder);
+            session.RememberSelection(folder + @"\" + Path.GetFileName(folder) + ".txt");
+        }
+
+        session.RewriteMemory(@"C:\folder", @"C:\gone");
+
+        var place = Assert.Single(session.Places);
+        Assert.Equal(@"C:\gone", place.Folder);
+        Assert.Equal(@"C:\gone\folder.txt", place.Place!.Row);
+
+        // Enough folders since to push every place above out.
+        for (int i = 0; i < 70; i++) {
+            session.NoteListed($@"C:\later{i}");
+            session.RememberSelection($@"C:\later{i}\row.txt");
+        }
+
+        Assert.Equal(64, session.Places.Count);
+        Assert.DoesNotContain(session.Places, p => p.Folder == @"C:\gone");
+    }
+
 
     // --- The watcher tick: idempotent, and never losing a change ----------
 

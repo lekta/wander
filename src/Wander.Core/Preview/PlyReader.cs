@@ -18,7 +18,8 @@ namespace Wander.Core.Preview;
 /// </para>
 /// </summary>
 internal static class PlyReader {
-    public static MeshData? Read(byte[] bytes) {
+    public static MeshData? Read(byte[] bytes, MeshBudget? budget = null) {
+        budget ??= new MeshBudget();
         if (Header(bytes) is not { } header) {
             return null;
         }
@@ -37,6 +38,19 @@ internal static class PlyReader {
             int list = element.Properties.FindIndex(p => p.Name is "vertex_indices" or "vertex_index" && p.ListCount is not null);
             if (isVertex && (x < 0 || y < 0 || z < 0)) {
                 return null;
+            }
+            // Nothing to read in a row: no rows. Walking them would read
+            // nothing and so never meet the end of the file - "element a
+            // 9223372036854775807" is sixty bytes (review 2026-12-28, P1-1).
+            if (element.Properties.Count == 0) {
+                continue;
+            }
+            // A row is a byte at the least.
+            if (element.Count > bytes.Length - cursor.At) {
+                return null;
+            }
+            if (isVertex) {
+                budget.Vertices.Spend(element.Count);
             }
 
             var values = new double[element.Properties.Count];
@@ -162,6 +176,10 @@ internal static class PlyReader {
             _at = start;
             _format = format;
         }
+
+
+        /// <summary>Where the next value starts.</summary>
+        public int At => _at;
 
 
         public double Number(string type) {

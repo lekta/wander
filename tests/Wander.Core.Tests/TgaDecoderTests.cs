@@ -126,7 +126,7 @@ public class TgaDecoderTests {
     }
 
 
-    private static byte[] Tga(int type, int depth, int width, int height, int descriptor, byte[] data) {
+    internal static byte[] Tga(int type, int depth, int width, int height, int descriptor, byte[] data) {
         return Concat(Header(type, depth, width, height, descriptor), data);
     }
 
@@ -141,7 +141,7 @@ public class TgaDecoderTests {
         return header;
     }
 
-    private static byte[] Concat(params byte[][] parts) {
+    internal static byte[] Concat(params byte[][] parts) {
         return parts.SelectMany(p => p).ToArray();
     }
 

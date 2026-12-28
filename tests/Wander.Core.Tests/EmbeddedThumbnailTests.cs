@@ -28,6 +28,15 @@ public class EmbeddedThumbnailTests {
     }
 
     [Fact]
+    public void Package_RelationshipsPastTheLimit_AreNoPicture() {
+        // Review 2026-12-28, P1-10: one attribute of a gigabyte in a megabyte of zip.
+        string rels = "<Relationships><Relationship Type='x' Target='" + new string('a', 5_000_000) + "'/></Relationships>";
+        var file = Zip(("_rels/.rels", Encoding.UTF8.GetBytes(rels)), ("docProps/thumbnail.jpeg", _picture));
+
+        Assert.Null(EmbeddedThumbnail.Read(file, ".docx"));
+    }
+
+    [Fact]
     public void Comic_IsItsFirstPageByName() {
         var file = Zip(
             ("__MACOSX/._001.jpg", new byte[] { 9 }),

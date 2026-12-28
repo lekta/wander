@@ -23,6 +23,15 @@ public class ActionApplicabilityTests {
     }
 
     [Fact]
+    public void AMaskTheFileSaysIsNull_IsNoMask() {
+        // A hand-edited state.json: "Types": { "Group": "Video", "Mask": null }.
+        var action = _forVideo with { Types = new FileTypeSelector(FileTypeGroup.Video, Mask: null!) };
+
+        Assert.Equal(ActionState.Applicable, State(action, File("a.mp4")));
+        Assert.Equal(ActionState.NotForSelection, State(action, File("a.jpg")));
+    }
+
+    [Fact]
     public void OneOddItem_IsEnoughToWithholdTheAction() {
         // Partial matches are not explained or counted - see BACKLOG.
         Assert.Equal(ActionState.NotForSelection, State(_forVideo, File("a.mp4"), File("b.jpg")));

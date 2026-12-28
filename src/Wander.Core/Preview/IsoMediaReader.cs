@@ -25,6 +25,13 @@ internal static class IsoMediaReader {
     /// <summary>The 16.16 fixed-point one of a transformation matrix.</summary>
     private const int FixedOne = 0x10000;
 
+    /// <summary>
+    /// <c>wave</c> boxes one inside another that are still read. A real file
+    /// has one; eight bytes a level in a file made for it are a stack
+    /// overflow nothing catches.
+    /// </summary>
+    private const int MaxWaveDepth = 8;
+
 
     /// <summary>Whether the first bytes start a box this reader knows at the top of a file.</summary>
     public static bool LooksLike(byte[] head) {
@@ -293,11 +300,11 @@ internal static class IsoMediaReader {
 
 
     /// <summary>What an audio description's boxes refine; QuickTime nests some of them in <c>wave</c>.</summary>
-    private static MediaTrack AudioBoxes(byte[] d, int start, int end, MediaTrack track) {
+    private static MediaTrack AudioBoxes(byte[] d, int start, int end, MediaTrack track, int depth = 0) {
         foreach (var box in Boxes(d, start, end)) {
             switch (box.Type) {
-                case "wave":
-                    track = AudioBoxes(d, box.Start, box.End, track);
+                case "wave" when depth < MaxWaveDepth:
+                    track = AudioBoxes(d, box.Start, box.End, track, depth + 1);
                     break;
 
                 case "esds":
@@ -419,11 +426,17 @@ internal static class IsoMediaReader {
                     q += 2;
                 }
 
-                return Descriptor(d, q, bodyEnd, tag);
+                // Down a level by narrowing the range, not by a call: the
+                // nesting is the file's to choose, the stack is not.
+                (p, end) = (q, bodyEnd);
+
+                continue;
             }
             if (found == 0x04) {
                 // objectType(8) streamType(8) bufferSize(24) maxBitrate(32) avgBitrate(32)
-                return Descriptor(d, p + 13, bodyEnd, tag);
+                (p, end) = (p + 13, bodyEnd);
+
+                continue;
             }
             p = bodyEnd;
         }

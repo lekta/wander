@@ -178,6 +178,37 @@ public class MediaProbeTests {
         Assert.Equal(128_000, audio.Bitrate);
     }
 
+    // --- MP4: nesting the file asks for -------------------------------------
+
+    [Fact]
+    public void Mp4_EsdsInsideWave_IsRead() {
+        // QuickTime's way: the configuration one level down.
+        var file = Mp4.File("qt  ", Mp4.AudioTrak(
+            Mp4.AudioEntry("mp4a", 2, 44_100, Mp4.Box("wave", Mp4.Esds(0x69))), "und", null));
+
+        Assert.Equal("MP3", MediaProbe.Read(new MemoryStream(file))!.Tracks.Single().Codec);
+    }
+
+    [Fact]
+    public void Mp4_WaveInsideWaveWithoutEnd_IsDescribed_RatherThanAStackOverflow() {
+        // Eight bytes a level: under a megabyte of file is a hundred
+        // thousand calls deep, and a stack overflow nothing catches.
+        var file = Mp4.File("M4A ", Mp4.AudioTrak(Mp4.AudioEntry("mp4a", 2, 44_100, Mp4.Waves(100_000)), "und", null));
+
+        var audio = MediaProbe.Read(new MemoryStream(file))!.Tracks.Single();
+
+        Assert.Equal((MediaTrackKind.Audio, 2, 44_100), (audio.Kind, audio.Channels, audio.SampleRate));
+    }
+
+    [Fact]
+    public void Mp4_DescriptorInsideDescriptorWithoutEnd_IsDescribed_RatherThanAStackOverflow() {
+        var file = Mp4.File("M4A ", Mp4.AudioTrak(Mp4.AudioEntry("mp4a", 2, 44_100, Mp4.EsDescriptors(100_000)), "und", null));
+
+        var audio = MediaProbe.Read(new MemoryStream(file))!.Tracks.Single();
+
+        Assert.Equal((MediaTrackKind.Audio, 2, 44_100), (audio.Kind, audio.Channels, audio.SampleRate));
+    }
+
     // --- AVI ----------------------------------------------------------------
 
     [Fact]
@@ -236,7 +267,7 @@ public class MediaProbeTests {
     }
 
 
-    private static class Mp4 {
+    internal static class Mp4 {
         public static byte[] Box(string type, params byte[][] parts) {
             byte[] body = Concat(parts);
             var box = new byte[8 + body.Length];
@@ -329,6 +360,28 @@ public class MediaProbeTests {
             return Box("esds", new byte[4], es);
         }
 
+        /// <summary><c>wave</c> boxes one inside another, each taking all that is left.</summary>
+        public static byte[] Waves(int depth) {
+            var bytes = new byte[depth * 8];
+            for (int i = 0; i < depth; i++) {
+                BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(i * 8), (uint)(bytes.Length - i * 8));
+                Encoding.ASCII.GetBytes("wave").CopyTo(bytes, i * 8 + 4);
+            }
+
+            return bytes;
+        }
+
+        /// <summary>An <c>esds</c> of ES descriptors (tag 3) one inside another, each as long as a length says.</summary>
+        public static byte[] EsDescriptors(int depth) {
+            var bytes = new byte[depth * 8];
+            for (int i = 0; i < depth; i++) {
+                // The tag, four bytes of length, ES_ID and no flags.
+                new byte[] { 0x03, 0xFF, 0xFF, 0xFF, 0x7F }.CopyTo(bytes, i * 8);
+            }
+
+            return Box("esds", new byte[4], bytes);
+        }
+
         private static byte[] VisualEntry(string format, int width, int height, params byte[][] children) {
             var body = new byte[78];
             BinaryPrimitives.WriteUInt16BigEndian(body.AsSpan(24), (ushort)width);
@@ -391,7 +444,7 @@ public class MediaProbeTests {
     }
 
 
-    private static class Mkv {
+    internal static class Mkv {
         public static byte[] File(string docType, params byte[][] segmentChildren) {
             var ebml = E(0x1A45DFA3, E(0x4286, U(1)), E(0x4282, S(docType)));
 
@@ -456,7 +509,7 @@ public class MediaProbeTests {
     }
 
 
-    private static class Avi {
+    internal static class Avi {
         public static byte[] File(params byte[][] headerChunks) {
             var hdrl = List("hdrl", headerChunks);
             var movi = List("movi", Chunk("00dc", new byte[10]));

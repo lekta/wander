@@ -26,7 +26,8 @@ namespace Wander.Core.Preview;
 /// </summary>
 internal static class FbxReader {
     /// <param name="textures">Where the pictures are looked for.</param>
-    public static MeshData? Read(byte[] bytes, ModelTextures textures) {
+    public static MeshData? Read(byte[] bytes, ModelTextures textures, MeshBudget? budget = null) {
+        budget ??= new MeshBudget();
         if (FbxDocument.Parse(bytes) is not { } root || root.Child("Objects") is not { } objects) {
             return null;
         }
@@ -112,7 +113,7 @@ internal static class FbxReader {
 
         var axis = UpAxis(root);
         var worlds = new Dictionary<long, Matrix4x4>();
-        var mesh = new Builder();
+        var mesh = new Builder(budget);
         foreach (var (geometry, model) in placed) {
             var place = Geometric(models[model]) * World(model, models, parents, worlds, 0) * axis;
             var looks = modelMaterials.TryGetValue(model, out var list)
@@ -296,13 +297,29 @@ internal static class FbxReader {
         // One polygon's corners and its triangles, reused polygon to polygon.
         private readonly List<Vector3> _shape = new();
         private readonly List<int> _cut = new();
+        private readonly MeshBudget _budget;
         private int _triangles;
 
 
+        public Builder(MeshBudget budget) {
+            _budget = budget;
+        }
+
+
+        /// <exception cref="ReadLimitException">
+        /// More vertices than a model has: they are laid down for every
+        /// model a geometry is connected to, polygons or none, and the
+        /// triangle limit does not count them (review 2026-12-28, P1-6).
+        /// </exception>
         public void Add(FbxNode geometry, Matrix4x4 place, List<Look> looks) {
             double[] vertices = Doubles(geometry.Child("Vertices"));
             int[] polygons = Ints(geometry.Child("PolygonVertexIndex"));
             int count = vertices.Length / 3;
+            if (count > MeshFile.MaxVertices) {
+                // Before the points are transformed into an array of their own.
+                throw new ReadLimitException("FBX geometry vertices");
+            }
+            _budget.Steps.Spend((long)count + polygons.Length);
             var points = new Vector3[count];
             for (int i = 0; i < count; i++) {
                 points[i] = Vector3.Transform(new Vector3((float)vertices[i * 3], (float)vertices[i * 3 + 1], (float)vertices[i * 3 + 2]), place);
@@ -410,6 +427,7 @@ internal static class FbxReader {
 
 
         private void AddVertex(Vector3 p, int uvAt, double[] uv) {
+            _budget.Vertices.Spend();
             _positions.Add(p.X);
             _positions.Add(p.Y);
             _positions.Add(p.Z);

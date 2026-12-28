@@ -13,6 +13,12 @@ public class NetworkPathTests {
     [InlineData(@"C:\work\a.txt", false)]
     [InlineData(@"\\?\C:\work\a.txt", false)]
     [InlineData(@"\\.\PhysicalDrive0", false)]
+    [InlineData(@"\\.\UNC\nas\photos\a.jpg", true)]
+    [InlineData(@"\\?\Global\UNC\nas\photos\a.jpg", true)]
+    [InlineData(@"\\?\Global\C:\work\a.txt", false)]
+    [InlineData(@"\\?\GLOBALROOT\Device\Mup\nas\photos\a.jpg", true)]   // the object manager's own name of a share
+    [InlineData(@"\\.\globalroot\Device\LanmanRedirector\nas\photos\a.jpg", true)]
+    [InlineData(@"\\?\GLOBALROOT\Device\HarddiskVolume3\work\a.txt", true)]  // not told from a share: not looked at
     [InlineData("", false)]
     public void Is_TheNetwork(string path, bool network) {
         Assert.Equal(network, NetworkPath.Is(path, Kinds));
@@ -28,6 +34,8 @@ public class NetworkPathTests {
     [InlineData(@"C:\a.jpg", @"E:\links\a.lnk", false)]                // not the network at all
     [InlineData(@"\\?\UNC\nas\x\a.jpg", @"\\nas\docs\a.lnk", false)]
     [InlineData(@"\\nas\x\a.jpg", null, true)]
+    [InlineData(@"\\?\GLOBALROOT\Device\Mup\nas\x\a.jpg", @"\\nas\docs\a.lnk", false)]
+    [InlineData(@"\\?\GLOBALROOT\Device\Mup\other\x\a.jpg", @"E:\links\a.lnk", true)]
     public void IsForeign_ForAFileLyingHere(string target, string? here, bool foreign) {
         Assert.Equal(foreign, NetworkPath.IsForeign(target, here, Kinds));
     }

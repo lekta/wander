@@ -260,6 +260,7 @@ public partial class App : Application {
     /// by both hosts that construct windows: the app and the harness.
     /// </summary>
     internal static void WatchWindowsWhenHeadless() {
+        WatchBindingsWhenHeadless();
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) => {
             if (!Headless || sender is not Window window) {
                 return;
@@ -281,6 +282,62 @@ public partial class App : Application {
             if (Headless) {
                 Log.Warn($"HEADLESS {what} opened ({sender.GetType().Name}) - ON SCREEN");
             }
+        }
+    }
+
+
+    private static bool _bindingsWatched;
+    private static int _bindingErrors;
+
+    /// <summary>
+    /// Binding errors seen since the start, while <see cref="Headless"/> is
+    /// on. A smoke run that saw one exits non-zero (MainWindow's countdown).
+    /// </summary>
+    internal static int BindingErrors => _bindingErrors;
+
+    /// <summary>
+    /// Puts WPF's binding errors into the log while <see cref="Headless"/>
+    /// is on - a line "BINDING ..." each. A mistyped path in a binding
+    /// compiles, throws nothing and shows as an empty label; outside a
+    /// debugger WPF tells nobody. Only under smoke and the harness: a
+    /// user's session pays nothing for it. INFO, not WARN: a container
+    /// being recycled can report a source it has just lost, and the
+    /// scenarios' "no errors" must not go red on that - the smoke run
+    /// judges by the count, the harness report lists the lines.
+    /// </summary>
+    private static void WatchBindingsWhenHeadless() {
+        if (!Headless || _bindingsWatched) {
+            return;
+        }
+
+        _bindingsWatched = true;
+        System.Diagnostics.PresentationTraceSources.Refresh();
+        var source = System.Diagnostics.PresentationTraceSources.DataBindingSource;
+        source.Switch.Level = System.Diagnostics.SourceLevels.Error;
+        source.Listeners.Add(new BindingErrorListener());
+    }
+
+    private sealed class BindingErrorListener : System.Diagnostics.TraceListener {
+        public override void TraceEvent(
+            System.Diagnostics.TraceEventCache? eventCache, string source, System.Diagnostics.TraceEventType eventType, int id,
+            string? format, params object?[]? args) {
+            Report(args is { Length: > 0 } && format is not null ? string.Format(System.Globalization.CultureInfo.InvariantCulture, format, args) : format);
+        }
+
+        public override void TraceEvent(
+            System.Diagnostics.TraceEventCache? eventCache, string source, System.Diagnostics.TraceEventType eventType, int id, string? message) {
+            Report(message);
+        }
+
+        public override void Write(string? message) {
+        }
+
+        public override void WriteLine(string? message) {
+        }
+
+        private static void Report(string? message) {
+            Interlocked.Increment(ref _bindingErrors);
+            Log.Info("BINDING " + (message ?? "").ReplaceLineEndings(" "));
         }
     }
 

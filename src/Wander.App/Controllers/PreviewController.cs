@@ -245,7 +245,9 @@ public sealed partial class PreviewController : ObservableObject {
     // ArchiveEntryCopyAsync for why the queue is kept this short.
     private readonly SemaphoreSlim _archiveCopyGate = new(1, 1);
 
-    private CancellationTokenSource? _previewCts;
+    // Whose load the pane belongs to (PreviewEpoch): begun by every change
+    // of what it is on, asked before anything a load found is written.
+    private readonly PreviewEpoch _epoch = new();
     private CancellationTokenSource? _summaryCts;
     private CancellationTokenSource? _soundsCts;
 
@@ -1770,7 +1772,7 @@ public sealed partial class PreviewController : ObservableObject {
 
         // Tied to the load as well: a new selection cancels it with the
         // load that brought these pictures.
-        _helpersCts = CancellationTokenSource.CreateLinkedTokenSource(_previewCts?.Token ?? CancellationToken.None);
+        _helpersCts = CancellationTokenSource.CreateLinkedTokenSource(_epoch.Current);
         var request = new ReviewOverlay.Request(
             helpers.Peaking, helpers.Sharpness, helpers.Clipping, helpers.Histogram, helpers.AfPoints,
             helpers.Shadows ? ToneCurve.Shadows() : helpers.Highlights ? ToneCurve.Highlights() : null,
@@ -2133,7 +2135,7 @@ public sealed partial class PreviewController : ObservableObject {
             return;
         }
 
-        _previewCts?.Cancel();
+        _epoch.Leave();
         ClearPreviewContent();
         IsLoading = false;
         // A footer held for a picture whose load was just cancelled
@@ -2222,10 +2224,9 @@ public sealed partial class PreviewController : ObservableObject {
     // --- Preview content pipeline --------------------------------------
 
     private void SchedulePreviewUpdate() {
-        _previewCts?.Cancel();
-        _previewCts = new CancellationTokenSource();
+        var load = _epoch.Begin();
         _releasedPath = null;
-        UpdatePreviewAsync(_previewCts.Token).Forget(Log.Current, "UpdatePreview");
+        UpdatePreviewAsync(load).Forget(Log.Current, "UpdatePreview");
     }
 
     /// <summary>
@@ -2419,6 +2420,8 @@ public sealed partial class PreviewController : ObservableObject {
                     return;
                 }
 
+                // No head, and the wait for it may have been overtaken.
+                _epoch.Enter(ct);
                 if (item.Size > MaxArchivePreviewBytes) {
                     _archiveEntryTooBig = true;
                     Kind = PreviewKind.Unsupported;
@@ -2428,6 +2431,7 @@ public sealed partial class PreviewController : ObservableObject {
                 }
 
                 if (await ArchiveEntryCopyAsync(item, ct) is not { } copy) {
+                    _epoch.Enter(ct);
                     Kind = PreviewKind.Unsupported;
 
                     return;
@@ -2685,6 +2689,11 @@ public sealed partial class PreviewController : ObservableObject {
     /// at it.
     /// </summary>
     private async Task LoadFileAsync(string path, CancellationToken ct) {
+        // A load overtaken while it waited - for a device's head, an
+        // archive entry's copy, here for the shell and the first bytes -
+        // goes no further (PreviewEpoch): what it wrote put a file already
+        // left on show, playing and held.
+        _epoch.Enter(ct);
         string ext = Path.GetExtension(path);
 
         // Whether a file opens as a folder is the shell's answer and costs
@@ -2693,6 +2702,7 @@ public sealed partial class PreviewController : ObservableObject {
         // ordinary file without leaving this thread.
         bool isArchive = Archives.Of(path) is { IsRoot: true }
             && await Task.Run(() => CanNavigate(path), ct);
+        _epoch.Enter(ct);
         var route = PreviewRouter.Route(path, isArchive);
 
         // An extension the pane does not know, or none on a file that may
@@ -2706,6 +2716,7 @@ public sealed partial class PreviewController : ObservableObject {
             if (route == PreviewRoute.Unsupported && real is null && await Task.Run(() => LooksLikeTextAsync(path, ct), ct)) {
                 route = PreviewRoute.Text;
             }
+            _epoch.Enter(ct);
         }
 
         // Bytes (HexPolicy): nothing else shows the file, its text is not
@@ -2726,7 +2737,7 @@ public sealed partial class PreviewController : ObservableObject {
 
         // The extension promised a format the file is not - a PDF saved as
         // .png, a video renamed .dat: asked again by its bytes.
-        if (_kind == PreviewKind.Unsupported && !ct.IsCancellationRequested
+        if (_kind == PreviewKind.Unsupported && _epoch.IsCurrent(ct)
             && route is not (PreviewRoute.Unsupported or PreviewRoute.Archive or PreviewRoute.Shortcut)
             && await SniffAsync(path, ct) is { } actual && PreviewRouter.ForExtension(actual) != route) {
             await LoadByContentAsync(path, actual, ct);
@@ -2742,6 +2753,7 @@ public sealed partial class PreviewController : ObservableObject {
     /// extension takes it as its own. False when no route takes it.
     /// </summary>
     private async Task<bool> LoadByContentAsync(string path, string extension, CancellationToken ct) {
+        _epoch.Enter(ct);
         var route = PreviewRouter.ForExtension(extension);
         if (route is PreviewRoute.Unsupported) {
             return false;
@@ -2773,7 +2785,8 @@ public sealed partial class PreviewController : ObservableObject {
                 return null;
             }
         }, ct);
-        if (copy is null || ct.IsCancellationRequested) {
+        _epoch.Enter(ct);
+        if (copy is null) {
             return false;
         }
 
@@ -2827,6 +2840,7 @@ public sealed partial class PreviewController : ObservableObject {
 
     /// <summary>The loader for <paramref name="route"/>; <paramref name="ext"/> picks the highlighting of code (and tells a WebP).</summary>
     private async Task LoadRoutedAsync(string path, PreviewRoute route, string ext, CancellationToken ct) {
+        _epoch.Enter(ct);
         switch (route) {
             case PreviewRoute.Archive:
                 await LoadArchiveAsync(path, ct);
@@ -2836,6 +2850,7 @@ public sealed partial class PreviewController : ObservableObject {
             // compare; one that moves goes to the player.
             case PreviewRoute.Animation:
                 if (await IsAnimatedGifAsync(path, ct)) {
+                    _epoch.Enter(ct);
                     LoadGif(path);
                 } else {
                     await LoadImageAsync(path, ct);
@@ -2858,6 +2873,7 @@ public sealed partial class PreviewController : ObservableObject {
             // unless its header says it moves: then the compositor plays it.
             case PreviewRoute.Image:
                 if (ext.Equals(".webp", StringComparison.OrdinalIgnoreCase) && await IsAnimatedWebpAsync(path, ct)) {
+                    _epoch.Enter(ct);
                     LoadGif(path);
                 } else {
                     await LoadImageAsync(path, ct);
@@ -2893,6 +2909,7 @@ public sealed partial class PreviewController : ObservableObject {
                 if (await Task.Run(() => LooksLikeTextAsync(path, ct), ct)) {
                     await LoadCodeAsync(path, ext, ct);
                 } else {
+                    _epoch.Enter(ct);
                     Kind = PreviewKind.Unsupported;
                 }
                 break;
@@ -3151,6 +3168,10 @@ public sealed partial class PreviewController : ObservableObject {
             // A newer selection took over; it draws its own.
             return true;
         } catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) {
+            // Failed after a newer selection took over: as the cancel above.
+            if (!_epoch.IsCurrent(ct)) {
+                return true;
+            }
             Log.Info($"Zip directory not read: {archive.Archive} ({ex.Message}) - the shell lists it");
             IsCensusLoading = false;
 
@@ -3937,7 +3958,7 @@ public sealed partial class PreviewController : ObservableObject {
 
         CanCheckSignature = false;
         ExecutableFacts = ExecutableCard.Facts(info, Strings.PreviewExeSignatureChecking);
-        CheckSignatureAsync(reader, path, info, dwell: false, _previewCts?.Token ?? CancellationToken.None).Forget(Log.Current, "CheckSignature");
+        CheckSignatureAsync(reader, path, info, dwell: false, _epoch.Current).Forget(Log.Current, "CheckSignature");
     }
 
     /// <summary>
@@ -4019,6 +4040,7 @@ public sealed partial class PreviewController : ObservableObject {
             if (await Task.Run(() => LooksLikeTextAsync(path, ct), ct)) {
                 await LoadTextAsync(path, ct);
             } else {
+                _epoch.Enter(ct);
                 Kind = PreviewKind.Unsupported;
             }
 
@@ -4249,6 +4271,7 @@ public sealed partial class PreviewController : ObservableObject {
         }
 
         string html = await Task.Run(() => PreviewText.MarkdownToHtml(file), ct);
+        _epoch.Enter(ct);
         WebHtml = PreviewText.WrapHtml(html);
         Kind = PreviewKind.Web;
     }
@@ -4270,13 +4293,16 @@ public sealed partial class PreviewController : ObservableObject {
             return null;
         }
 
+        if (!_epoch.IsCurrent(ct)) {
+            return null;
+        }
         if (read is null) {
             Kind = PreviewKind.Unsupported;
 
             return null;
         }
 
-        return ct.IsCancellationRequested ? null : read;
+        return read;
     }
 
 
@@ -4290,10 +4316,12 @@ public sealed partial class PreviewController : ObservableObject {
         try {
             size = await Task.Run(() => new FileInfo(path).Length);
         } catch {
+            _epoch.Enter(ct);
             Kind = PreviewKind.Unsupported;
 
             return;
         }
+        _epoch.Enter(ct);
         if (size > PreviewText.BookMaxFileSize) {
             Kind = PreviewKind.Unsupported;
 
@@ -4310,6 +4338,7 @@ public sealed partial class PreviewController : ObservableObject {
         } catch (OperationCanceledException) {
             return;
         } catch {
+            _epoch.Enter(ct);
             Kind = PreviewKind.Unsupported;
 
             return;

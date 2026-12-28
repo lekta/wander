@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Wander.Core.Sfz;
@@ -11,6 +12,14 @@ namespace Wander.Core.Sfz;
 /// string. Case does not matter. Absolute values are never rewritten.
 /// </summary>
 public static partial class SfzPath {
+    /// <summary>
+    /// The longest a value grows to with its names replaced - the longest
+    /// path Windows takes. Names defined through each other double it at
+    /// every step.
+    /// </summary>
+    public const int MaxExpanded = 32_767;
+
+
     /// <summary>"D:\x\..\y" -> "D:/y"; the root (drive, or server and share) is never climbed out of.</summary>
     public static string Norm(string path) {
         string s = path.Replace('\\', '/');
@@ -106,10 +115,34 @@ public static partial class SfzPath {
     }
 
 
-    /// <summary>"$VAR" names replaced, the longest first.</summary>
+    /// <summary>
+    /// "$VAR" names replaced, the longest first; the result is cut at
+    /// <see cref="MaxExpanded"/> as it grows, not after.
+    /// </summary>
     public static string Expand(string value, IReadOnlyDictionary<string, string> defines) {
+        // Every name starts with "$" (SfzFile): most values have none to look for.
+        if (!value.Contains('$')) {
+            return value;
+        }
+
         foreach (var name in defines.Keys.OrderByDescending(k => k.Length)) {
-            value = value.Replace(name, defines[name], StringComparison.Ordinal);
+            int at = name.Length > 0 ? value.IndexOf(name, StringComparison.Ordinal) : -1;
+            if (at < 0) {
+                continue;
+            }
+
+            string with = defines[name];
+            var grown = new StringBuilder();
+            int from = 0;
+            while (at >= 0 && grown.Length <= MaxExpanded) {
+                grown.Append(value, from, at - from).Append(with);
+                from = at + name.Length;
+                at = value.IndexOf(name, from, StringComparison.Ordinal);
+            }
+            if (grown.Length <= MaxExpanded) {
+                grown.Append(value, from, value.Length - from);
+            }
+            value = grown.ToString(0, Math.Min(grown.Length, MaxExpanded));
         }
 
         return value;

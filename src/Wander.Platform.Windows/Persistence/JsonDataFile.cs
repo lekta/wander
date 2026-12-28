@@ -83,6 +83,9 @@ internal sealed class JsonDataFile {
         }
 
         Settle(outcome, why);
+        if (value is not null && StoreRead.FillHoles(value) is > 0 and int holes) {
+            _log.Warn($"{_name} says null in {holes} place(s) that have no room for it - the defaults there");
+        }
 
         return value;
     }
@@ -188,6 +191,7 @@ internal sealed class JsonDataFile {
 
             return doc.RootElement.ValueKind == JsonValueKind.Object
                 && doc.RootElement.TryGetProperty("Version", out var version)
+                && version.ValueKind == JsonValueKind.Number
                 && version.TryGetInt32(out int number)
                     ? number
                     : null;

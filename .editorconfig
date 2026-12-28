@@ -155,3 +155,30 @@ dotnet_diagnostic.CA1310.severity = warning
 dotnet_diagnostic.CA1806.severity = warning
 dotnet_diagnostic.CA2016.severity = warning
 dotnet_diagnostic.CA2101.severity = warning
+
+# Held at zero (measured 2026-12-28 with AnalysisMode=All: no case in the
+# tree): correctness rules that cost nothing today and stop the first case.
+# check.bat builds with -warnaserror, so a warning here is a red check.
+# ValueTask awaited twice; stackalloc in a loop; a lock or a finalizer that
+# cannot work; log and format strings against their arguments; Buffer and
+# Cast misuse; a Stream.Read whose count is dropped; rethrow that loses the
+# stack; argument exceptions with the wrong name; a virtual call from a
+# constructor; Dispose that skips its base; comparing with NaN; assigning
+# a property to itself; ThreadStatic on a non-static field.
+dotnet_diagnostic.CA2012.severity = warning
+dotnet_diagnostic.CA2014.severity = warning
+dotnet_diagnostic.CA2015.severity = warning
+dotnet_diagnostic.CA2017.severity = warning
+dotnet_diagnostic.CA2018.severity = warning
+dotnet_diagnostic.CA2019.severity = warning
+dotnet_diagnostic.CA2021.severity = warning
+dotnet_diagnostic.CA2022.severity = warning
+dotnet_diagnostic.CA2200.severity = warning
+dotnet_diagnostic.CA2208.severity = warning
+dotnet_diagnostic.CA2214.severity = warning
+dotnet_diagnostic.CA2215.severity = warning
+dotnet_diagnostic.CA2219.severity = warning
+dotnet_diagnostic.CA2241.severity = warning
+dotnet_diagnostic.CA2242.severity = warning
+dotnet_diagnostic.CA2245.severity = warning
+dotnet_diagnostic.CA2259.severity = warning

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -85,6 +86,64 @@ public class FbxReaderTests {
         Assert.Throws<FormatException>(() => FbxDocument.Parse(file, unpackBudget: 115));
         Assert.NotNull(FbxDocument.Parse(file, unpackBudget: 116));
         Assert.Equal(256L * 1024 * 1024, FbxDocument.MaxUnpacked);
+    }
+
+    [Fact]
+    public void Vertices_PastTheBudget_AreNoModel() {
+        // Review 2026-12-28, P1-6: the points are laid down for every model
+        // a geometry is connected to, polygons or none.
+        string path = Temp("quad.fbx", new BinaryFbx(7400, false).Scene(upAxis: 1));
+        byte[] file = File.ReadAllBytes(path);
+
+        Assert.NotNull(FbxReader.Read(file, new ModelTextures(path), new MeshBudget(vertices: 4)));
+        Assert.Throws<ReadLimitException>(() => FbxReader.Read(file, new ModelTextures(path), new MeshBudget(vertices: 3)));
+    }
+
+    [Fact]
+    public void Binary_RecordsThatEndInsideTheirOwnProperties_AreAMalformedFile() {
+        // P1-7: eighteen bytes of record, one raw property that runs to the
+        // end of the file, and the next record starting inside it: every
+        // record kept its own copy of the rest of the file.
+        const int records = 4000;
+        var file = new List<byte>(Encoding.ASCII.GetBytes("Kaydara FBX Binary  "));
+        file.AddRange(new byte[] { 0, 0x1A, 0 });
+        file.AddRange(BitConverter.GetBytes(7400u));
+        int length = file.Count + (records * 18);
+        for (int i = 0; i < records; i++) {
+            int at = file.Count;
+            file.AddRange(BitConverter.GetBytes((uint)(at + 18)));      // the record's end
+            file.AddRange(BitConverter.GetBytes(1u));                   // one property
+            file.AddRange(BitConverter.GetBytes((uint)(length - at - 13)));
+            file.Add(0);                                                // no name
+            file.Add((byte)'R');
+            file.AddRange(BitConverter.GetBytes(length - at - 18));     // ... as long as the rest of the file
+        }
+
+        Assert.Throws<FormatException>(() => Bounded.Run(() => FbxDocument.Parse(file.ToArray())));
+    }
+
+    [Theory]
+    [InlineData(0, 64 * 1024 * 1024, 0)]        // not packed: the bytes must be there
+    [InlineData(1, 16 * 1024 * 1024, 24)]       // packed: zlib does not unpack 24 bytes to 128 MB
+    public void Binary_AnArrayLongerThanItsBytes_IsAMalformedFile_BeforeItIsAllocated(int encoding, int length, int stored) {
+        // P2-5 and the generated inputs of 2026-12-28: 1.5 KB of file were
+        // 128 MB of array before any check of it.
+        var file = new List<byte>(Encoding.ASCII.GetBytes("Kaydara FBX Binary  "));
+        file.AddRange(new byte[] { 0, 0x1A, 0 });
+        file.AddRange(BitConverter.GetBytes(7400u));
+        int end = file.Count + 13 + 1 + 12 + stored;
+        file.AddRange(BitConverter.GetBytes((uint)end));
+        file.AddRange(BitConverter.GetBytes(1u));
+        file.AddRange(BitConverter.GetBytes((uint)(1 + 12 + stored)));
+        file.Add(0);
+        file.Add((byte)'d');
+        file.AddRange(BitConverter.GetBytes(length));
+        file.AddRange(BitConverter.GetBytes(encoding));
+        file.AddRange(BitConverter.GetBytes(stored));
+        file.AddRange(new byte[stored]);
+        file.AddRange(new byte[13]);
+
+        Assert.Throws<FormatException>(() => Bounded.Run(() => FbxDocument.Parse(file.ToArray()), megabytes: 8));
     }
 
     [Fact]
@@ -244,7 +303,7 @@ public class FbxReaderTests {
 
 
     /// <summary>Binary FBX records: 32-bit offsets before 7500, 64-bit from it.</summary>
-    private sealed class BinaryFbx {
+    internal sealed class BinaryFbx {
         private readonly int _version;
         private readonly bool _deflate;
         private readonly List<byte> _out = new();

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -232,7 +233,55 @@ public class SheetReaderTests {
 
     // --- Builders -----------------------------------------------------------
 
-    private static MemoryStream Xlsx((string Name, string Body)[] sheets, string[]? shared = null, string? styles = null, string? hidden = null) {
+    [Fact]
+    public void Ods_SpacesWrittenAsElements_DoNotGrowACellPastItsCut() {
+        // Review 2026-12-28, P1-8: <text:s text:c="2000"/> is 22 characters
+        // of file and 2000 of cell, and the cell was cut after it was built.
+        string spaces = string.Concat(Enumerable.Repeat("<text:s text:c=\"2000\"/>", 100_000));
+        var book = Ods("<table:table table:name=\"S\"><table:table-row><table:table-cell><text:p>a" + spaces + "b</text:p></table:table-cell></table:table-row></table:table>");
+
+        var sheets = Bounded.Run(() => SheetReader.Ods(book))!;
+
+        Assert.Equal(SheetReader.MaxCellChars + 1, sheets[0].Rows[0][0].Length);
+        Assert.StartsWith("a  ", sheets[0].Rows[0][0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ods_TabsBreaksAndEmptyRows_AreCountedToo() {
+        string tabs = string.Concat(Enumerable.Repeat("<text:tab/><text:line-break/>", 5000));
+        string emptyRows = string.Concat(Enumerable.Repeat("<table:table-row/>", 500));
+        string tables = "<table:table table:name=\"S\"><table:table-row><table:table-cell><text:p>a" + tabs + "</text:p></table:table-cell></table:table-row>"
+            + emptyRows + "</table:table><table:table table:name=\"Next\"><table:table-row><table:table-cell><text:p>x</text:p></table:table-cell></table:table-row></table:table>";
+
+        var whole = SheetReader.Ods(Ods(tables))!;
+        // Enough for the cell's ten thousand elements, not for the empty rows after it.
+        var counted = SheetReader.Ods(Ods(tables), scan: 10_200)!;
+
+        Assert.Equal(SheetReader.MaxCellChars + 1, whole[0].Rows[0][0].Length);
+        Assert.Equal(2, whole.Count);
+        Assert.Equal((1, true), (counted.Count, counted[0].Clipped));
+    }
+
+    [Fact]
+    public void Ods_PastTheShownRows_TheRestIsScannedOnATally_NotToTheEndOfTheFile() {
+        // P1-8: a clipped sheet was read on to its end, cell by cell - tens
+        // of gigabytes of XML unpack from a 64 MB file.
+        string row = "<table:table-row><table:table-cell><text:p>x</text:p></table:table-cell></table:table-row>";
+        string tables = "<table:table table:name=\"Long\">" + string.Concat(Enumerable.Repeat(row, SheetReader.MaxRows + 500)) + "</table:table>"
+            + "<table:table table:name=\"Next\">" + row + "</table:table>";
+
+        var all = SheetReader.Ods(Ods(tables))!;
+        // The shown rows are four nodes of cell each; what is left is not 500 rows more.
+        var first = SheetReader.Ods(Ods(tables), scan: 5000)!;
+
+        Assert.Equal(new[] { "Long", "Next" }, all.Select(s => s.Name));
+        Assert.True(all[0].Clipped);
+        Assert.Equal(new[] { "Long" }, first.Select(s => s.Name));
+        Assert.Equal((SheetReader.MaxRows, true), (first[0].Rows.Count, first[0].Clipped));
+    }
+
+
+    internal static MemoryStream Xlsx((string Name, string Body)[] sheets, string[]? shared = null, string? styles = null, string? hidden = null) {
         const string main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         const string rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         var entries = new List<(string, string)>();
@@ -257,7 +306,7 @@ public class SheetReaderTests {
         return Zip(entries.ToArray());
     }
 
-    private static MemoryStream Ods(string tables) {
+    internal static MemoryStream Ods(string tables) {
         string content = "<office:document-content " +
             "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" " +
             "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" " +

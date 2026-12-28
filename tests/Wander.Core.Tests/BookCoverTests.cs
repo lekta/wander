@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -18,7 +19,8 @@ public class BookCoverTests {
         string opf,
         string opfPath = "OEBPS/content.opf",
         string coverPath = "OEBPS/images/cover.png",
-        bool withContainer = true) {
+        bool withContainer = true,
+        byte[]? cover = null) {
 
         var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true)) {
@@ -29,12 +31,36 @@ public class BookCoverTests {
                     </container>"));
             }
             Write(zip, opfPath, Encoding.UTF8.GetBytes(opf));
-            Write(zip, coverPath, _cover);
+            Write(zip, coverPath, cover ?? _cover);
         }
 
         buffer.Position = 0;
 
         return buffer;
+    }
+
+    private const string CoverOpf = "<package><manifest><item id='c' href='images/cover.png' media-type='image/png' properties='cover-image'/></manifest></package>";
+
+    [Fact]
+    public void ACoverThatUnpacksPastThePictureLimit_IsNoCover() {
+        // Review 2026-12-28, P1-10: two megabytes of zip, two gigabytes of
+        // "cover", copied out without a look at its length.
+        var book = Epub(CoverOpf, cover: new byte[33 * 1024 * 1024]);
+
+        Assert.Null(Bounded.Run(() => BookCover.ReadEpubCover(book), megabytes: 8));
+    }
+
+    [Fact]
+    public void APackageDocumentPastItsLimits_IsNoCover() {
+        // The same finding, and the first batch's note: an OPF of half a
+        // gigabyte of <a/> is a tree of tens; nested a hundred thousand
+        // deep it is forty seconds of XDocument.Load.
+        string wide = "<package>" + string.Concat(Enumerable.Repeat("<a/>", 1_100_000)) + CoverOpf[9..];
+        string deep = "<package>" + string.Concat(Enumerable.Repeat("<a>", 100_000)) + string.Concat(Enumerable.Repeat("</a>", 100_000)) + CoverOpf[9..];
+
+        Assert.Null(Bounded.Run(() => BookCover.ReadEpubCover(Epub(wide)), megabytes: 32));
+        Assert.Null(Bounded.Run(() => BookCover.ReadEpubCover(Epub(deep)), seconds: 5, megabytes: 32));
+        Assert.Equal(_cover, BookCover.ReadEpubCover(Epub(CoverOpf)));
     }
 
     private static void Write(ZipArchive zip, string name, byte[] content) {

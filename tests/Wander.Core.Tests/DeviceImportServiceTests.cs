@@ -400,6 +400,36 @@ public class DeviceImportServiceTests {
         Assert.DoesNotContain(scene.Fs.Files.Keys, k => k.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Replace_NoBin_Yes_TheFolderDoesNotLand_TheOldOneIsBack_AndUndoHasNoStepAtIt(bool cancelled) {
+        // Review 2026-12-28, file safety, 1: the folder made for the copy
+        // was a step of the undo, and after the old one went back under
+        // that name the step took the old one.
+        var scene = new Scene();
+        scene.Fs.Directories.Add(@"D:\Photos\Camera");
+        scene.Fs.Files[@"D:\Photos\Camera\kept.jpg"] = System.Text.Encoding.UTF8.GetBytes("old");
+        scene.Bin.Unavailable.Add(@"D:\Photos\Camera");
+        scene.Device.ReadFailures[Shot2] = new Queue<Exception>(new Exception[] {
+            cancelled ? new OperationCanceledException() : new UnauthorizedAccessException("no"),
+        });
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+
+        var result = Assert.Single(await scene.Import(resolver, Camera));
+
+        Assert.Equal(cancelled ? BatchItemStatus.Cancelled : BatchItemStatus.Failed, result.Status);
+        Assert.Equal("old", System.Text.Encoding.UTF8.GetString(scene.Fs.Files[@"D:\Photos\Camera\kept.jpg"]));
+        // The part-made folder went first (the fake file system takes the
+        // folder alone, so its files are not looked for).
+        Assert.Contains(@"DeleteDirectory:D:\Photos\Camera:True", scene.Fs.CallLog);
+        Assert.DoesNotContain(scene.Fs.Directories, d => d.EndsWith(TransientFiles.ReplaceSuffix, StringComparison.OrdinalIgnoreCase));
+
+        Assert.False(scene.Undo.CanUndo);
+        scene.Undo.Undo();
+        Assert.True(scene.Fs.FileExists(@"D:\Photos\Camera\kept.jpg"));
+    }
+
     [Fact]
     public async Task Replace_NoBin_No_IsSkipped() {
         var scene = new Scene();

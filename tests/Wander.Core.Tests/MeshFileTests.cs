@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -489,6 +490,34 @@ public class MeshFileTests {
     }
 
     [Fact]
+    public void Gltf_AMeshUnderManyNodes_IsBuiltUpToTheBudget_AndNotAPointFurther() {
+        // Review 2026-12-28, P1-5: an honest scene - a forest, a box of
+        // bolts - is one mesh under a thousand nodes. Past the triangle
+        // limit only the inner loop stopped: every further node still laid
+        // its points down.
+        string path = Temp("forest.gltf", Encoding.UTF8.GetBytes(TriangleGltfPlaced(10)));
+        var textures = new ModelTextures(path);
+
+        var whole = GltfReader.Read(path, textures, new MeshBudget(triangles: 10))!;
+        var cut = GltfReader.Read(path, textures, new MeshBudget(triangles: 4))!;
+        var fewPoints = GltfReader.Read(path, textures, new MeshBudget(vertices: 7))!;
+
+        Assert.Equal((10, 30), (whole.TriangleCount, whole.VertexCount));
+        Assert.Equal((4, 12), (cut.TriangleCount, cut.VertexCount));
+        Assert.Equal((2, 6), (fewPoints.TriangleCount, fewPoints.VertexCount));
+    }
+
+    [Fact]
+    public void Gltf_APrimitiveWhoseIndicesAreNotThere_LeavesNoPointsBehind() {
+        string json = TriangleGltfPlaced(1).Replace(
+            "\"primitives\":[{", "\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":7},{", StringComparison.Ordinal);
+
+        var mesh = MeshFile.Read(Temp("holes.gltf", Encoding.UTF8.GetBytes(json)))!;
+
+        Assert.Equal((1, 3), (mesh.TriangleCount, mesh.VertexCount));
+    }
+
+    [Fact]
     public void Gltf_CutShort_IsNoModel_NotAnException() {
         string whole = TriangleGltfUnder(1);
 
@@ -514,6 +543,113 @@ public class MeshFileTests {
             """;
 
         Assert.Null(MeshFile.Read(Temp("escape.gltf", Encoding.UTF8.GetBytes(json))));
+    }
+
+
+    // --- PLY --------------------------------------------------------------
+
+    private const string PlyTriangle =
+        "element vertex 3\nproperty float x\nproperty float y\nproperty float z\n" +
+        "element face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n";
+
+    [Fact]
+    public void Ply_AnElementWithoutProperties_HasNoRowsToWalk() {
+        // Review 2026-12-28, P1-1: sixty bytes, and the loop over the rows
+        // of an element that reads nothing never came to the end of the file.
+        string empty = "ply\nformat ascii 1.0\nelement a 9223372036854775807\nend_header\n";
+        string before = "ply\nformat ascii 1.0\nelement a 9223372036854775807\n" + PlyTriangle;
+
+        Assert.Null(Bounded.Run(() => MeshFile.Read(Temp("empty.ply", Encoding.ASCII.GetBytes(empty)))));
+        Assert.Equal(1, Bounded.Run(() => MeshFile.Read(Temp("before.ply", Encoding.ASCII.GetBytes(before))))!.TriangleCount);
+    }
+
+    [Fact]
+    public void Ply_MoreRowsThanTheFileHasBytes_IsNoModel() {
+        string ply = "ply\nformat ascii 1.0\n" + PlyTriangle.Replace("element face 1", "element face 9223372036854775807", StringComparison.Ordinal);
+
+        Assert.Null(Bounded.Run(() => MeshFile.Read(Temp("long.ply", Encoding.ASCII.GetBytes(ply)))));
+    }
+
+    [Fact]
+    public void Ply_VerticesPastTheBudget_AreNoModel() {
+        byte[] ply = Encoding.ASCII.GetBytes("ply\nformat ascii 1.0\n" + PlyTriangle);
+
+        Assert.NotNull(PlyReader.Read(ply, new MeshBudget(vertices: 3)));
+        Assert.Throws<ReadLimitException>(() => PlyReader.Read(ply, new MeshBudget(vertices: 2)));
+    }
+
+
+    // --- 3MF --------------------------------------------------------------
+
+    private const string ThreeMfTriangle =
+        "<object id='1'><mesh><vertices><vertex x='0' y='0' z='0'/><vertex x='1' y='0' z='0'/><vertex x='0' y='1' z='0'/></vertices>" +
+        "<triangles><triangle v1='0' v2='1' v3='2'/></triangles></mesh></object>";
+
+    [Fact]
+    public void ThreeMf_AnObjectPlacedTwice_IsTwoCopies() {
+        var mesh = ThreeMfReader.Read(ThreeMf(ThreeMfTriangle +
+            "<object id='2'><components><component objectid='1'/><component objectid='1' transform='1 0 0 0 1 0 0 0 1 5 0 0'/></components></object>",
+            "<item objectid='2'/>"))!;
+
+        Assert.Equal(2, mesh.TriangleCount);
+        Assert.Equal(6, mesh.VertexCount);
+        Assert.Contains(6f, mesh.Positions);
+    }
+
+    [Fact]
+    public void ThreeMf_AnObjectOfItself_IsNoModel_NotBillionsOfPlacements() {
+        // Review 2026-12-28, P1-2: sixteen levels were allowed, the number
+        // of placements was not counted - four references make 4^16 of them.
+        string self = string.Concat(Enumerable.Repeat("<component objectid='1'/>", 4));
+        var file = ThreeMf($"<object id='1'><components>{self}</components></object>", "<item objectid='1'/>");
+
+        Assert.Throws<ReadLimitException>(() => Bounded.Run(() => ThreeMfReader.Read(file)));
+    }
+
+    [Fact]
+    public void ThreeMf_PlacementsAndVertices_AreCounted() {
+        // A mesh none of whose triangles holds is points only: the triangle
+        // limit never saw it (P1-6).
+        string points = ThreeMfTriangle.Replace("v3='2'", "v3='7'", StringComparison.Ordinal);
+        string four = string.Concat(Enumerable.Repeat("<item objectid='1'/>", 4));
+
+        Assert.NotNull(ThreeMfReader.Read(ThreeMf(ThreeMfTriangle, four), new MeshBudget(vertices: 12, placements: 4)));
+        Assert.Throws<ReadLimitException>(() => ThreeMfReader.Read(ThreeMf(ThreeMfTriangle, four), new MeshBudget(placements: 3)));
+        Assert.Throws<ReadLimitException>(() => ThreeMfReader.Read(ThreeMf(points, four), new MeshBudget(vertices: 11)));
+        // Corners past the points add nothing and are walked all the same,
+        // and so is a reference to an object that is not there.
+        Assert.Throws<ReadLimitException>(() => ThreeMfReader.Read(ThreeMf(points, four), new MeshBudget(steps: 15)));
+        Assert.Throws<ReadLimitException>(() => ThreeMfReader.Read(
+            ThreeMf(ThreeMfTriangle, string.Concat(Enumerable.Repeat("<item objectid='9'/>", 4))), new MeshBudget(placements: 3)));
+    }
+
+    [Fact]
+    public void ThreeMf_RelationshipsPastTheLimit_AreNoModel() {
+        // P1-10: one attribute of a package's .rels unpacks to a gigabyte.
+        string rels = "<Relationships><Relationship Type='x' Target='" + new string('a', 5_000_000) + "'/></Relationships>";
+        var file = ThreeMf(ThreeMfTriangle, "<item objectid='1'/>", rels);
+
+        Assert.Throws<System.Xml.XmlException>(() => Bounded.Run(() => ThreeMfReader.Read(file)));
+    }
+
+    private static MemoryStream ThreeMf(string resources, string build, string? rels = null) {
+        var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true)) {
+            void Entry(string name, string text) {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+                writer.Write(text);
+            }
+
+            Entry("3D/3dmodel.model",
+                "<model xmlns='http://schemas.microsoft.com/3dmanufacturing/core/2015/02'>" +
+                $"<resources>{resources}</resources><build>{build}</build></model>");
+            if (rels is not null) {
+                Entry("_rels/.rels", rels);
+            }
+        }
+        stream.Position = 0;
+
+        return stream;
     }
 
 
@@ -583,7 +719,7 @@ public class MeshFileTests {
         return path;
     }
 
-    private static List<((float X, float Y, float Z) A, (float X, float Y, float Z) B, (float X, float Y, float Z) C)>
+    internal static List<((float X, float Y, float Z) A, (float X, float Y, float Z) B, (float X, float Y, float Z) C)>
         Triangles(int count) {
         var list = new List<((float, float, float), (float, float, float), (float, float, float))>();
         for (int i = 0; i < count; i++) {
@@ -593,7 +729,7 @@ public class MeshFileTests {
         return list;
     }
 
-    private static byte[] BinaryStl(
+    internal static byte[] BinaryStl(
         List<((float X, float Y, float Z) A, (float X, float Y, float Z) B, (float X, float Y, float Z) C)> triangles) {
         var bytes = new byte[80 + 4 + (triangles.Count * 50)];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80), (uint)triangles.Count);
@@ -745,6 +881,15 @@ public class MeshFileTests {
         return json[..close]
             + ",\"uri\":\"data:application/octet-stream;base64," + Convert.ToBase64String(bin) + "\""
             + json[close..];
+    }
+
+    /// <summary>The triangle as a <c>.gltf</c>, its one mesh under <paramref name="times"/> nodes of the scene.</summary>
+    private static string TriangleGltfPlaced(int times) {
+        string all = string.Join(",", Enumerable.Range(0, times));
+
+        return TriangleGltfUnder(1)
+            .Replace("\"scenes\":[{\"nodes\":[0]}]", "\"scenes\":[{\"nodes\":[" + all + "]}]", StringComparison.Ordinal)
+            .Replace("\"nodes\":[{\"mesh\":0}]", "\"nodes\":[" + string.Join(",", Enumerable.Repeat("{\"mesh\":0}", times)) + "]", StringComparison.Ordinal);
     }
 
     private static (string Json, byte[] Bin) SplitGlb(byte[] glb) {

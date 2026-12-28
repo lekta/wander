@@ -94,6 +94,7 @@ You can turn it off in [“Settings” → “File list”](#file-list) (“The 
 
 **The address bar** shows the path in parts; click a part to go to that level.
 To enter a path, click empty space in the bar or press `Ctrl+L` (`Alt+D`), type or paste the path and press `Enter`; `Esc` cancels.
+Windows variables work in the path: `%USERPROFILE%`, `%TEMP%`, `%APPDATA%\..`.
 The triangle on the right or `F4` opens the list of recent folders.
 
 **At startup**, Wander opens in the last folder, on the same file, with the same scroll position and expanded branches.

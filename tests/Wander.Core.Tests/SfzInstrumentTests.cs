@@ -1,5 +1,6 @@
 using System.Text;
 using Wander.Core.Sfz;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -16,6 +17,38 @@ public class SfzInstrumentTests {
             root,
             p => _files.TryGetValue(p, out byte[]? b) && SfzFile.IsSfzPath(p) ? SfzFile.Parse(b) : null,
             p => _files.ContainsKey(p));
+    }
+
+
+    [Fact]
+    public void ForeignNetworkPaths_AreNotThere_WithoutBeingAsked() {
+        // A sample or a part on a host the text names: selecting the
+        // instrument must not connect to it.
+        Write(@"D:\i\a.sfz",
+            "#include \"\\\\198.51.100.7\\s\\part.sfz\"\n"
+            + "<region> sample=\\\\198.51.100.7\\s\\a.wav\n<region> sample=b.wav\n");
+        Write(@"D:\i\b.wav", "");
+        var asked = new List<string>();
+
+        var inst = SfzInstrument.Read(
+            @"D:\i\a.sfz",
+            p => {
+                asked.Add(p);
+
+                return _files.TryGetValue(p, out byte[]? b) && SfzFile.IsSfzPath(p) ? SfzFile.Parse(b) : null;
+            },
+            p => {
+                asked.Add(p);
+
+                return _files.ContainsKey(p);
+            },
+            foreign: p => p.StartsWith(@"\\", StringComparison.Ordinal));
+
+        Assert.DoesNotContain(asked, p => p.StartsWith(@"\\", StringComparison.Ordinal));
+        Assert.Contains(@"D:\i\b.wav", asked);
+        Assert.Equal(new[] { @"\\198.51.100.7\s\a.wav" }, inst.MissingSamples);
+        Assert.Null(inst.Includes.Single().Path);
+        Assert.Equal((false, true), (inst.Regions[0].SampleExists, inst.Regions[1].SampleExists));
     }
 
 
@@ -127,6 +160,44 @@ public class SfzInstrumentTests {
         var inst = Read(@"D:\a\a.sfz");
 
         Assert.Equal(21, inst.Regions.Count);
+    }
+
+
+    [Fact]
+    public void AFileThatIncludesItselfThreeTimes_IsReadOnce_AndTheWalkEnds() {
+        // Review 2026-12-28, P1-3: twenty levels of three includes each are
+        // 3^20 readings of the file.
+        Write(@"D:\a\a.sfz", "<region> sample=x.wav\n#include \"a.sfz\"\n#include \"a.sfz\"\n#include \"a.sfz\"\n");
+        int reads = 0;
+
+        var inst = Bounded.Run(() => SfzInstrument.Read(
+            @"D:\a\a.sfz",
+            p => {
+                reads++;
+
+                return _files.TryGetValue(p, out byte[]? b) ? SfzFile.Parse(b) : null;
+            },
+            p => _files.ContainsKey(p)));
+
+        Assert.Equal(1, reads);
+        Assert.InRange(inst.Regions.Count, 1, SfzInstrument.MaxIncludes + 1);
+    }
+
+
+    [Fact]
+    public void DefinesThatDoubleEachOther_StopAtAPathsLength() {
+        // P1-3: forty names, each two of the one before - 2^40 characters.
+        var text = new StringBuilder("#define $a xxxxxxxx\n");
+        for (int i = 2; i <= 40; i++) {
+            string shorter = "$" + new string('a', i - 1);
+            text.Append("#define $").Append('a', i).Append(' ').Append(shorter).Append(shorter).Append('\n');
+        }
+        text.Append("<region> sample=$").Append('a', 40).Append('\n');
+        Write(@"D:\i\a.sfz", text.ToString());
+
+        var inst = Bounded.Run(() => Read(@"D:\i\a.sfz"));
+
+        Assert.InRange(inst.Regions.Single().Sample!.Length, 1024, SfzPath.MaxExpanded + 16);
     }
 
 

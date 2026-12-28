@@ -576,7 +576,9 @@ public partial class PreviewPane : UserControl {
                 break;
 
             case nameof(PreviewController.WebUri):
-                if (Controller.WebUri is { } uri && await EnsureWebViewReadyAsync()) {
+                // The browser's first start takes a second or two: a page
+                // left meanwhile is not opened - hidden, it held its file.
+                if (Controller.WebUri is { } uri && await EnsureWebViewReadyAsync() && ReferenceEquals(Controller.WebUri, uri)) {
                     WebPreview.DefaultBackgroundColor = System.Drawing.Color.White;
                     _page = uri.AbsoluteUri;
                     try { WebPreview.Source = uri; } catch { /* webview not ready */ }
@@ -584,7 +586,7 @@ public partial class PreviewPane : UserControl {
                 break;
 
             case nameof(PreviewController.WebHtml):
-                if (Controller.WebHtml is { } html && await EnsureWebViewReadyAsync()) {
+                if (Controller.WebHtml is { } html && await EnsureWebViewReadyAsync() && ReferenceEquals(Controller.WebHtml, html)) {
                     // Wander's own page: its stylesheet is dark with the
                     // theme, so the paper under it is too - no white frame
                     // before the page is drawn.

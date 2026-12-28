@@ -64,7 +64,10 @@ internal static class OggTags {
         }
 
         long samples = (LastGranule(stream, serial) ?? 0) - preSkip;
-        TimeSpan? duration = samples > 0 && rate > 0 ? TimeSpan.FromSeconds(samples / (double)rate) : null;
+        // A granule the file made up is more seconds than a TimeSpan holds:
+        // no length then, and the tags all the same.
+        double seconds = samples > 0 && rate > 0 ? samples / (double)rate : 0;
+        TimeSpan? duration = seconds > 0 && seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
         int? bitrate = duration is { TotalSeconds: > 0 } d
             ? (int)Math.Round(stream.Length * 8 / d.TotalSeconds / 1000)
             : nominalKbps;

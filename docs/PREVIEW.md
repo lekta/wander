@@ -8,11 +8,22 @@
 её с кодом).
 
 Правки:
+- чья загрузка пишет в панель → `PreviewEpoch` (Core, тест), исполняет
+  `PreviewController` (`_epoch`); новый `await` в загрузчике — после него
+  `_epoch.Enter(ct)` либо `IsCurrent(ct)`; страница веб-вида после старта
+  браузера → `PreviewPane.OnPreviewPropertyChanged`;
 - предел вложенности модели → `MaxDepth` в `FbxDocument`, `GltfReader`;
   книги — `Fb2Document.MaxDepth`; потолки распаковки → `BlendReader.MaxUnpackedSize`,
   `FbxDocument.MaxUnpacked`;
 - исключения разбора, что значат «не модель» → `MeshFile.Read`; сбой
   загрузчика в панели → `PreviewController.UpdatePreviewAsync`;
+- потолок модели (треугольники, вершины, размещения) → `MeshFile.Max…`,
+  счёт — `MeshBudget`; общий счётчик работы читателя → `ReadBudget`
+  (`Wander.Core`); подключения и токены SFZ → `SfzInstrument.MaxIncludes`,
+  `MaxTokens`, длина раскрытого `$имени` → `SfzPath.MaxExpanded`; знаки
+  `.rels`, OPF → `EmbeddedThumbnail.MaxRelationshipChars`,
+  `BookCover.MaxXmlChars`; дочитывание листа ODS →
+  `SheetReader.MaxScanNodes`; блоки FLAC → `FlacTags.MaxBlocks`;
 - сводка поиска без выделения → `ResultsCensus`,
   `PreviewController.ShowResultsCensus`; резка полигонов FBX →
   `PolygonTriangles`;
@@ -48,6 +59,18 @@
 `RevealRequested`. Поэтому панель живёт и вторым экземпляром: половина
 сплита, «Сравнить», полный экран.
 
+- **Чья загрузка актуальна** — `PreviewEpoch` (Core, тест), по образцу
+  `FolderSession.IsCurrent`: `SchedulePreviewUpdate` зовёт `Begin` —
+  прежняя загрузка отменена, новая несёт свой токен; `Release` — `Leave`.
+  Найденное пишется в панель, только пока загрузка текущая: `Enter(ct)`
+  на входе `LoadFileAsync`, `LoadRoutedAsync`, `LoadByContentAsync` и
+  после `await` перед записью `Kind`, `WebHtml`, `GifUri`, `_hexOffered`
+  бросает отмену (её ловит `UpdatePreviewAsync`), `IsCurrent(ct)` — где
+  выход без исключения. Причина: `Task.Run(…, ct)`, отменённый во время
+  работы, завершается обычно — покинутый файл вставал в панель, играл и
+  был занят. Веб-вид после `EnsureWebViewReadyAsync` сверяет, что
+  `WebUri` / `WebHtml` контроллера — те же: покинутую страницу не
+  открывает.
 - **Что показывать.** Пара — `PreviewPair.Of(выделение, листинг)` (Core,
   тест): ровно два файла с маршрутом, порядок по списку. Один из
   нескольких — `PreviewSubject.Of(цель, каретка, листинг)` (Core, тест):
@@ -681,7 +704,10 @@
   `PreviewLinkOnNetwork`, без `Exists` и переписи; список —
   `IsFolderShortcut` и `ExistingLinkTarget` цель не трогают (ярлык на
   сетевую папку — среди файлов), значок — общий `.lnk` по типу
-  (`SHGFI_USEFILEATTRIBUTES`, без фабрики картинок). `Enter`, двойной
+  (`SHGFI_USEFILEATTRIBUTES`, без фабрики картинок). `.sfz`: сэмпл и
+  `#include` на чужом хосте — «нет файла» без обращения к диску
+  (`SfzInstrument.Read`, параметр `foreign`, тест; `SfzCard` передаёт
+  `IsForeign`). `Enter`, двойной
   щелчок и «Перейти к оригиналу» — действие человека. Метка интернета:
   `ZipFallback` переносит `Zone.Identifier` архива как есть на каждый
   записанный файл (`IFileSystem.CopyZoneMark`); том без потоков — INFO раз
@@ -766,6 +792,34 @@ FBX (смещения и опоры поворота и масштаба, пре
 `InvalidOperationException` (`"mode":"4"`). Исключение загрузчика мимо
 своего `catch` ловит `UpdatePreviewAsync`: ERROR со стеком, `Unsupported`
 и `ExplainUnreadableAsync`.
+
+**Объём работы — счётчиком читателя, не границами файла** (качество
+2026-12-28). Длины и смещения говорят, где файл кончается, а не сколько
+он просит сделать: меш под тысячей узлов, часть, подключающая себя,
+список, замкнутый на себя, — считаные байты. Всё, что файл может
+повторить, тратит `ReadBudget` (один на файл): `Spend` — сверх потолка
+`ReadLimitException` (`FormatException`: «не мой файл»), `TrySpend` —
+читатель оставляет прочитанное. Модели — `MeshBudget` из `MeshFile.Read`:
+вершины (6 млн, кладутся на каждое размещение — FBX, Blender, 3MF, PLY),
+размещения (100 000 — 3MF, и ссылка в никуда в счёт), шаги (`MaxSteps`:
+точки и углы, пройденные на каждом размещении, дали они треугольник или
+нет), треугольники; сверх — «нет просмотра» и WARN
+`[preview] model not read` с путём. glTF один останавливается на
+потолке и показывает, что влезло (сцена с повторами — честный файл):
+примитив спрашивается до того, как положен, первый невлезший кончает
+чтение; WARN `model shown in part`. Замкнутые списки Blender — множеством
+пройденных адресов. FBX: запись лежит в родителе, свойства и дети — в
+записи; массив не выделяется по одной длине из файла — несжатому нужны
+его байты, сжатому — не меньше `длина / 1032` (предел zlib). SFZ: каждый
+файл читается раз, обход — до `MaxIncludes` и `MaxTokens`, дальше то, что
+есть, и WARN `[sfz] parts walked past`. XML из zip вне моделей —
+`MaxCharactersInDocument` (`.rels`, `container.xml`, OPF); OPF ещё и
+предпроходом по глубине, как FB2. Запись zip читается по заявленной длине
+и не дальше (`BookCover` — 32 МБ, как `EmbeddedThumbnail`). ODS: ячейка
+не растёт сверх `MaxCellChars` + 1; узлы внутри ячеек, пустые строки,
+ячейки за сотой и всё после показанных строк идут в один счёт
+(`MaxScanNodes`), сверх — листы, что прочитаны, последний обрезан. Тест на такой
+вход — `Bounded.Run` (время и выделенная память на своём потоке).
 
 **Текстуры** — только диффузная: OBJ `map_Kd` (опции `-bm`, `-s` …
 пропускаются), glTF `baseColorTexture` с `TEXCOORD_0` (картинка из
@@ -1103,6 +1157,9 @@ makernote (`CanonAfInfo`, поворот — `AfGeometry`), но человек
 1. Разбор — в Core (`Preview/`, `Imaging/` или `Icons/`), чистая функция
    от байтов с тестом на байтах из билдера; чтение файла — `System.IO`
    только внутри `Preview/` (ARCHITECTURE, «Когда `IFileSystem`»).
+   Повторы, ссылки и распаковка — через `ReadBudget` («Модели», «Объём
+   работы…»); образец — в `ReaderFuzzTests`, враждебный вход — тест с
+   `Bounded.Run`.
 2. Маршрут — строка в `PreviewRouter` в нужном месте порядка правил и
    тест; расширение — в `ImageFormats` / `FileTypeGroups`, если формат
    входит в группу (панель, миниатюры, действия, тип в поиске берут один

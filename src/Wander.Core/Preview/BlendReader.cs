@@ -47,7 +47,8 @@ internal static class BlendReader {
     private const int ListLimit = 1_000_000;
 
 
-    public static MeshData? Read(byte[] bytes, ModelTextures textures) {
+    public static MeshData? Read(byte[] bytes, ModelTextures textures, MeshBudget? budget = null) {
+        budget ??= new MeshBudget();
         int length = bytes.Length;
         if (bytes.Length > 4 && BinaryPrimitives.ReadUInt32LittleEndian(bytes) == 0xFD2FB528) {
             (bytes, length) = Unpacked(bytes);
@@ -61,7 +62,7 @@ internal static class BlendReader {
         var file = new BlendFile(bytes, length);
         var shown = ShownObjects(file);
         var objects = new Dictionary<long, Matrix4x4>();
-        var builder = new Builder();
+        var builder = new Builder(budget);
         var axis = Matrix4x4.CreateRotationX(-MathF.PI / 2);
         var materials = new Dictionary<long, Look>();
         foreach (var block in file.Blocks.Where(b => b.Code == "OB\0\0")) {
@@ -116,11 +117,15 @@ internal static class BlendReader {
     /// </summary>
     private static HashSet<long>? ShownObjects(BlendFile file) {
         HashSet<long>? shown = null;
+        // A link met twice closes a list on itself. Each list had its own
+        // limit of a million links, and one is walked inside the other:
+        // two pointers of a file made 10^12 steps (review 2026-12-28, P1-4).
+        var walked = new HashSet<long>();
         foreach (var scene in file.Blocks.Where(b => b.Code == "SC\0\0")) {
             var layer = file.Target(file.Pointer(scene, "Scene", "view_layers"));
-            for (int i = 0; layer is not null && i < ListLimit; i++) {
+            for (int i = 0; layer is not null && i < ListLimit && walked.Add(layer.Address); i++) {
                 var entry = file.Target(file.Pointer(layer, "ViewLayer", "object_bases"));
-                for (int k = 0; entry is not null && k < ListLimit; k++) {
+                for (int k = 0; entry is not null && k < ListLimit && walked.Add(entry.Address); k++) {
                     shown ??= new HashSet<long>();
                     int flag = file.Short(entry, "Base", "flag");
                     if ((flag & BaseEnabledInViewport) != 0 && (flag & BaseHidden) == 0) {
@@ -286,13 +291,28 @@ internal static class BlendReader {
         private readonly List<float> _positions = new();
         private readonly List<float> _uvs = new();
         private readonly Dictionary<Look, List<int>> _parts = new();
+        private readonly MeshBudget _budget;
         private int _triangles;
 
 
+        public Builder(MeshBudget budget) {
+            _budget = budget;
+        }
+
+
+        /// <exception cref="ReadLimitException">
+        /// More vertices than a model has: they are laid down for every
+        /// object of a mesh, faces or no faces, and the triangle limit does
+        /// not count them (review 2026-12-28, P1-6).
+        /// </exception>
         public void Add(BlendFile file, Block mesh, Matrix4x4 place, List<Look> looks) {
             int vertices = file.Int(mesh, "Mesh", "totvert");
             int corners = file.Int(mesh, "Mesh", "totloop");
             int polygons = file.Int(mesh, "Mesh", "totpoly");
+            if (vertices > MeshFile.MaxVertices) {
+                // Before anything is sized by it.
+                throw new ReadLimitException("Blender mesh vertices");
+            }
             if (vertices <= 0 || corners <= 0 || polygons <= 0
                 || file.Layer(mesh, "vdata", "position") is not { } positions
                 || file.Layer(mesh, "ldata", ".corner_vert") is not { } cornerVert
@@ -301,6 +321,7 @@ internal static class BlendReader {
                 return;
             }
 
+            _budget.Steps.Spend((long)vertices + corners);
             var bytes = file.Bytes;
             var faceMaterials = file.Layer(mesh, "pdata", "material_index");
             var uv = looks.Any(l => l.Texture is not null) ? file.ActiveUvLayer(mesh) : null;
@@ -385,6 +406,7 @@ internal static class BlendReader {
 
 
         private void AddVertex(Vector3 p, float u, float v) {
+            _budget.Vertices.Spend();
             _positions.Add(p.X);
             _positions.Add(p.Y);
             _positions.Add(p.Z);

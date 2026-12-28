@@ -37,8 +37,19 @@ internal static class ThreeMfReader {
         CloseInput = true,
     };
 
+    /// <summary>The package's relationships: a few lines, not the megabytes a model part is.</summary>
+    private static readonly XmlReaderSettings _relsXml = new() {
+        DtdProcessing = DtdProcessing.Ignore,
+        XmlResolver = null,
+        IgnoreComments = true,
+        IgnoreWhitespace = true,
+        CloseInput = true,
+        MaxCharactersInDocument = EmbeddedThumbnail.MaxRelationshipChars,
+    };
 
-    public static MeshData? Read(Stream stream) {
+
+    public static MeshData? Read(Stream stream, MeshBudget? budget = null) {
+        budget ??= new MeshBudget();
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         string root = PartName(StartPart(zip) ?? DefaultModel);
         var models = new Dictionary<string, Model?>(StringComparer.OrdinalIgnoreCase);
@@ -46,9 +57,9 @@ internal static class ThreeMfReader {
             return null;
         }
 
-        var mesh = new Builder();
+        var mesh = new Builder(budget);
         foreach (var item in model.Build) {
-            Emit(zip, models, item.Path ?? root, item.ObjectId, item.Transform, mesh, 0);
+            Emit(zip, models, item.Path ?? root, item.ObjectId, item.Transform, mesh, 0, budget);
         }
 
         return mesh.ToMesh();
@@ -56,7 +67,15 @@ internal static class ThreeMfReader {
 
 
     /// <summary>One object placed by <paramref name="transform"/>: its triangles, or its components in turn.</summary>
-    private static void Emit(ZipArchive zip, Dictionary<string, Model?> models, string part, string id, double[] transform, Builder mesh, int depth) {
+    /// <exception cref="ReadLimitException">
+    /// More placements than a model has: the depth is bounded, their number
+    /// was not - an object of four references to itself is 4^16 of them
+    /// (review 2026-12-28, P1-2).
+    /// </exception>
+    private static void Emit(
+        ZipArchive zip, Dictionary<string, Model?> models, string part, string id, double[] transform, Builder mesh, int depth, MeshBudget budget) {
+        // Counted before it is looked for: a reference to nothing is walked too.
+        budget.Placements.Spend();
         if (depth > MaxDepth || Load(zip, part, models) is not { } model || !model.Objects.TryGetValue(id, out var obj)) {
             return;
         }
@@ -67,7 +86,7 @@ internal static class ThreeMfReader {
             return;
         }
         foreach (var component in obj.Components) {
-            Emit(zip, models, component.Path ?? part, component.ObjectId, Combine(component.Transform, transform), mesh, depth + 1);
+            Emit(zip, models, component.Path ?? part, component.ObjectId, Combine(component.Transform, transform), mesh, depth + 1, budget);
         }
     }
 
@@ -129,6 +148,9 @@ internal static class ThreeMfReader {
                     current.Positions.Add(Float(reader, "x"));
                     current.Positions.Add(Float(reader, "y"));
                     current.Positions.Add(Float(reader, "z"));
+                    if (current.Positions.Count > MeshFile.MaxVertices * 3L) {
+                        throw new ReadLimitException("3MF object vertices");
+                    }
                     break;
 
                 case "triangle" when current is not null:
@@ -165,7 +187,7 @@ internal static class ThreeMfReader {
             return null;
         }
 
-        using var reader = XmlReader.Create(rels.Open(), _xml);
+        using var reader = XmlReader.Create(rels.Open(), _relsXml);
         while (reader.Read()) {
             if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship"
                 && reader.GetAttribute("Type") == ModelRelationship) {
@@ -307,12 +329,20 @@ internal static class ThreeMfReader {
         private readonly List<float> _positions = new();
         private readonly List<int> _plain = new();
         private readonly Dictionary<MeshColor, List<int>> _coloured = new();
+        private readonly MeshBudget _budget;
         private int _triangles;
+
+
+        public Builder(MeshBudget budget) {
+            _budget = budget;
+        }
 
 
         public void Add(ObjectData obj, double[] m) {
             int vertices = obj.Positions.Count / 3;
             int baseIndex = _positions.Count / 3;
+            _budget.Vertices.Spend(vertices);
+            _budget.Steps.Spend(vertices + (obj.Indices.Count / 3));
             for (int i = 0; i + 2 < obj.Positions.Count; i += 3) {
                 double x = obj.Positions[i], y = obj.Positions[i + 1], z = obj.Positions[i + 2];
                 _positions.Add((float)(x * m[0] + y * m[3] + z * m[6] + m[9]));

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Wander.Core.Persistence;
 
 namespace Wander.Core.Tests;
@@ -58,5 +59,57 @@ public class StoreReadTests {
         Assert.Equal(
             new StoreReadPlan(UseDefaults: false, MayWrite: false, MoveAsideFirst: false),
             StoreRead.Plan(StoreReadOutcome.Newer, firstRead));
+    }
+
+
+    // --- A file that reads, of another shape (review 2026-12-28, P1-13) ---
+
+    private static AppState State(string json) => JsonSerializer.Deserialize<AppState>(json)!;
+
+    [Fact]
+    public void ANullBlock_TakesItsDefault() {
+        var state = State("{\"Settings\":null,\"Session\":null,\"Favorites\":null,\"LastRunVersion\":null}");
+
+        Assert.Equal(4, StoreRead.FillHoles(state));
+
+        Assert.Equal(new AppSettings().Language, state.Settings.Language);
+        Assert.Empty(state.Session.RecentPaths);
+        Assert.Empty(state.Favorites);
+        Assert.Equal("", state.LastRunVersion);
+    }
+
+    [Fact]
+    public void ANullInsideABlock_TakesItsDefault_AndTheRestIsKept() {
+        var state = State("{\"Favorites\":[\"D:\\\\a\"],\"Session\":{\"PreviewWidth\":300,\"RecentPaths\":null,\"DetailsColumns\":null}}");
+
+        Assert.Equal(2, StoreRead.FillHoles(state));
+
+        Assert.Equal(new[] { @"D:\a" }, state.Favorites);
+        Assert.Equal(300, state.Session.PreviewWidth);
+        Assert.Empty(state.Session.RecentPaths);
+        Assert.NotNull(state.Session.DetailsColumns);
+    }
+
+    [Fact]
+    public void ANullInAList_IsDropped_AndARecordInAListIsFilled() {
+        var state = State("{\"Favorites\":[null,\"D:\\\\a\",null],\"Session\":{\"FolderPlaces\":[null,{\"Folder\":null,\"Place\":{\"StoodAmong\":null}}]}}");
+
+        Assert.Equal(5, StoreRead.FillHoles(state));
+
+        Assert.Equal(new[] { @"D:\a" }, state.Favorites);
+        var place = Assert.Single(state.Session.FolderPlaces);
+        Assert.Equal("", place.Folder);
+        Assert.Empty(place.Place!.StoodAmong);
+    }
+
+    [Fact]
+    public void WhatMayBeNull_StaysNull_AndAWholeFileIsNotTouched() {
+        var state = State("{\"Window\":null,\"Session\":{\"LastPath\":null}}");
+
+        Assert.Equal(0, StoreRead.FillHoles(state));
+        Assert.Equal(0, StoreRead.FillHoles(new AppState()));
+
+        Assert.Null(state.Window);
+        Assert.Null(state.Session.LastPath);
     }
 }

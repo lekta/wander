@@ -104,6 +104,7 @@ public sealed class HarnessApp : Wander.App.App {
         RunJournal.Append(
             _context.Scenario.Name, report.Passed, _context.Scenario.Steps.Count - report.Skipped, _clock.Elapsed,
             code switch { 0 => "ok", 2 => "fail", _ => "crash" });
+        RunJournal.AppendFailures(_context.Scenario.Name, report.Failures);
         // The exit question would be answered by policy, but its "no" is
         // what WPF ignores during Shutdown: running operations are stopped
         // on the spot instead (MainWindow.OnClosing).

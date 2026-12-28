@@ -269,6 +269,30 @@ public class ExtractionServiceTests {
     }
 
     [Fact]
+    public async Task Extract_ReplaceNoBin_Yes_CancelledPartWay_UndoTakesWhatLanded_NotTheTargetThatCameBack() {
+        // Review 2026-12-28, file safety, 1 - the import had a step at the
+        // target put back; the extraction must not grow one.
+        var (service, ns, fs, bin, undo) = Setup();
+        ns.AddFile(InnerHuge, "big");
+        fs.Files[TargetReadme] = "old readme"u8.ToArray();
+        fs.Files[TargetHuge] = "old huge"u8.ToArray();
+        bin.Unavailable.Add(TargetReadme);
+        bin.Unavailable.Add(TargetHuge);
+        var resolver = new FakeConflictResolver(ConflictResolution.Replace) { ForGood = true };
+        using var cts = new CancellationTokenSource();
+        ns.AfterReport = _ => cts.Cancel();
+        await service.ExtractAsync(new[] { InnerReadme, InnerHuge }, Target, resolver, cts.Token);
+
+        bin.Unavailable.Clear();
+        int before = bin.CallLog.Count;
+        undo.Undo();
+
+        Assert.Equal(new[] { "Recycle:" + TargetReadme }, bin.CallLog.Skip(before));
+        Assert.Equal("old huge"u8.ToArray(), fs.Files[TargetHuge]);
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
     public async Task Extract_ReplaceNoBin_Yes_TheArchiveFails_EveryTargetIsBack() {
         var (service, ns, fs, bin, undo) = Setup();
         fs.Files[TargetReadme] = "old readme"u8.ToArray();

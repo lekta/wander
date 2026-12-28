@@ -55,6 +55,25 @@ public class SearchControllerTests {
 
     // --- Basic projection --------------------------------------------
 
+    /// <summary>
+    /// No rows to filter: published before <c>SetSource</c> returns, with a
+    /// filter set too. A listing that failed clears the source and then
+    /// says why in the status line - a pass that landed later counted its
+    /// empty list over the error.
+    /// </summary>
+    [Fact]
+    public void AnEmptySource_IsPublishedAtOnce_UnderAFilterToo() {
+        var sc = new SearchController();
+        sc.Reset(RatingFilter.None.PickRank(3));
+        IReadOnlyList<FileSystemEntry>? published = null;
+        sc.FilteredChanged += (rows, _) => published = rows;
+
+        sc.SetSource(Array.Empty<FileSystemEntry>());
+
+        Assert.NotNull(published);
+        Assert.Empty(published);
+    }
+
     [Fact]
     public async Task AListenerThatThrows_IsReportedAtOnce() {
         // A panel failing inside its change notification: the pass is

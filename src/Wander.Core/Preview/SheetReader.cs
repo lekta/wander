@@ -53,6 +53,19 @@ public static class SheetReader {
     /// <summary>Rows of a workbook's sheet read past the shown ones to find its last filled row.</summary>
     private const int MaxScanRows = 200_000;
 
+    /// <summary>
+    /// XML nodes of an OpenDocument workbook that are read and not rows of
+    /// a sheet: the insides of cells, empty rows, cells after the last shown
+    /// column, and everything after the last shown row on the way to the
+    /// next sheet - <see cref="MaxScanRows"/> rows of
+    /// <see cref="MaxColumns"/> cells, at the five nodes a filled cell is
+    /// (the cell, its paragraph, the text and their ends) - seconds of
+    /// reading. Past it the workbook is the sheets read so far: its sheets
+    /// are one XML, and a 64 MB file unpacks to tens of gigabytes of it
+    /// (review 2026-12-28, P1-8).
+    /// </summary>
+    private const long MaxScanNodes = 5L * MaxScanRows * MaxColumns;
+
     private static readonly char[] _delimiters = { ',', ';', '\t', '|' };
 
     private static readonly XmlReaderSettings _xml = new() {
@@ -614,18 +627,22 @@ public static class SheetReader {
     /// <c>number-columns-repeated</c>, which pad a sheet to a million
     /// empty rows - are expanded only up to the last filled cell.
     /// </summary>
-    public static IReadOnlyList<Sheet>? Ods(Stream stream) {
+    public static IReadOnlyList<Sheet>? Ods(Stream stream) => Ods(stream, MaxScanNodes);
+
+    /// <param name="scan">XML nodes read past what is shown, all sheets together.</param>
+    internal static IReadOnlyList<Sheet>? Ods(Stream stream, long scan) {
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.GetEntry("content.xml") is not { } content) {
             return null;
         }
 
         var sheets = new List<Sheet>();
+        var beyond = new ReadBudget("ODS nodes past the shown", scan);
         using var reader = XmlReader.Create(content.Open(), _xml);
-        while (sheets.Count < MaxSheets && reader.Read()) {
+        while (sheets.Count < MaxSheets && !beyond.IsSpent && reader.Read()) {
             if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "table") {
                 string name = Attribute(reader, "name") ?? "";
-                sheets.Add(reader.IsEmptyElement ? new Sheet(name, Array.Empty<string[]>(), 0, false) : OdsSheet(reader, name));
+                sheets.Add(reader.IsEmptyElement ? new Sheet(name, Array.Empty<string[]>(), 0, false) : OdsSheet(reader, name, beyond));
             }
         }
 
@@ -633,22 +650,31 @@ public static class SheetReader {
     }
 
 
-    private static Sheet OdsSheet(XmlReader reader, string name) {
+    /// <param name="beyond">
+    /// Spent on what is read and not shown (<see cref="MaxScanNodes"/>);
+    /// once it is spent the sheet ends where the reader stands, clipped.
+    /// </param>
+    private static Sheet OdsSheet(XmlReader reader, string name, ReadBudget beyond) {
         var rows = new List<string[]>();
         int pendingEmpty = 0;
         bool clipped = false;
         int depth = reader.Depth;
-        while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)) {
+        while (!beyond.IsSpent && reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)) {
+            if (clipped) {
+                // The rest is stepped over node by node, its cells not put together.
+                beyond.TrySpend();
+
+                continue;
+            }
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "table-row") {
                 continue;
             }
 
             int repeat = Repeat(reader, "number-rows-repeated");
-            string[] row = reader.IsEmptyElement ? Array.Empty<string>() : OdsRow(reader);
-            if (clipped) {
-                continue;
-            }
+            string[] row = reader.IsEmptyElement ? Array.Empty<string>() : OdsRow(reader, beyond);
             if (row.Length == 0) {
+                // Shown as nothing, and read all the same.
+                beyond.TrySpend();
                 pendingEmpty += repeat;
 
                 continue;
@@ -665,21 +691,27 @@ public static class SheetReader {
             pendingEmpty = 0;
         }
 
+        clipped |= beyond.IsSpent;
+
         return new Sheet(name, rows, clipped ? null : rows.Count, clipped);
     }
 
 
-    private static string[] OdsRow(XmlReader reader) {
+    private static string[] OdsRow(XmlReader reader, ReadBudget beyond) {
         var cells = new List<string>();
         int pendingEmpty = 0;
+        int seen = 0;
         int depth = reader.Depth;
         while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)) {
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName is not ("table-cell" or "covered-table-cell")) {
                 continue;
             }
+            if (++seen > MaxColumns && !beyond.TrySpend()) {
+                break;
+            }
 
             int repeat = Repeat(reader, "number-columns-repeated");
-            string text = reader.IsEmptyElement ? "" : Cut(OdsCellText(reader));
+            string text = reader.IsEmptyElement ? "" : Cut(OdsCellText(reader, beyond));
             if (text.Length == 0) {
                 pendingEmpty += repeat;
 
@@ -697,15 +729,22 @@ public static class SheetReader {
 
     /// <summary>
     /// A cell's paragraphs, a line each, with the spaces and tabs the
-    /// format writes as elements. The reader is left on the cell's end tag.
+    /// format writes as elements - up to one character past
+    /// <see cref="MaxCellChars"/>, which is what tells <see cref="Cut"/> the
+    /// cell was longer: <c>text:s</c> with a count is 22 characters of file
+    /// and 2000 of cell, a hundred thousand of them were 2 GB put together
+    /// before the cut (review 2026-12-28, P1-8). The reader is left on the
+    /// cell's end tag.
     /// </summary>
-    private static string OdsCellText(XmlReader reader) {
+    private static string OdsCellText(XmlReader reader, ReadBudget beyond) {
         var text = new StringBuilder();
         int depth = reader.Depth;
         int paragraphs = 0;
         // Depth of a comment on the cell - not its text - while inside one.
         int annotation = -1;
-        while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)) {
+        // Every node of a cell is counted: a shown sheet is under a million
+        // of them, and a cell of nothing but empty elements has no other end.
+        while (beyond.TrySpend() && reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth)) {
             if (annotation >= 0) {
                 if (reader.NodeType == XmlNodeType.EndElement && reader.Depth == annotation) {
                     annotation = -1;
@@ -718,20 +757,20 @@ public static class SheetReader {
                 case XmlNodeType.Element:
                     switch (reader.LocalName) {
                         case "p":
-                            if (paragraphs++ > 0) {
+                            if (paragraphs++ > 0 && Room(text) > 0) {
                                 text.Append('\n');
                             }
                             break;
 
                         case "s":
-                            text.Append(' ', Math.Min(Repeat(reader, "c"), MaxCellChars));
+                            text.Append(' ', Math.Min(Repeat(reader, "c"), Room(text)));
                             break;
 
-                        case "tab":
+                        case "tab" when Room(text) > 0:
                             text.Append('\t');
                             break;
 
-                        case "line-break":
+                        case "line-break" when Room(text) > 0:
                             text.Append('\n');
                             break;
 
@@ -742,12 +781,19 @@ public static class SheetReader {
                     break;
 
                 case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace:
-                    text.Append(reader.Value);
+                    string value = reader.Value;
+                    text.Append(value, 0, Math.Min(value.Length, Room(text)));
                     break;
             }
         }
 
         return text.ToString();
+    }
+
+
+    /// <summary>Characters a cell still takes: to <see cref="MaxCellChars"/> and one more.</summary>
+    private static int Room(StringBuilder cell) {
+        return Math.Max(0, MaxCellChars + 1 - cell.Length);
     }
 
 

@@ -426,7 +426,9 @@ public partial class MainWindow : Window {
         };
         timer.Tick += (_, _) => {
             timer.Stop();
-            App.ShutdownWithoutAsking(0);
+            // 3: the window came up and a binding in it did not resolve
+            // (lines "BINDING" in the log) - what a smoke run is for.
+            App.ShutdownWithoutAsking(App.BindingErrors == 0 ? 0 : 3);
         };
         timer.Start();
     }
@@ -1040,6 +1042,9 @@ public partial class MainWindow : Window {
                 break;
             case OpenEditor editor:
                 FileList.OpenEditor(editor.Path);
+                break;
+            case ShowRow show:
+                FolderTrees.ShowRow(show.Pane, show.Path);
                 break;
             // Behind the full screen the keyboard is not the list's: a move
             // asked meanwhile - onto the row after a picture deleted there,

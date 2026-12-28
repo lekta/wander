@@ -132,7 +132,8 @@ public static class FileTypeGroups {
 /// the group, and a mask never matches a folder.
 /// </summary>
 public sealed record FileTypeSelector(FileTypeGroup Group = FileTypeGroup.All, string Mask = "") {
-    public bool HasMask => Mask.Trim().Length > 0;
+    // Null as well: a hand-edited state.json may say "Mask": null.
+    public bool HasMask => !string.IsNullOrWhiteSpace(Mask);
 
 
     public bool Matches(FileSystemEntry entry) {

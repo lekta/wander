@@ -15,6 +15,11 @@
 #                                     циклы и расхождения - в блок
 #                                     docs/ARCHITECTURE.md (между маркерами
 #                                     deps:generated)
+#     .\tools\deps.ps1 -Check       сверка с блоком в ARCHITECTURE.md: ребро
+#                                     цикла или расхождение namespace, которых
+#                                     там нет, - код 1 (шаг check.bat). Известные
+#                                     циклы - базлайн: новые не проходят молча,
+#                                     старые не красят каждую проверку.
 #
 # Что считается:
 #   * рёбра проект -> проект;
@@ -30,7 +35,8 @@
 [CmdletBinding()]
 param(
     [string]$Out,
-    [switch]$UpdateDoc
+    [switch]$UpdateDoc,
+    [switch]$Check
 )
 
 $ErrorActionPreference = 'Stop'
@@ -343,6 +349,49 @@ if ($mismatches.Count -eq 0) {
     foreach ($m in ($mismatches | Sort-Object)) {
         Add-Line ("  " + $m) -Brief
     }
+}
+
+# Cycle edges and mismatches of a brief report, as "project|line".
+function Get-Debts($lines) {
+    $set = New-Object System.Collections.Generic.HashSet[string]
+    $section = ''
+    foreach ($line in $lines) {
+        if ($line -match '^-- (.+?)(: levels)? --\s*$') {
+            $section = $matches[1]
+        } elseif ($line -match '^\s{4}(\S+ -> \S+)\s*$') {
+            [void]$set.Add($section + '|' + $matches[1])
+        } elseif ($section -like 'namespace*' -and $line -match '^\s{2}(\S.*)$' -and $matches[1] -ne '(none)') {
+            [void]$set.Add($section + '|' + $matches[1])
+        }
+    }
+
+    return ,$set
+}
+
+if ($Check) {
+    $doc = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'docs/ARCHITECTURE.md'))
+    $iBegin = $doc.IndexOf('<!-- deps:generated:begin -->')
+    $iEnd = $doc.IndexOf('<!-- deps:generated:end -->')
+    if ($iBegin -lt 0 -or $iEnd -lt $iBegin) {
+        Write-Output '  deps markers not found in docs/ARCHITECTURE.md'
+        exit 1
+    }
+    $known = Get-Debts ($doc.Substring($iBegin, $iEnd - $iBegin) -split "`r?`n")
+    $now = Get-Debts $brief
+    $new = @($now | Where-Object { -not $known.Contains($_) } | Sort-Object)
+    $gone = @($known | Where-Object { -not $now.Contains($_) } | Sort-Object)
+    if ($gone.Count -gt 0) {
+        Write-Output ('  {0} known debt(s) are gone - run .\tools\deps.ps1 -UpdateDoc:' -f $gone.Count)
+        $gone | ForEach-Object { Write-Output ('    ' + $_.Replace('|', ': ')) }
+    }
+    if ($new.Count -gt 0) {
+        Write-Output '  new cycle edges or namespace mismatches (ARCHITECTURE, rule O7):'
+        $new | ForEach-Object { Write-Output ('    ' + $_.Replace('|', ': ')) }
+        Write-Output '  turn the dependency round, or - decided as a debt - .\tools\deps.ps1 -UpdateDoc'
+        exit 1
+    }
+    Write-Output ('  no new cycles between folders ({0} known edge(s))' -f $known.Count)
+    exit 0
 }
 
 $text = $report -join [Environment]::NewLine

@@ -26,6 +26,13 @@ public static class EmbeddedThumbnail {
     /// <summary>A picture entry past this is not a thumbnail.</summary>
     private const long MaxPictureBytes = 32L * 1024 * 1024;
 
+    /// <summary>
+    /// Characters of a package's <c>_rels/.rels</c>: a dozen lines in a real
+    /// one, and one attribute of a gigabyte in a megabyte of zip (review
+    /// 2026-12-28, P1-10). The reader counts as it reads and stops there.
+    /// </summary>
+    internal const long MaxRelationshipChars = 4 * 1024 * 1024;
+
     private const string ThumbnailRelationship = "/metadata/thumbnail";
 
     private static readonly HashSet<string> _openDocument = new(StringComparer.OrdinalIgnoreCase) {
@@ -42,6 +49,7 @@ public static class EmbeddedThumbnail {
         DtdProcessing = DtdProcessing.Ignore,
         XmlResolver = null,
         CloseInput = true,
+        MaxCharactersInDocument = MaxRelationshipChars,
     };
 
 

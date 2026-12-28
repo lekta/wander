@@ -1522,13 +1522,16 @@ public sealed class ScenarioRunner {
     private void AssertPane(JsonElement step) {
         double window = _window.ActualWidth;
         double pane = _vm.IsPreviewVisible ? _vm.PreviewWidth : 0;
-        double list = window - pane;
-        _report.Note($"window {window:F0} px, preview pane {pane:F0} px, list about {list:F0} px");
+        // The list as it is laid out, not "window minus pane": the folders
+        // column takes its share too, and the subtraction passed a list
+        // of fifty pixels as one of three hundred and fifty.
+        double list = _window.FileList.ActualWidth;
+        _report.Note($"window {window:F0} px, preview pane {pane:F0} px, list {list:F0} px");
 
         int minList = step.Int("minList", 0);
         if (minList > 0 && list < minList) {
             throw new InvalidOperationException(
-                $"the file list has about {list:F0} px of a {window:F0} px window, less than {minList}");
+                $"the file list has {list:F0} px of a {window:F0} px window, less than {minList}");
         }
     }
 

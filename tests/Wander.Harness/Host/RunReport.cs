@@ -12,6 +12,7 @@ public sealed class RunReport {
     private readonly RunContext _context;
     private readonly List<string> _steps = new();
     private readonly List<string> _notes = new();
+    private readonly List<string> _failures = new();
     private string? _fatal;
 
 
@@ -32,6 +33,14 @@ public sealed class RunReport {
     /// </summary>
     public int Skipped { get; private set; }
 
+    /// <summary>
+    /// The steps that failed, one line each: number, verb and the first
+    /// line of the reason. The batch journal keeps them by name
+    /// (<see cref="RunJournal.AppendFailures"/>), so a step that fails one
+    /// run in five is counted rather than rerun.
+    /// </summary>
+    public IReadOnlyList<string> Failures => _failures;
+
 
     public void Step(int index, string verb, string outcome, long ms, string? detail = null) {
         _steps.Add($"| {index} | `{verb}` | {outcome} | {ms} | {detail ?? ""} |");
@@ -39,6 +48,9 @@ public sealed class RunReport {
             Passed++;
         } else if (outcome == "skipped") {
             Skipped++;
+        } else if (outcome == "FAIL") {
+            string reason = (detail ?? "").Split('\n')[0].Trim();
+            _failures.Add($"step {index} {verb}: {reason}");
         }
     }
 
@@ -102,6 +114,10 @@ public sealed class RunReport {
         // process ended up, and metrics.json holds the series.
         Section(sb, "SYS", lines.Where(l => l.Message.StartsWith("SYS ", StringComparison.Ordinal)).TakeLast(5));
         Section(sb, "WARN / ERROR", lines.Where(l => l.Level != "INFO"));
+        // Bindings that did not resolve (App.WatchBindingsWhenHeadless).
+        // Not a failure of the run: read them - a path mistyped in XAML
+        // is here and nowhere else.
+        Section(sb, "Binding errors", lines.Where(l => l.Message.StartsWith("BINDING ", StringComparison.Ordinal)));
 
         if (_fatal is not null) {
             sb.AppendLine("## Fatal");

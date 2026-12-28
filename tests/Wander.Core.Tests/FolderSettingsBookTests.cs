@@ -19,6 +19,14 @@ public class FolderSettingsBookTests {
     // --- Find, SetView, Touch ---
 
     [Fact]
+    public void ANullWhereARecordBelongs_IsPassedOver() {
+        // A hand-edited folders.json: "Folders": [null, {...}].
+        var book = new FolderSettingsBook(new[] { null!, Pin(Photos, ViewMode.Gallery) });
+
+        Assert.Equal(1, book.Count);
+    }
+
+    [Fact]
     public void Find_IgnoresCaseAndTrailingSeparator() {
         var book = new FolderSettingsBook(new[] { Pin(Photos, ViewMode.Gallery) });
 

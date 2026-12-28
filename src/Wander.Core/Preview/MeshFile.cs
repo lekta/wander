@@ -1,4 +1,5 @@
 using Wander.Core.FileSystem;
+using Wander.Core.Logging;
 
 namespace Wander.Core.Preview;
 
@@ -151,6 +152,29 @@ public static class MeshFile {
     /// </summary>
     public const int MaxTriangles = 2_000_000;
 
+    /// <summary>
+    /// The most vertices: a corner for every triangle of the largest model.
+    /// Triangles alone are not the measure - points are laid down for every
+    /// placement of a mesh, and a mesh with no face that holds is points
+    /// only (review of 2026-12-28).
+    /// </summary>
+    public const int MaxVertices = 3 * MaxTriangles;
+
+    /// <summary>
+    /// How many times a file may place its parts - objects in objects, a mesh
+    /// under many nodes. A real scene is some thousands; depth alone does not
+    /// stop four references a level, sixteen levels down.
+    /// </summary>
+    internal const int MaxPlacements = 100_000;
+
+    /// <summary>
+    /// Points and corners gone over while a model is put together, each
+    /// placement of a mesh counted again: the largest model is twelve
+    /// million. What a placement adds is not the measure - corners that
+    /// point past the points are walked and add nothing.
+    /// </summary>
+    internal const long MaxSteps = 64_000_000;
+
     /// <summary>How much of a text model to read. A 200 MB OBJ is not a preview.</summary>
     private const long MaxFileSize = 256L * 1024 * 1024;
 
@@ -203,18 +227,28 @@ public static class MeshFile {
 
             string ext = Path.GetExtension(path);
             var textures = new ModelTextures(path);
+            var budget = new MeshBudget();
             MeshData? mesh = ext.ToLowerInvariant() switch {
                 ".stl" => StlReader.Read(SharedRead.ReadAllBytes(path)),
                 ".obj" => ObjReader.Read(path, textures),
-                ".glb" or ".gltf" => GltfReader.Read(path, textures),
-                ".ply" => PlyReader.Read(SharedRead.ReadAllBytes(path)),
-                ".fbx" => FbxReader.Read(SharedRead.ReadAllBytes(path), textures),
-                _ when ext.StartsWith(BlendExtension, StringComparison.OrdinalIgnoreCase) => BlendReader.Read(SharedRead.ReadAllBytes(path), textures),
-                ".3mf" => ReadPackage(path),
+                ".glb" or ".gltf" => GltfReader.Read(path, textures, budget),
+                ".ply" => PlyReader.Read(SharedRead.ReadAllBytes(path), budget),
+                ".fbx" => FbxReader.Read(SharedRead.ReadAllBytes(path), textures, budget),
+                _ when ext.StartsWith(BlendExtension, StringComparison.OrdinalIgnoreCase) => BlendReader.Read(SharedRead.ReadAllBytes(path), textures, budget),
+                ".3mf" => ReadPackage(path, budget),
                 _ => null,
             };
 
+            if (budget.Triangles.IsSpent || budget.Vertices.IsSpent || budget.Steps.IsSpent) {
+                // glTF alone stops at the limit and shows what fits.
+                Log.Warn($"[preview] model shown in part, cut at the limit: {path}");
+            }
+
             return mesh is not null && mesh.TriangleCount > 0 ? mesh : null;
+        } catch (ReadLimitException ex) {
+            Log.Warn($"[preview] model not read, {ex.Message}: {path}");
+
+            return null;
         } catch (Exception ex) when (
             ex is IOException or UnauthorizedAccessException or NotSupportedException
                 or OutOfMemoryException or FormatException or ArgumentException
@@ -232,10 +266,10 @@ public static class MeshFile {
     }
 
 
-    private static MeshData? ReadPackage(string path) {
+    private static MeshData? ReadPackage(string path, MeshBudget budget) {
         using var stream = SharedRead.Open(path);
 
-        return ThreeMfReader.Read(stream);
+        return ThreeMfReader.Read(stream, budget);
     }
 
 
@@ -290,4 +324,32 @@ public static class MeshFile {
     internal static MeshData Single(float[] positions, int[] indices) {
         return new MeshData(positions, new[] { new MeshPart(indices, null) });
     }
+}
+
+
+/// <summary>
+/// What one model may cost (<see cref="ReadBudget"/>): the vertices laid
+/// down, the placements walked and, for a reader that stops at the limit
+/// instead of refusing, the triangles. One per file, made by
+/// <see cref="MeshFile.Read"/> and handed to the format's reader; a test
+/// hands a small one.
+/// </summary>
+internal sealed class MeshBudget {
+    public MeshBudget(
+        int triangles = MeshFile.MaxTriangles, int vertices = MeshFile.MaxVertices, int placements = MeshFile.MaxPlacements,
+        long steps = MeshFile.MaxSteps) {
+        Triangles = new ReadBudget("model triangles", triangles);
+        Vertices = new ReadBudget("model vertices", vertices);
+        Placements = new ReadBudget("model placements", placements);
+        Steps = new ReadBudget("model steps", steps);
+    }
+
+
+    public ReadBudget Triangles { get; }
+
+    public ReadBudget Vertices { get; }
+
+    public ReadBudget Placements { get; }
+
+    public ReadBudget Steps { get; }
 }

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
 using Wander.App.Resources;
+using Wander.Core;
+using Wander.Core.FileSystem;
 using Wander.Core.Localization;
 using Wander.Core.Sfz;
 
@@ -60,7 +62,8 @@ public sealed class SfzCard {
             return null;
         }
 
-        var instrument = SfzInstrument.Read(path, p => ReadPart(p, path, root), File.Exists);
+        var kindOf = ServiceLocator.Get<IVolumeInfoProvider>().KindOf;
+        var instrument = SfzInstrument.Read(path, p => ReadPart(p, path, root), File.Exists, p => NetworkPath.IsForeign(p, path, kindOf));
         var facts = new List<SfzFact>();
         if (SfzKeyboard.Range(instrument) is { } range) {
             facts.Add(new SfzFact($"{SfzNotes.KeyName(range.Lo)}\u2013{SfzNotes.KeyName(range.Hi)}"));

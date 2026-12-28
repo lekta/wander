@@ -365,6 +365,15 @@ internal class FakeFileSystem : IFileSystem {
 
             throw FileInUse.Error(source);
         }
+        // A name taken is refused, as File.Move and Directory.Move refuse it:
+        // the fake used to write over the file there, and a rename onto a
+        // neighbour "worked" in tests and lost the neighbour (2026-12-28).
+        // The same name in another case is the item itself.
+        if (!string.Equals(source, destination, StringComparison.OrdinalIgnoreCase)
+            && (Files.ContainsKey(source) || Directories.Contains(source))
+            && (Files.ContainsKey(destination) || (Directories.Contains(destination) && !LeftOnMove.ContainsKey(source)))) {
+            throw new IOException($"Cannot create a file when that file already exists: {destination}");
+        }
 
         if (Files.TryGetValue(source, out byte[]? data)) {
             // Across volumes a move is a copy: it reports its bytes, and a

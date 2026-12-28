@@ -34,7 +34,7 @@
                                  │  ждёт конца текущего                           ▼
                                  └─ эффекты ◀── StateChanged (проекция панелей, VM) ◀─ (состояние, эффекты)
      Navigate, ReadBranch, ProbeChevrons, ProbeMissing, ScheduleThrottle — сам;
-     FocusZone, FocusRow, ApplyListSelection, OpenEditor — окну (ViewEffectRequested)
+     FocusZone, FocusRow, ShowRow, ApplyListSelection, OpenEditor — окну (ViewEffectRequested)
 ```
 
 - **Состояние** — `WorkspaceState`, неизменяемые record'ы: `Folder` (путь,
@@ -174,7 +174,17 @@
   — `Vm.Nav.X`. Крошки — `PathCrumbs.Split`, shell-сентинел одной
   крошкой; поле — `Ctrl+L` / клик по пустому, выход — `Esc`, потеря
   фокуса, удавшаяся навигация. `RecentPaths` (Core) — MRU 20 без дублей,
-  `AppState.Session.RecentPaths`, `F4`.
+  `AppState.Session.RecentPaths`, `F4`. Введённый текст —
+  `AddressInput.Resolve` (Core, тест): `%ИМЯ%` — значением переменной
+  окружения, полный путь после раскрытия нормализуется (`%APPDATA%\..`);
+  неизвестное имя остаётся текстом — путь не найден
+  (`StatusPathNotFound`). Крошки и MRU не раскрываются.
+- **Панель прокручивается к раскрытой строке**: спуск до пути, дошедший
+  до конца (`PanelRules.ContinueReveal`), даёт эффект `ShowRow(панель,
+  путь)` — `FolderTreesView.ShowRow`, `ScrollIntoView` без переноса
+  клавиатуры. Так открытая папка видна после перехода откуда угодно;
+  раньше панель прокручивал только фокус строки. Свёрнутая панель эффект
+  пропускает.
 - **Подсветка у каждой панели своя**: курсор — в модели, активная — у
   панели с клавиатурой; переход из одной панели курсор другой не трогает.
 - **Панель не уезжает вбок**: `FolderTreesView.Line_RequestBringIntoView`

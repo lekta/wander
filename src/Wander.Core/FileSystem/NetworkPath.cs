@@ -11,10 +11,18 @@ namespace Wander.Core.FileSystem;
 /// (<c>GetDriveType</c>, which does not go out either).
 /// </summary>
 public static class NetworkPath {
+    private const string GlobalRoot = "GLOBALROOT";
+
+    private static readonly string[] _redirectors = { @"GLOBALROOT\Device\Mup\", @"GLOBALROOT\Device\LanmanRedirector\" };
+
+
     /// <summary>
     /// <paramref name="path"/> is on the network: <c>\\host\share\...</c>,
     /// <c>\\?\UNC\host\...</c>, or a letter whose volume is a network drive.
     /// <c>\\?\C:\</c>, <c>\\.\</c> and the rest of the local forms are not.
+    /// <c>\\?\GLOBALROOT\...</c> is: the object manager's namespace names a
+    /// share too (<c>Device\Mup\host\share</c>), in more spellings than can
+    /// be listed, and nothing a file refers to honestly is written that way.
     /// </summary>
     public static bool Is(string path, Func<string, VolumeKind> kindOf) {
         return PlaceOf(path, kindOf) is not null;
@@ -61,11 +69,29 @@ public static class NetworkPath {
         if (string.IsNullOrEmpty(path)) {
             return null;
         }
-        if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) {
-            return HostOf(path[@"\\?\UNC\".Length..]);
-        }
         if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal)) {
-            return null;
+            string device = path[4..];
+            // "Global" is the same directory of devices under another name.
+            while (device.StartsWith(@"Global\", StringComparison.OrdinalIgnoreCase)) {
+                device = device[@"Global\".Length..];
+            }
+            if (device.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase)) {
+                return HostOf(device[4..]);
+            }
+            if (!device.StartsWith(@"GLOBALROOT\", StringComparison.OrdinalIgnoreCase)) {
+                return null;
+            }
+
+            // The redirector by its device name: the host follows. Any
+            // other name under the root is not told from a share, and is
+            // one place of its own - foreign to every file not lying there.
+            foreach (string redirector in _redirectors) {
+                if (device.StartsWith(redirector, StringComparison.OrdinalIgnoreCase)) {
+                    return HostOf(device[redirector.Length..]) ?? GlobalRoot;
+                }
+            }
+
+            return GlobalRoot;
         }
         if (path.StartsWith(@"\\", StringComparison.Ordinal)) {
             return HostOf(path[2..]);

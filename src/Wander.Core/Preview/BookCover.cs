@@ -29,6 +29,15 @@ public static class BookCover {
     /// </summary>
     private const long MaxFileSize = 64L * 1024 * 1024;
 
+    /// <summary>A cover entry past this is not a cover: what <see cref="EmbeddedThumbnail"/> allows a picture.</summary>
+    private const long MaxCoverBytes = 32L * 1024 * 1024;
+
+    /// <summary>Characters of the container and of the package document: a manifest of thousands of files is under a megabyte.</summary>
+    private const long MaxXmlChars = 4 * 1024 * 1024;
+
+    /// <summary>Levels of elements in them; a real one is four deep.</summary>
+    private const int MaxXmlDepth = 64;
+
     private static readonly HashSet<string> _extensions = new(StringComparer.OrdinalIgnoreCase) {
         ".fb2", ".epub",
     };
@@ -106,15 +115,18 @@ public static class BookCover {
         string full = string.IsNullOrEmpty(folder) ? href : folder + "/" + href;
 
         var entry = zip.GetEntry(Normalize(full)) ?? zip.GetEntry(Normalize(href));
-        if (entry is null) {
+        // By the length the zip states, and no more than it is read: two
+        // megabytes of zip are two gigabytes of "cover" (review 2026-12-28,
+        // P1-10).
+        if (entry is null || entry.Length == 0 || entry.Length > MaxCoverBytes) {
             return null;
         }
 
         using var content = entry.Open();
-        using var buffer = new MemoryStream();
-        content.CopyTo(buffer);
+        var bytes = new byte[entry.Length];
+        content.ReadExactly(bytes);
 
-        return buffer.Length == 0 ? null : buffer.ToArray();
+        return bytes;
     }
 
     private static string? FindOpfPath(ZipArchive zip) {
@@ -164,17 +176,34 @@ public static class BookCover {
         return cover is null ? null : Attr(cover, "href");
     }
 
+    /// <summary>
+    /// The entry as a document, or null when it is not XML or not the size
+    /// of one: past <see cref="MaxXmlChars"/> (the reader counts and stops)
+    /// or nested past <see cref="MaxXmlDepth"/>. The depth is asked in a
+    /// pass of its own, before the document is built: building takes time
+    /// by the square of it (<see cref="Fb2Document"/> met the same).
+    /// </summary>
     private static XDocument? LoadXml(ZipArchiveEntry? entry) {
         if (entry is null) {
             return null;
         }
 
+        var settings = new XmlReaderSettings {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = MaxXmlChars,
+        };
         try {
+            using (var probe = XmlReader.Create(entry.Open(), settings)) {
+                while (probe.Read()) {
+                    if (probe.Depth > MaxXmlDepth) {
+                        return null;
+                    }
+                }
+            }
+
             using var content = entry.Open();
-            using var reader = XmlReader.Create(content, new XmlReaderSettings {
-                DtdProcessing = DtdProcessing.Prohibit,
-                XmlResolver = null,
-            });
+            using var reader = XmlReader.Create(content, settings);
 
             return XDocument.Load(reader);
         } catch (Exception ex) when (ex is XmlException or IOException or InvalidDataException) {

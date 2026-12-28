@@ -71,15 +71,15 @@ public class FontHeaderTests {
     }
 
 
-    private static NameRecord Name(ushort platform, ushort encoding, ushort language, ushort id, byte[] text) {
+    internal static NameRecord Name(ushort platform, ushort encoding, ushort language, ushort id, byte[] text) {
         return new NameRecord(platform, encoding, language, id, text);
     }
 
-    private static byte[] Utf16(string text) {
+    internal static byte[] Utf16(string text) {
         return Encoding.BigEndianUnicode.GetBytes(text);
     }
 
-    private static byte[] Font(params NameRecord[] names) {
+    internal static byte[] Font(params NameRecord[] names) {
         return Font(null, names);
     }
 
@@ -155,5 +155,5 @@ public class FontHeaderTests {
     }
 
 
-    private sealed record NameRecord(ushort Platform, ushort Encoding, ushort Language, ushort Id, byte[] Text);
+    internal sealed record NameRecord(ushort Platform, ushort Encoding, ushort Language, ushort Id, byte[] Text);
 }

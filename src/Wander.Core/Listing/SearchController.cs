@@ -325,7 +325,10 @@ public sealed class SearchController : INotifyPropertyChanged {
         var rating = _rating;
         var source = _source;
 
-        if (name.IsEmpty && type.IsEmpty && shot.Query.IsEmpty && !rating.IsActive) {
+        // No filter, or nothing to filter: published at once. An empty
+        // source is what a listing that failed leaves, and its error is said
+        // after - a pass landing later counted its empty list over it.
+        if (source.Count == 0 || (name.IsEmpty && type.IsEmpty && shot.Query.IsEmpty && !rating.IsActive)) {
             SetShotApplied(null);
             Publish(source);
             return;

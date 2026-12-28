@@ -199,6 +199,28 @@ public class PanelRulesTests {
     // --- Where the open folder is ----------------------------------------------
 
     /// <summary>
+    /// A panel opened down to the open folder asks for its line on screen,
+    /// once the levels on the way are read - wherever the folder was opened
+    /// from, the keyboard not being in the panel.
+    /// </summary>
+    [Fact]
+    public void AFolderOpenedFromTheAddressBar_IsScrolledToInItsPanel() {
+        var s = Scene().Start().Navigate(E).Navigate(C, NavigationSource.Address);
+
+        Assert.True(s.Shows(Pane.Drives, C));
+        Assert.Equal(new ShowRow(Pane.Drives, C), Assert.Single(s.Effects.OfType<ShowRow>()));
+        Assert.Empty(s.Effects.OfType<FocusRow>());
+    }
+
+    /// <summary>A reveal that ends short of its path - the folder is not in its level - scrolls to nothing.</summary>
+    [Fact]
+    public void AFolderThePanelDoesNotHold_IsNotScrolledTo() {
+        var s = Scene().Start().Navigate(@"C:\A\Gone", NavigationSource.Address);
+
+        Assert.Empty(s.Effects.OfType<ShowRow>());
+    }
+
+    /// <summary>
     /// P-10: a folder opened from the bookmarks has its place there, going
     /// deeper too; one they cannot reach goes to the drives, and the
     /// bookmarks keep their cursor (P-21 since 2026-09-23).

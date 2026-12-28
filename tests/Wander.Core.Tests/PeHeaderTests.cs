@@ -61,7 +61,7 @@ public class PeHeaderTests {
 
 
     /// <summary>The smallest header the reader accepts: DOS stub pointer, COFF header, optional header, directories.</summary>
-    private static byte[] Pe(ushort machine, bool wide, ushort subsystem, bool dll, bool clr) {
+    internal static byte[] Pe(ushort machine, bool wide, ushort subsystem, bool dll, bool clr) {
         const int pe = 0x80;
         var bytes = new byte[1024];
         bytes[0] = (byte)'M';

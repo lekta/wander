@@ -1,4 +1,5 @@
 using System.Globalization;
+using Wander.Core.Logging;
 
 namespace Wander.Core.Sfz;
 
@@ -49,6 +50,17 @@ public sealed record SfzInclude(int Line, string Value, string? Path);
 public sealed class SfzInstrument {
     private const int MaxDepth = 20;
 
+    /// <summary>
+    /// Tokens walked for one instrument, its parts included as many times
+    /// as they are included. A large library is some hundred thousand; a
+    /// part that includes itself three times is 3^20 walks of it (review of
+    /// 2026-12-28). Past it the walk stops with what it has.
+    /// </summary>
+    internal const int MaxTokens = 2_000_000;
+
+    /// <summary>Parts gone into, each as many times as it is included; a real instrument has dozens.</summary>
+    internal const int MaxIncludes = 1000;
+
 
     private SfzInstrument() {
     }
@@ -72,9 +84,24 @@ public sealed class SfzInstrument {
     public IReadOnlyList<string> MissingSamples { get; private set; } = Array.Empty<string>();
 
 
-    public static SfzInstrument Read(string rootPath, Func<string, SfzFile?> read, Func<string, bool> exists) {
+    /// <param name="foreign">
+    /// Whether a Windows path lies on a network the instrument does not
+    /// (<c>NetworkPath.IsForeign</c>): such a part or sample is not there
+    /// without <paramref name="read"/> or <paramref name="exists"/> being
+    /// asked - looking at an instrument does not go out to a host its text
+    /// names (decision of 2026-11-24). Null - nothing is foreign.
+    /// </param>
+    public static SfzInstrument Read(string rootPath, Func<string, SfzFile?> read, Func<string, bool> exists, Func<string, bool>? foreign = null) {
+        if (foreign is not null) {
+            var (readAny, existsAny) = (read, exists);
+            read = p => foreign(p) ? null : readAny(p);
+            exists = p => !foreign(p) && existsAny(p);
+        }
         var walker = new Walker(SfzPath.Norm(rootPath), read, exists);
         walker.Run();
+        if (walker.Stopped) {
+            Log.Warn($"[sfz] parts walked past {MaxIncludes} includes or {MaxTokens} tokens, the rest is not read: {rootPath}");
+        }
 
         var inst = new SfzInstrument {
             Regions = walker.Regions,
@@ -128,6 +155,11 @@ public sealed class SfzInstrument {
         private readonly Dictionary<string, string> _defines = new(StringComparer.Ordinal);
         private readonly HashSet<string> _seenParts = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _seenMissing = new(StringComparer.OrdinalIgnoreCase);
+        // Each file once, however many times it is included: the walk
+        // repeats, the reading and the parsing do not.
+        private readonly Dictionary<string, SfzFile?> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ReadBudget _tokens = new("SFZ tokens", MaxTokens);
+        private readonly ReadBudget _includes = new("SFZ includes", MaxIncludes);
         private Dictionary<string, string> _global = new();
         private Dictionary<string, string> _master = new();
         private Dictionary<string, string> _group = new();
@@ -152,6 +184,9 @@ public sealed class SfzInstrument {
 
         public List<SfzFile> Parts { get; } = new();
 
+        /// <summary>The walk ran out of <see cref="MaxTokens"/> or <see cref="MaxIncludes"/> and left the rest.</summary>
+        public bool Stopped => _tokens.IsSpent || _includes.IsSpent;
+
 
         public void Run() {
             Go(_root, 0);
@@ -164,7 +199,7 @@ public sealed class SfzInstrument {
                 return;
             }
 
-            var f = _read(SfzPath.ToWindows(path));
+            var f = Load(path);
             if (f is null) {
                 return;
             }
@@ -173,6 +208,9 @@ public sealed class SfzInstrument {
             }
 
             foreach (var t in f.Tokens) {
+                if (!_tokens.TrySpend()) {
+                    return;
+                }
                 switch (t.Kind) {
                     case SfzTokenKind.Define:
                         _defines[t.Name] = t.Value;
@@ -194,13 +232,22 @@ public sealed class SfzInstrument {
         private void Include(SfzToken t, int depth, string from) {
             string v = SfzPath.Expand(t.Value, _defines);
             string? target = SfzPath.IsAbsolute(v) ? SfzPath.Norm(v) : SfzPath.Join(_base, v);
-            bool found = _read(SfzPath.ToWindows(target)) is not null;
+            bool found = Load(target) is not null;
             if (SfzPath.SameAs(from, _root)) {
                 Includes.Add(new SfzInclude(t.Line, t.Value, found ? SfzPath.ToWindows(target) : null));
             }
-            if (found) {
+            if (found && _includes.TrySpend()) {
                 Go(target, depth + 1);
             }
+        }
+
+
+        private SfzFile? Load(string path) {
+            if (!_files.TryGetValue(path, out var file)) {
+                _files[path] = file = _read(SfzPath.ToWindows(path));
+            }
+
+            return file;
         }
 
 
@@ -279,7 +326,12 @@ public sealed class SfzInstrument {
             }
             _region = null;
 
+            // A region costs what is copied into it: the levels above are
+            // copied whole, and a name may stand for a path's length of text.
             string? sample = op.TryGetValue("sample", out string? s) && s.Length > 0 ? SfzPath.ToWindows(s) : null;
+            if (!_tokens.TrySpend(op.Count + ((sample?.Length ?? 0) / 8))) {
+                return;
+            }
             bool there = sample is not null && _exists(sample);
             if (sample is not null && !there && _seenMissing.Add(sample)) {
                 Missing.Add(sample);

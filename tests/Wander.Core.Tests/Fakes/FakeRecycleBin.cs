@@ -10,6 +10,11 @@ internal sealed class FakeRecycleBin : IRecycleBin {
     private readonly FakeFileSystem _fs;
     private readonly Dictionary<RecycleHandle, (bool IsFile, byte[]? Bytes)> _bin = new();
 
+    // What was inside a recycled folder, by its handle: the bin takes a
+    // folder whole. Until 2026-12-28 the fake took the folder's name and
+    // left its files in the file system, under a folder that was not there.
+    private readonly Dictionary<RecycleHandle, (List<string> Folders, Dictionary<string, byte[]> Files)> _inside = new();
+
 
     public FakeRecycleBin(FakeFileSystem fs) {
         _fs = fs;
@@ -17,6 +22,10 @@ internal sealed class FakeRecycleBin : IRecycleBin {
 
 
     public List<string> CallLog { get; } = new();
+
+    /// <summary>The bytes of every file the bin holds now - "nothing was lost" counts them as kept.</summary>
+    public IEnumerable<byte[]> HeldFiles =>
+        _bin.Values.Where(e => e.IsFile).Select(e => e.Bytes!).Concat(_inside.Values.SelectMany(i => i.Files.Values));
 
     /// <summary>How many more sends of a path fail "in use" before it goes; <see cref="int.MaxValue"/> never goes.</summary>
     public Dictionary<string, int> InUseFor { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -62,6 +71,17 @@ internal sealed class FakeRecycleBin : IRecycleBin {
             _fs.Files.Remove(path);
         } else if (_fs.Directories.Remove(path)) {
             _bin[handle] = (false, null);
+            string prefix = path.TrimEnd('\\') + "\\";
+            var folders = _fs.Directories.Where(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+            var files = _fs.Files.Where(f => f.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
+            foreach (string folder in folders) {
+                _fs.Directories.Remove(folder);
+            }
+            foreach (string file in files.Keys) {
+                _fs.Files.Remove(file);
+            }
+            _inside[handle] = (folders, files);
         } else {
             throw new FileNotFoundException("Cannot recycle missing path", path);
         }
@@ -77,6 +97,14 @@ internal sealed class FakeRecycleBin : IRecycleBin {
             _fs.Files[handle.OriginalPath] = entry.Bytes!;
         } else {
             _fs.Directories.Add(handle.OriginalPath);
+            if (_inside.Remove(handle, out var inside)) {
+                foreach (string folder in inside.Folders) {
+                    _fs.Directories.Add(folder);
+                }
+                foreach (var (file, bytes) in inside.Files) {
+                    _fs.Files[file] = bytes;
+                }
+            }
         }
         _bin.Remove(handle);
     }

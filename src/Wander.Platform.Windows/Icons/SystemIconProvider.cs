@@ -849,9 +849,9 @@ public sealed class SystemIconProvider : IIconProvider {
         // A picture inside an archive: unpacked and drawn; the
         // icon below when it cannot be.
         if (ArchiveThumbnail.Supports(path)) {
-            return ArchiveThumbnail.Render(path, MediumSize) ?? LoadShellIcon(path, IconSize.Normal);
+            return Own(path, () => ArchiveThumbnail.Render(path, MediumSize)) ?? LoadShellIcon(path, IconSize.Normal);
         }
-        if (TryRenderBookCover(path, MediumSize, cancel) is { } cover) {
+        if (Own(path, () => TryRenderBookCover(path, MediumSize, cancel)) is { } cover) {
             return cover;
         }
 
@@ -861,7 +861,7 @@ public sealed class SystemIconProvider : IIconProvider {
         // the cover branch above looked at the .lnk itself and found none
         // there, so the target has to be asked in its place.
         string? linkTarget = ExistingLinkTarget(path);
-        if (linkTarget is not null && TryRenderLinkedCover(linkTarget, path, MediumSize, cancel) is { } linkedCover) {
+        if (linkTarget is not null && Own(path, () => TryRenderLinkedCover(linkTarget, path, MediumSize, cancel)) is { } linkedCover) {
             return linkedCover;
         }
 
@@ -874,13 +874,13 @@ public sealed class SystemIconProvider : IIconProvider {
         // Same RAW shortcut as the jumbo tier, for the same reason — the
         // tile view of a folder of photographs is the other place where
         // the shell's per-file cost is felt.
-        if (thumbTarget is null && RawThumbnail.Render(path, MediumSize) is { } rawThumb) {
+        if (thumbTarget is null && Own(path, () => RawThumbnail.Render(path, MediumSize)) is { } rawThumb) {
             return rawThumb;
         }
-        if (thumbTarget is null && TgaThumbnail.Render(path, MediumSize) is { } tgaThumb) {
+        if (thumbTarget is null && Own(path, () => TgaThumbnail.Render(path, MediumSize)) is { } tgaThumb) {
             return tgaThumb;
         }
-        if (thumbTarget is null && PsdThumbnail.Render(path, MediumSize) is { } psdThumb) {
+        if (thumbTarget is null && Own(path, () => PsdThumbnail.Render(path, MediumSize)) is { } psdThumb) {
             return psdThumb;
         }
 
@@ -1435,10 +1435,10 @@ public sealed class SystemIconProvider : IIconProvider {
         //
         // A picture inside an archive is unpacked and drawn; when
         // it cannot be, the icon path below takes it as any other entry.
-        if (ArchiveThumbnail.Supports(path) && ArchiveThumbnail.Render(path, side) is { } entry) {
+        if (ArchiveThumbnail.Supports(path) && Own(path, () => ArchiveThumbnail.Render(path, side)) is { } entry) {
             return entry;
         }
-        if (TryRenderBookCover(path, side, cancel) is { } cover) {
+        if (Own(path, () => TryRenderBookCover(path, side, cancel)) is { } cover) {
             return cover;
         }
 
@@ -1447,7 +1447,7 @@ public sealed class SystemIconProvider : IIconProvider {
         // a book gets the book's cover, arrow included - the cover branch
         // above only knows the .lnk itself.
         string? linkTarget = ExistingLinkTarget(path);
-        if (linkTarget is not null && TryRenderLinkedCover(linkTarget, path, side, cancel) is { } linkedCover) {
+        if (linkTarget is not null && Own(path, () => TryRenderLinkedCover(linkTarget, path, side, cancel)) is { } linkedCover) {
             return linkedCover;
         }
 
@@ -1461,15 +1461,15 @@ public sealed class SystemIconProvider : IIconProvider {
         // Bitmap this path never produces. Overlays on the RAW itself are
         // not a case that occurs — the arrow is the only overlay Wander has
         // ever seen — so returning here loses nothing.
-        if (thumbTarget is null && RawThumbnail.Render(path, side) is { } rawThumb) {
+        if (thumbTarget is null && Own(path, () => RawThumbnail.Render(path, side)) is { } rawThumb) {
             return rawThumb;
         }
         // No codec and no provider for TGA on Windows: decoded here.
-        if (thumbTarget is null && TgaThumbnail.Render(path, side) is { } tgaThumb) {
+        if (thumbTarget is null && Own(path, () => TgaThumbnail.Render(path, side)) is { } tgaThumb) {
             return tgaThumb;
         }
         // Nor for Photoshop: the preview the file keeps, or its flattened picture.
-        if (thumbTarget is null && PsdThumbnail.Render(path, side) is { } psdThumb) {
+        if (thumbTarget is null && Own(path, () => PsdThumbnail.Render(path, side)) is { } psdThumb) {
             return psdThumb;
         }
 
@@ -1519,6 +1519,29 @@ public sealed class SystemIconProvider : IIconProvider {
             return ms.ToArray();
         } finally {
             baseBmp.Dispose();
+        }
+    }
+
+
+    /// <summary>
+    /// One of Wander's own pictures of a file - a cover, a model, a decoded
+    /// RAW. A reader that threw on a bad file used to leave the tile empty
+    /// with nothing in the log, and the file read again at every showing
+    /// (review 2026-12-28, P2-1): now it is a WARN that names the file, and
+    /// null - the shell's picture or icon, as for a file Wander does not draw.
+    /// What may pass by itself - a file held by another program, no access,
+    /// no memory - is not taken here: the shell's icon would be remembered
+    /// in its place; it leaves as before, and the file is asked again.
+    /// </summary>
+    private static byte[]? Own(string path, Func<byte[]?> render) {
+        try {
+            return render();
+        } catch (Exception ex) when (
+            ex is not (OperationCanceledException or OutOfMemoryException or UnauthorizedAccessException)
+            && (ex is not IOException || ex is InvalidDataException)) {
+            Log.Warn($"[icon] own picture failed, the shell's instead ({ex.GetType().Name}: {ex.Message}) - {path}");
+
+            return null;
         }
     }
 

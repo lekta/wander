@@ -3785,7 +3785,9 @@ public sealed class MainViewModel : ObservableObject {
                 return;
             }
             _log.Error($"Enumerate failed: {path}", ex);
-            Entries.Clear();
+            // The source too, not the rows alone: a filter set after this
+            // brought the rows of the folder before back under this address.
+            _search.SetSource(Array.Empty<FileSystemEntry>());
             Fail(string.Format(Strings.StatusError, ex.Message));
         } finally {
             // Same handoff rule as RefreshShellAsync: a superseded load
@@ -6859,6 +6861,11 @@ public sealed class MainViewModel : ObservableObject {
         var renamed = preview.Rows.Where(r => r.Status == RenameRowStatus.Renamed).ToArray();
         var plan = preview.Plan();
         ReleasePreview(plan.Select(p => p.Path));
+        // The watcher's tick and the sweep of the pins wait, as for the
+        // single rename: a listing between two of the names saw a pinned
+        // file gone and took its pin off, or followed a name the pins'
+        // own move below then carried on to another file.
+        _renamesInFlight++;
         try {
             // Off this thread, like the single rename: held files are waited for.
             await Task.Run(() => _ops.RenameMany(plan, $"Rename {renamed.Length} items"));
@@ -6869,6 +6876,7 @@ public sealed class MainViewModel : ObservableObject {
 
             return;
         } finally {
+            _renamesInFlight--;
             RestorePreview();
         }
 
@@ -6954,6 +6962,8 @@ public sealed class MainViewModel : ObservableObject {
         }
 
         string renamed = Path.Combine(parent, newName);
+        // The watcher's tick and the sweep of the pins wait (see Rename).
+        _renamesInFlight++;
         try {
             ReleasePreview(new[] { folder });
             await Task.Run(() => _ops.RenameMany(new[] { (folder, newName) }));
@@ -6968,6 +6978,7 @@ public sealed class MainViewModel : ObservableObject {
 
             return null;
         } finally {
+            _renamesInFlight--;
             RestorePreview();
         }
 

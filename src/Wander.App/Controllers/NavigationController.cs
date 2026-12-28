@@ -314,7 +314,7 @@ public sealed class NavigationController : ObservableObject {
             return;
         }
 
-        string target = AddressText.Trim();
+        string target = AddressInput.Resolve(AddressText, Environment.GetEnvironmentVariable);
         NavigateTo(target, NavigationSource.Address);
 
         // Re-entering the folder we are already in produces no

@@ -53,6 +53,12 @@ public static class Fb2Document {
     /// </summary>
     private const int MaxDepth = 256;
 
+    /// <summary>
+    /// Levels of elements anywhere in a file that is still loaded: the body's
+    /// <see cref="MaxDepth"/> and the few above the body, with room.
+    /// </summary>
+    private const int MaxFileDepth = MaxDepth + 16;
+
 
     /// <summary>
     /// Reads a book. Returns null when the stream isn't well-formed XML or
@@ -62,6 +68,9 @@ public static class Fb2Document {
     public static Fb2Preview? Read(Stream stream, int htmlBudget = DefaultHtmlBudget) {
         XDocument doc;
         try {
+            if (stream.CanSeek && NestedTooDeep(stream)) {
+                return null;
+            }
             using var reader = XmlReader.Create(stream, SafeSettings());
             doc = XDocument.Load(reader);
         } catch (Exception ex) when (ex is XmlException or IOException) {
@@ -89,7 +98,7 @@ public static class Fb2Document {
         var body = root.Elements().FirstOrDefault(e => Is(e, "body") && Attr(e, "name") is null)
             ?? root.Elements().FirstOrDefault(e => Is(e, "body"));
         try {
-            WriteHeader(html, title, author, titleInfo, binaries);
+            WriteHeader(html, title, author, titleInfo, binaries, htmlBudget);
             if (body is not null) {
                 WriteChildren(html, body, binaries, htmlBudget, depth: 1);
             }
@@ -182,6 +191,26 @@ public static class Fb2Document {
         };
     }
 
+    /// <summary>
+    /// Whether any element of the file sits past <see cref="MaxFileDepth"/>,
+    /// asked of the reader before the document is built: building takes time
+    /// by the square of the depth - forty seconds for a hundred thousand
+    /// levels, which are 700 KB of file. Leaves the stream where it was.
+    /// </summary>
+    private static bool NestedTooDeep(Stream stream) {
+        long start = stream.Position;
+        using (var reader = XmlReader.Create(stream, SafeSettings())) {
+            while (reader.Read()) {
+                if (reader.Depth > MaxFileDepth) {
+                    return true;
+                }
+            }
+        }
+        stream.Position = start;
+
+        return false;
+    }
+
     private static string? ReadCoverHref(XmlReader reader) {
         using var sub = reader.ReadSubtree();
         while (sub.Read()) {
@@ -235,7 +264,7 @@ public static class Fb2Document {
                 continue;
             }
 
-            string payload = binary.Value.Trim();
+            string payload = Value(binary).Trim();
             // Base64 is four characters per three bytes — close enough to
             // charge the budget without decoding first.
             int cost = payload.Length / 4 * 3;
@@ -256,7 +285,7 @@ public static class Fb2Document {
 
     private static void WriteHeader(
         StringBuilder html, string title, string author,
-        XElement? titleInfo, Dictionary<string, string> binaries) {
+        XElement? titleInfo, Dictionary<string, string> binaries, int budget) {
 
         html.Append("<div class='fb2-head'>");
 
@@ -274,7 +303,12 @@ public static class Fb2Document {
         var annotation = Child(titleInfo, "annotation");
         if (annotation is not null) {
             html.Append("<div class='fb2-annotation'>");
-            WriteChildren(html, annotation, binaries, int.MaxValue, depth: 1);
+            // The book's budget again, counted from here - the cover above
+            // is not the annotation's to pay for. Without one, every
+            // <image> put its picture's data: in again: 8 MB of file were
+            // 2 G characters of page (review 2026-12-28, P1-11).
+            int own = (int)Math.Min(int.MaxValue, (long)html.Length + budget);
+            WriteChildren(html, annotation, binaries, own, depth: 1);
             html.Append("</div>");
         }
 
@@ -414,7 +448,17 @@ public static class Fb2Document {
     }
 
     private static string Text(XElement? element) {
-        return element?.Value.Trim() ?? "";
+        return element is null ? "" : Value(element).Trim();
+    }
+
+    /// <summary>
+    /// What <see cref="XElement.Value"/> answers, without its recursion: that
+    /// one calls itself per level of elements, and on a stream that cannot
+    /// be measured first (<see cref="NestedTooDeep"/>) the levels are the
+    /// file's to choose - a stack overflow nothing catches.
+    /// </summary>
+    private static string Value(XElement element) {
+        return string.Concat(element.DescendantNodes().OfType<XText>().Select(t => t.Value));
     }
 
     /// <summary>An FB2 image reference is <c>#id</c>; the binary is filed under the bare id.</summary>

@@ -70,7 +70,7 @@ public sealed class JsonModelViewStore : IModelViews {
 
         _views = new Dictionary<string, Entry>(StringComparer.Ordinal);
         if (_file.Read<Entry[]>(_options) is { } entries) {
-            foreach (var entry in entries.Where(e => !string.IsNullOrEmpty(e.Path))) {
+            foreach (var entry in entries.Where(e => !string.IsNullOrEmpty(e?.Path))) {
                 _views[entry.Path!] = entry;
                 _clock = Math.Max(_clock, entry.Stamp);
             }

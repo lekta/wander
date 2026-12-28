@@ -187,6 +187,10 @@ public sealed class DeviceImportService {
                 if (plan.Aside is { } aside) {
                     plan.Aside = null;
                     forGood.PutBack(aside);
+                    // What stands at that name now is the old content, not
+                    // what this import made: a step there would send the
+                    // original away on Ctrl+Z (review 2026-12-28).
+                    created.RemoveAll(p => PathRewrite.Under(p, aside.Target, aside.Target) is not null);
                 }
             }
             PushUndo(restores, created);

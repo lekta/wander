@@ -1,5 +1,6 @@
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -9,7 +10,7 @@ public class Fb2DocumentTests {
     private static readonly string _coverBase64 = Convert.ToBase64String(_coverBytes);
 
 
-    private static string Book(string body, string? description = null, string? binaries = null) {
+    internal static string Book(string body, string? description = null, string? binaries = null) {
         return $@"<?xml version='1.0' encoding='utf-8'?>
 <FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0' xmlns:l='http://www.w3.org/1999/xlink'>
   <description>{description ?? "<title-info><book-title>Название</book-title></title-info>"}</description>
@@ -26,6 +27,21 @@ public class Fb2DocumentTests {
     // --- Read ----------------------------------------------------------
 
     [Fact]
+    public void Read_AnAnnotationOfTheSamePictureOverAndOver_StaysInsideTheBudget() {
+        // Review 2026-12-28, P1-11: the annotation was written without a
+        // budget, and each <image> puts the picture's data: in again.
+        string picture = Convert.ToBase64String(new byte[200_000]);
+        string images = string.Concat(Enumerable.Repeat("<p><image l:href='#c'/></p>", 300));
+        string book = Book("<p>text</p>",
+            $"<title-info><book-title>T</book-title><annotation>{images}</annotation></title-info>",
+            $"<binary id='c' content-type='image/png'>{picture}</binary>");
+
+        var preview = Bounded.Run(() => Fb2Document.Read(Stream(book)))!;
+
+        Assert.InRange(preview.BodyHtml.Length, picture.Length, Fb2Document.DefaultHtmlBudget + (2 * picture.Length));
+    }
+
+    [Fact]
     public void Read_NestedPastTheLimit_IsNoBook_RatherThanAStackOverflow() {
         // An unknown tag adds nothing to the HTML budget, so only the depth
         // stops <x><x><x>...; a hundred thousand of them take the process down.
@@ -34,6 +50,33 @@ public class Fb2DocumentTests {
 
         Assert.NotNull(Fb2Document.Read(Stream(Nested(256))));
         Assert.Null(Fb2Document.Read(Stream(Nested(257))));
+    }
+
+    [Theory]
+    [InlineData("<title-info><book-title>{0}</book-title></title-info>", "")]
+    [InlineData("<title-info><book-title>t</book-title><author><first-name>{0}</first-name></author></title-info>", "")]
+    [InlineData("<title-info><book-title>t</book-title></title-info>", "<binary id='a'>{0}</binary>")]
+    public void Read_TextNestedWithoutEnd_IsNoBook_RatherThanAStackOverflow(string description, string binaries) {
+        // The title, a name and a picture are taken as text, whatever tags
+        // are inside; a hundred thousand of them were a call each, and
+        // forty seconds of building the document before that.
+        const int depth = 100_000;
+        string nested = string.Concat(Enumerable.Repeat("<x>", depth)) + "deep" + string.Concat(Enumerable.Repeat("</x>", depth));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var book = Fb2Document.Read(Stream(Book("<p>text</p>", string.Format(description, nested), string.Format(binaries, nested))));
+
+        Assert.Null(book);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
+    public void Read_TextWithTagsInside_IsTakenWhole() {
+        string xml = Book("<p>text</p>",
+            "<title-info><book-title>One <emphasis>two</emphasis><![CDATA[ three]]></book-title></title-info>",
+            "<binary id='a'><x>QUJD</x></binary>");
+
+        Assert.Equal("One two three", Fb2Document.Read(Stream(xml))!.Title);
     }
 
     [Fact]

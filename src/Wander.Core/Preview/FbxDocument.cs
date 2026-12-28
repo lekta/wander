@@ -70,6 +70,9 @@ internal static class FbxDocument {
     /// </summary>
     private const int MaxDepth = 256;
 
+    /// <summary>The most zlib makes of a byte: an array that says it unpacks to more does not.</summary>
+    private const int MaxDeflateRatio = 1032;
+
 
     /// <summary>The root (unnamed) node, or null when the bytes are not FBX this reads.</summary>
     public static FbxNode? Parse(byte[] bytes) => Parse(bytes, MaxUnpacked);
@@ -83,7 +86,7 @@ internal static class FbxDocument {
             int at = 27;
             bool wide = version >= 7500;
             long budget = unpackBudget;
-            while (ReadNode(bytes, ref at, wide, depth: 1, ref budget) is { } node) {
+            while (ReadNode(bytes, ref at, wide, depth: 1, ref budget, bytes.Length) is { } node) {
                 root.Children.Add(node);
             }
 
@@ -97,10 +100,17 @@ internal static class FbxDocument {
     // --- Binary ---
 
 
+    /// <param name="limit">
+    /// Where the record's parent ends: a record lies inside it, its
+    /// properties and children inside the record. Records that end inside
+    /// their own properties overlap, and each kept a copy of what it
+    /// overlapped - a megabyte of file was tens of gigabytes (review
+    /// 2026-12-28, P1-7).
+    /// </param>
     /// <exception cref="FormatException">Out of bounds, or nested past <see cref="MaxDepth"/>.</exception>
-    private static FbxNode? ReadNode(byte[] d, ref int at, bool wide, int depth, ref long budget) {
+    private static FbxNode? ReadNode(byte[] d, ref int at, bool wide, int depth, ref long budget, long limit) {
         int head = wide ? 25 : 13;
-        if (at + head > d.Length) {
+        if (at + head > limit) {
             return null;
         }
 
@@ -113,7 +123,7 @@ internal static class FbxDocument {
 
             return null;
         }
-        if (end > d.Length || end <= at) {
+        if (end > limit || end <= at || at + head + nameLength > end) {
             throw new FormatException("FBX record out of bounds");
         }
         if (depth > MaxDepth) {
@@ -123,10 +133,10 @@ internal static class FbxDocument {
         var node = new FbxNode(Encoding.ASCII.GetString(d, at + head, nameLength));
         int p = at + head + nameLength;
         for (long i = 0; i < count; i++) {
-            node.Properties.Add(ReadProperty(d, ref p, ref budget));
+            node.Properties.Add(ReadProperty(d, ref p, (int)end, ref budget));
         }
         while (p < end) {
-            if (ReadNode(d, ref p, wide, depth + 1, ref budget) is not { } child) {
+            if (ReadNode(d, ref p, wide, depth + 1, ref budget, end) is not { } child) {
                 break;
             }
             node.Children.Add(child);
@@ -136,8 +146,26 @@ internal static class FbxDocument {
         return node;
     }
 
-    private static object ReadProperty(byte[] d, ref int p, ref long budget) {
+    /// <param name="end">Where the record ends: no property of it reaches past.</param>
+    private static object ReadProperty(byte[] d, ref int p, int end, ref long budget) {
+        if (p >= end) {
+            throw new FormatException("FBX property out of bounds");
+        }
+
         char type = (char)d[p++];
+        // What is read before anything else: the value, or the length in front of it.
+        int fixedBytes = type switch {
+            'C' => 1,
+            'Y' => 2,
+            'I' or 'F' or 'S' or 'R' => 4,
+            'D' or 'L' => 8,
+            'f' or 'd' or 'l' or 'i' or 'b' => 12,
+            _ => throw new FormatException($"FBX property type '{type}'"),
+        };
+        if (fixedBytes > end - p) {
+            throw new FormatException("FBX property out of bounds");
+        }
+
         var span = d.AsSpan();
         object value;
         switch (type) {
@@ -173,7 +201,8 @@ internal static class FbxDocument {
 
             case 'S' or 'R': {
                     int length = BinaryPrimitives.ReadInt32LittleEndian(span[p..]);
-                    if (length < 0 || p + 4 + length > d.Length) {
+                    // Not "p + 4 + length > end": a length near int.MaxValue wraps the sum.
+                    if (length < 0 || length > end - p - 4) {
                         throw new FormatException("FBX string out of bounds");
                     }
                     // Raw bytes: what a Video keeps its embedded picture in.
@@ -182,18 +211,22 @@ internal static class FbxDocument {
                     break;
                 }
 
-            case 'f' or 'd' or 'l' or 'i' or 'b':
-                value = ReadArray(d, ref p, type, ref budget);
-                break;
-
             default:
-                throw new FormatException($"FBX property type '{type}'");
+                value = ReadArray(d, ref p, end, type, ref budget);
+                break;
         }
 
         return value;
     }
 
-    private static object ReadArray(byte[] d, ref int p, char type, ref long budget) {
+    /// <summary>
+    /// An array: its length in elements, its encoding, its bytes in the
+    /// file. Nothing is allocated by the length alone - the bytes have to be
+    /// there for it: all of them when stored as they are, enough of them for
+    /// zlib to unpack to it when packed (1.5 KB of file used to be 128 MB
+    /// of array before any check of it).
+    /// </summary>
+    private static object ReadArray(byte[] d, ref int p, int end, char type, ref long budget) {
         int length = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p));
         int encoding = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p + 4));
         int stored = BinaryPrimitives.ReadInt32LittleEndian(d.AsSpan(p + 8));
@@ -203,7 +236,9 @@ internal static class FbxDocument {
             'f' or 'i' => 4,
             _ => 1,
         };
-        if (length < 0 || length > MaxArray || stored < 0 || p + stored > d.Length) {
+        long unpacked = (long)length * element;
+        if (length < 0 || length > MaxArray || stored < 0 || stored > end - p
+            || (encoding == 1 ? unpacked > (long)stored * MaxDeflateRatio : unpacked > stored)) {
             throw new FormatException("FBX array out of bounds");
         }
 
@@ -219,7 +254,7 @@ internal static class FbxDocument {
             using var inflate = new ZLibStream(new MemoryStream(d, p, stored), CompressionMode.Decompress);
             inflate.ReadExactly(raw);
         } else {
-            raw = d.AsSpan(p, Math.Min(stored, length * element)).ToArray();
+            raw = d.AsSpan(p, length * element).ToArray();
         }
         p += stored;
 

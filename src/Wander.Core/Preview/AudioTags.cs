@@ -563,6 +563,12 @@ internal static class FlacTags {
     /// <summary>A cover in a comment: the cover cap and the block around it.</summary>
     private const int MaxPictureBlockBytes = 16 * 1024 * 1024 + 4096;
 
+    /// <summary>The fixed size of STREAMINFO; a shorter one is not a block.</summary>
+    private const int StreamInfoBytes = 34;
+
+    /// <summary>Metadata blocks walked: a real file has a handful, a seek table and padding among them.</summary>
+    private const int MaxBlocks = 1024;
+
 
     public static AudioTrackInfo? Read(Stream stream) {
         stream.Position = 0;
@@ -575,8 +581,9 @@ internal static class FlacTags {
         TimeSpan? duration = null;
         int? sampleRate = null, channels = null, bitDepth = null;
         byte[]? cover = null;
+        long size = stream.Length;
 
-        while (true) {
+        for (int block = 0; block < MaxBlocks; block++) {
             byte[]? header = AudioTags.ReadExact(stream, 4);
             if (header is null) {
                 break;
@@ -585,6 +592,13 @@ internal static class FlacTags {
             bool last = (header[0] & 0x80) != 0;
             byte type = (byte)(header[0] & 0x7F);
             int length = (header[1] << 16) | (header[2] << 8) | header[3];
+            // Zeros where the blocks should be - a download with its space
+            // set aside - read as "STREAMINFO, empty, not the last", four
+            // bytes a step to the end of the file (review 2026-12-28, P1-9).
+            // The one STREAMINFO is the first block and 34 bytes long.
+            if (type == StreamInfo && (block > 0 || length < StreamInfoBytes)) {
+                break;
+            }
 
             long next = stream.Position + length;
 
@@ -622,14 +636,14 @@ internal static class FlacTags {
                     break;
             }
 
-            if (last || next > stream.Length) {
+            if (last || next > size) {
                 break;
             }
             stream.Position = next;
         }
 
         int? bitrate = duration is { TotalSeconds: > 0 } d
-            ? (int)Math.Round(stream.Length * 8 / d.TotalSeconds / 1000)
+            ? (int)Math.Round(size * 8 / d.TotalSeconds / 1000)
             : null;
 
         var info2 = new AudioTrackInfo(

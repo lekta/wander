@@ -41,7 +41,8 @@ public sealed class FolderSettingsBook {
         _capacity = capacity;
 
         foreach (var record in records ?? Array.Empty<FolderRecord>()) {
-            if (string.IsNullOrWhiteSpace(record.Path) || record.IsEmpty) {
+            // A hand-edited file may hold nulls where records belong.
+            if (record is null || string.IsNullOrWhiteSpace(record.Path) || record.IsEmpty) {
                 continue;
             }
             string key = Normalize(record.Path);

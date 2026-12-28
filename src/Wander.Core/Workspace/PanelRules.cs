@@ -462,7 +462,10 @@ public static class PanelRules {
     /// Opens the rows on the way to the path being revealed, as far as their
     /// levels are read; the first one not read is asked for, and the rest
     /// waits for its answer. A level that turns out not to hold the next step
-    /// (a hidden folder, one gone) ends the reveal where it got to.
+    /// (a hidden folder, one gone) ends the reveal where it got to. A reveal
+    /// that got to its path asks for the line to be scrolled to
+    /// (<see cref="ShowRow"/>): whatever opened the panel down to a folder,
+    /// the folder is on screen.
     /// </summary>
     private static WorkspaceState ContinueReveal(WorkspaceState state, Pane pane, ICollection<WorkspaceEffect> effects) {
         var panel = state.Panel(pane);
@@ -487,6 +490,8 @@ public static class PanelRules {
                     : state.WithPanel(pane, panel with { Revealing = null });
             }
         }
+
+        effects.Add(new ShowRow(pane, target));
 
         return state.WithPanel(pane, panel with { Revealing = null });
     }

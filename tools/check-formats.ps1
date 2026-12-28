@@ -41,7 +41,7 @@ if (-not $Root) {
 
 $sets = @(
     @{ File = 'src\Wander.Core\Icons\ImageFormats.cs'; Names = @('Raw', 'All', 'Heif') },
-    @{ File = 'src\Wander.Core\Preview\PreviewRouter.cs'; Names = @('_animation', '_video', '_text', '_code', '_maybeText', '_web', '_executable', '_documentText', '_font') },
+    @{ File = 'src\Wander.Core\Preview\PreviewRouter.cs'; Names = @('_animation', '_video', '_text', '_code', '_maybeText', '_web', '_executable', '_documentText', '_font', '_sfz') },
     @{ File = 'src\Wander.Core\Preview\AudioTags.cs'; Names = @('Extensions') },
     @{ File = 'src\Wander.Core\Preview\MeshFile.cs'; Names = @('Extensions') },
     @{ File = 'src\Wander.Core\Preview\BookCover.cs'; Names = @('_extensions') },
@@ -83,6 +83,19 @@ foreach ($set in $sets) {
         }
     }
 }
+# A set the router has and this list does not: the page then looks wrong
+# for an extension the code does handle (.sfz, 2026-12). Named, so the fix
+# is one word in $sets rather than a search for why the page is "wrong".
+$routerText = Get-Content -Raw -Encoding UTF8 (Join-Path $Root 'src\Wander.Core\Preview\PreviewRouter.cs')
+$routerNames = @($sets | Where-Object { $_.File -like '*PreviewRouter.cs' })[0].Names
+foreach ($m in [regex]::Matches($routerText, 'static\s+readonly\s+HashSet<string>\s+(_\w+)\s*=\s*new\b[^{;]*\{')) {
+    $name = $m.Groups[1].Value
+    if ($routerNames -notcontains $name) {
+        Write-Host "  PreviewRouter.$name is not in this script's list of sets - add it" -ForegroundColor Red
+        $problems++
+    }
+}
+
 foreach ($single in $singles) {
     $text = Get-Content -Raw -Encoding UTF8 (Join-Path $Root $single.File)
     $found = [regex]::Matches($text, $single.Pattern)

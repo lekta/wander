@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -74,6 +75,25 @@ public class AudioTagsTests {
 
         // Whatever it managed to read, or nothing — never a throw.
         Assert.True(info is null || info.Title is null || info.Title == "x");
+    }
+
+    [Fact]
+    public void Flac_ZerosWhereTheBlocksShouldBe_AreNotWalkedFourBytesAtATime() {
+        // Review 2026-12-28, P1-9: a download with its space set aside and
+        // not yet filled. Four zero bytes read as "STREAMINFO, empty, not
+        // the last" - a megabyte of them was 262 144 blocks.
+        byte[] flac = new FlacBuilder()
+            .StreamInfo(sampleRate: 44100, channels: 2, samples: 44100)
+            .Comments(("TITLE", "x"))
+            .Build();
+        flac[4 + 4 + 34] &= 0x7F;                               // the comments are not the last block
+        var stream = new CountingStream(flac.Concat(new byte[1024 * 1024]).ToArray());
+
+        var info = AudioTags.Read(stream, ".flac");
+
+        Assert.Equal("x", info!.Title);
+        Assert.Equal(44100, info.SampleRate);
+        Assert.InRange(stream.Reads, 1, 64);
     }
 
     [Fact]
@@ -444,6 +464,22 @@ public class AudioTagsTests {
         Assert.Equal(cover, info.Cover);
     }
 
+    [Theory]
+    [InlineData(long.MaxValue, 48000)]
+    [InlineData(long.MaxValue / 2, 1)]
+    public void Ogg_AWildGranule_IsTagsWithoutALength_NotAnException(long granule, int rate) {
+        // Review 2026-12-28, P2-2: more seconds than a TimeSpan holds.
+        byte[] opus = Ogg(granule, OpusHead(channels: 2, preSkip: 0), Concat(Encoding.ASCII.GetBytes("OpusTags"), Comments(("TITLE", "x"))));
+        byte[] vorbis = Ogg(granule, VorbisHead(channels: 2, rate: rate),
+            Concat(Encoding.ASCII.GetBytes("\u0003vorbis"), Comments(("TITLE", "x")), new byte[] { 1 }));
+
+        var fromOpus = AudioTags.Read(new MemoryStream(opus), ".opus")!;
+        var fromVorbis = AudioTags.Read(new MemoryStream(vorbis), ".ogg")!;
+
+        Assert.Equal(("x", null), (fromOpus.Title, fromOpus.Duration));
+        Assert.Equal(("x", null), (fromVorbis.Title, fromVorbis.Duration));
+    }
+
     [Fact]
     public void Ogg_NotAnOggOrAnotherCodec_IsNull() {
         Assert.Null(AudioTags.Read(new MemoryStream(Encoding.ASCII.GetBytes("not an ogg at all!!!!!!!!!!!!")), ".ogg"));
@@ -577,7 +613,7 @@ public class AudioTagsTests {
     /// up to 255 segments, the granule on the last page. No CRC - the reader
     /// does not check it.
     /// </summary>
-    private static byte[] Ogg(long lastGranule, params byte[][] packets) {
+    internal static byte[] Ogg(long lastGranule, params byte[][] packets) {
         var segments = new List<byte[]>();
         foreach (byte[] packet in packets) {
             int at = 0;
@@ -607,7 +643,7 @@ public class AudioTagsTests {
         return file.ToArray();
     }
 
-    private static byte[] VorbisHead(int channels, int rate) {
+    internal static byte[] VorbisHead(int channels, int rate) {
         var head = new byte[30];
         head[0] = 1;
         Encoding.ASCII.GetBytes("vorbis").CopyTo(head, 1);
@@ -630,7 +666,7 @@ public class AudioTagsTests {
     }
 
     /// <summary>A Vorbis comment block: vendor, count, then KEY=value, lengths little-endian.</summary>
-    private static byte[] Comments(params (string Key, string Value)[] entries) {
+    internal static byte[] Comments(params (string Key, string Value)[] entries) {
         using var block = new MemoryStream();
         var length = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(length, 0);
@@ -669,7 +705,7 @@ public class AudioTagsTests {
         return block.ToArray();
     }
 
-    private static byte[] Concat(params byte[][] parts) {
+    internal static byte[] Concat(params byte[][] parts) {
         return parts.SelectMany(p => p).ToArray();
     }
 
@@ -869,6 +905,24 @@ public class AudioTagsTests {
             }
 
             return chunk.ToArray();
+        }
+    }
+
+
+    /// <summary>Counts what a reader asks of it: the measure of a walk that should have ended.</summary>
+    private sealed class CountingStream : MemoryStream {
+        public CountingStream(byte[] bytes)
+            : base(bytes) {
+        }
+
+
+        public int Reads { get; private set; }
+
+
+        public override int Read(byte[] buffer, int offset, int count) {
+            Reads++;
+
+            return base.Read(buffer, offset, count);
         }
     }
 

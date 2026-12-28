@@ -1,5 +1,6 @@
 using System.Text;
 using Wander.Core.Preview;
+using Wander.Core.Tests.Fakes;
 
 namespace Wander.Core.Tests;
 
@@ -118,6 +119,27 @@ public class BlendReaderTests {
     }
 
     [Fact]
+    public void ViewLayersAndBasesThatGoRound_AreWalkedOnce() {
+        // Review 2026-12-28, P1-4: each list had its own limit of a million
+        // links, and one list sits inside the other - 10^12 steps.
+        byte[] file = new BlendFile().Quad(baseFlag: 1 << 6, round: true).ToArray();
+
+        var mesh = Bounded.Run(() => MeshFile.Read(Temp("round.blend", file)), seconds: 5);
+
+        Assert.Equal(2, mesh!.TriangleCount);
+    }
+
+    [Fact]
+    public void Vertices_PastTheBudget_AreNoModel() {
+        // P1-6: points are laid down for every object of a mesh; the
+        // triangle limit does not count them.
+        string path = Temp("quad.blend", new BlendFile().Quad().ToArray());
+
+        Assert.NotNull(BlendReader.Read(File.ReadAllBytes(path), new ModelTextures(path), new MeshBudget(vertices: 4)));
+        Assert.Throws<ReadLimitException>(() => BlendReader.Read(File.ReadAllBytes(path), new ModelTextures(path), new MeshBudget(vertices: 3)));
+    }
+
+    [Fact]
     public void CutShort_NeverThrows() {
         byte[] whole = new BlendFile().Quad().ToArray();
         for (int cut = 0; cut < whole.Length; cut += 11) {
@@ -181,7 +203,8 @@ public class BlendReaderTests {
         /// <param name="padding">Bytes of an unrelated block written before the DNA.</param>
         /// <param name="baseFlag">With it, a scene whose view layer holds the object with this <c>Base.flag</c>; without, no scene.</param>
         /// <param name="activeUv">Which of the two UV maps is active: 0 "Source", 1 "Atlas".</param>
-        public BlendFile Quad(short restrictFlag = 0, int padding = 0, short? baseFlag = null, int activeUv = 0) {
+        /// <param name="round">The view layer and its base each point at themselves as the next one.</param>
+        public BlendFile Quad(short restrictFlag = 0, int padding = 0, short? baseFlag = null, int activeUv = 0, bool round = false) {
             var ob = Struct("Object");
             ob.Text("id", "OBQuad");
             ob.Short("type", 1);
@@ -231,10 +254,12 @@ public class BlendReaderTests {
                 Block("SC\0\0", 0x7200, scene.Bytes);
                 var layer = Struct("ViewLayer");
                 layer.Pointer("object_bases", 0x7300);
+                layer.Pointer("next", round ? 0x7100 : 0);
                 Block("DATA", 0x7100, layer.Bytes);
                 var entry = Struct("Base");
                 entry.Pointer("object", ObjectAddress);
                 entry.Short("flag", flag);
+                entry.Pointer("next", round ? 0x7300 : 0);
                 Block("DATA", 0x7300, entry.Bytes);
             }
 

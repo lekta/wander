@@ -50,12 +50,13 @@ internal static class GltfReader {
     private const int MaxDepth = 256;
 
 
-    public static MeshData? Read(string path, ModelTextures textures) {
+    public static MeshData? Read(string path, ModelTextures textures, MeshBudget? budget = null) {
+        budget ??= new MeshBudget();
         byte[] bytes = SharedRead.ReadAllBytes(path);
 
         return Path.GetExtension(path).Equals(".glb", StringComparison.OrdinalIgnoreCase)
-            ? ReadGlb(bytes, textures)
-            : ReadJson(Encoding.UTF8.GetString(StripBom(bytes)), null, Path.GetDirectoryName(path), textures);
+            ? ReadGlb(bytes, textures, budget)
+            : ReadJson(Encoding.UTF8.GetString(StripBom(bytes)), null, Path.GetDirectoryName(path), textures, budget);
     }
 
 
@@ -64,7 +65,7 @@ internal static class GltfReader {
     /// Only the first JSON chunk and the first BIN chunk matter; anything
     /// else an exporter appended is stepped over by its own length.
     /// </summary>
-    private static MeshData? ReadGlb(byte[] bytes, ModelTextures textures) {
+    private static MeshData? ReadGlb(byte[] bytes, ModelTextures textures, MeshBudget budget) {
         if (bytes.Length < 12 || BinaryPrimitives.ReadUInt32LittleEndian(bytes) != GlbMagic) {
             return null;
         }
@@ -92,11 +93,20 @@ internal static class GltfReader {
             p = (p + 3) & ~3;                          // chunks are four-byte aligned
         }
 
-        return json is null ? null : ReadJson(json, bin, null, textures);
+        return json is null ? null : ReadJson(json, bin, null, textures, budget);
     }
 
 
-    private static MeshData? ReadJson(string json, byte[]? glbBuffer, string? baseDirectory, ModelTextures textures) {
+    /// <summary>
+    /// The scene, mesh by mesh as the nodes place them, up to the
+    /// <paramref name="budget"/>: a mesh under a thousand nodes - a forest,
+    /// a box of bolts - is an honest file, and what fits of it is shown. A
+    /// primitive is asked for before any of it is laid down, and the first
+    /// that does not fit ends the reading: the limit used to end one mesh's
+    /// primitives and let every further node add its points (review
+    /// 2026-12-28, P1-5).
+    /// </summary>
+    private static MeshData? ReadJson(string json, byte[]? glbBuffer, string? baseDirectory, ModelTextures textures, MeshBudget budget) {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -113,9 +123,12 @@ internal static class GltfReader {
         var parts = new List<MeshPart>();
         var materials = ArrayOf(root, "materials");
         var pictures = new Dictionary<int, MeshTexture?>();
-        int total = 0;
+        bool full = false;
 
         foreach (var (meshIndex, transform) in Placements(root)) {
+            if (full) {
+                break;
+            }
             if (meshIndex < 0 || meshIndex >= meshes.Value.GetArrayLength()) {
                 continue;
             }
@@ -138,36 +151,31 @@ internal static class GltfReader {
                     continue;
                 }
 
+                // The indices first: a primitive whose indices are not
+                // there has nothing to draw, and its points are not read.
+                int[]? read = null;
+                if (primitive.TryGetProperty("indices", out var indexRef)) {
+                    read = ReadIndices(accessors.Value, views.Value, buffers, indexRef.GetInt32());
+                    if (read is null) {
+                        continue;
+                    }
+                }
+
                 float[]? points = ReadFloats(accessors.Value, views.Value, buffers, positionRef.GetInt32());
                 if (points is null || points.Length < 9) {
                     continue;
                 }
+                // What was read is counted whether or not it gives a triangle.
+                if (!budget.Steps.TrySpend((points.Length / 3) + (read?.Length ?? 0))) {
+                    full = true;
 
-                int baseVertex = positions.Count / 3;
-                for (int i = 0; i + 2 < points.Length; i += 3) {
-                    var (x, y, z) = transform.Apply(points[i], points[i + 1], points[i + 2]);
-                    positions.Add(x);
-                    positions.Add(y);
-                    positions.Add(z);
+                    break;
                 }
 
-                var indices = new List<int>();
+                int baseVertex = positions.Count / 3;
                 int vertexCount = points.Length / 3;
-
-                // A picture counts only with a UV for every point; the
-                // others stand at zero, so the runs stay aligned.
-                float[]? coords = attributes.TryGetProperty("TEXCOORD_0", out var uvRef)
-                    ? ReadFloats(accessors.Value, views.Value, buffers, uvRef.GetInt32(), 2)
-                    : null;
-                var texture = coords is not null && coords.Length == vertexCount * 2
-                    ? BaseTexture(root, materials, primitive, views.Value, buffers, textures, pictures)
-                    : null;
-                uvs.AddRange(texture is not null ? coords! : new float[vertexCount * 2]);
-                if (primitive.TryGetProperty("indices", out var indexRef)) {
-                    int[]? read = ReadIndices(accessors.Value, views.Value, buffers, indexRef.GetInt32());
-                    if (read is null) {
-                        continue;
-                    }
+                var indices = new List<int>();
+                if (read is not null) {
                     foreach (int index in read) {
                         if (index >= 0 && index < vertexCount) {
                             indices.Add(baseVertex + index);
@@ -182,17 +190,35 @@ internal static class GltfReader {
                 }
 
                 int whole = indices.Count / 3 * 3;
-                if (whole >= 3) {
-                    parts.Add(new MeshPart(
-                        indices.GetRange(0, whole).ToArray(),
-                        BaseColor(materials, primitive),
-                        texture));
+                if (whole < 3) {
+                    continue;
                 }
+                if (!budget.Vertices.TrySpend(vertexCount) || !budget.Triangles.TrySpend(whole / 3)) {
+                    full = true;
 
-                if (total + whole > MeshFile.MaxTriangles * 3) {
                     break;
                 }
-                total += whole;
+
+                for (int i = 0; i + 2 < points.Length; i += 3) {
+                    var (x, y, z) = transform.Apply(points[i], points[i + 1], points[i + 2]);
+                    positions.Add(x);
+                    positions.Add(y);
+                    positions.Add(z);
+                }
+
+                // A picture counts only with a UV for every point; the
+                // others stand at zero, so the runs stay aligned.
+                float[]? coords = attributes.TryGetProperty("TEXCOORD_0", out var uvRef)
+                    ? ReadFloats(accessors.Value, views.Value, buffers, uvRef.GetInt32(), 2)
+                    : null;
+                var texture = coords is not null && coords.Length == vertexCount * 2
+                    ? BaseTexture(root, materials, primitive, views.Value, buffers, textures, pictures)
+                    : null;
+                uvs.AddRange(texture is not null ? coords! : new float[vertexCount * 2]);
+                parts.Add(new MeshPart(
+                    indices.GetRange(0, whole).ToArray(),
+                    BaseColor(materials, primitive),
+                    texture));
             }
         }
 
